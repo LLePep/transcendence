@@ -1560,6 +1560,15 @@ function getCookieValue(cookieHeader: string | undefined, name: string): string 
 }
 
 /**
+ * Constant-time UTF-8 string comparison safe against different byte lengths.
+ */
+function timingSafeStringEqual(a: string, b: string): boolean {
+  const bufA = Buffer.from(a, 'utf8');
+  const bufB = Buffer.from(b, 'utf8');
+  return bufA.length === bufB.length && crypto.timingSafeEqual(bufA, bufB);
+}
+
+/**
  * Route: GET /api/auth/google
  * Description: Redirect user to Google OAuth 2.0 consent page with CSRF state cookie
  */
@@ -1605,8 +1614,7 @@ authRouter.get('/google/callback', async (req: Request, res: Response): Promise<
     !state ||
     typeof state !== 'string' ||
     !expectedState ||
-    state.length !== expectedState.length ||
-    !crypto.timingSafeEqual(Buffer.from(state), Buffer.from(expectedState))
+    !timingSafeStringEqual(state, expectedState)
   ) {
     res.redirect('/login?googleAuthError=invalid_state');
     return;
