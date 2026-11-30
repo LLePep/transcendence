@@ -103,17 +103,41 @@ export function calculateLevelFromXp(totalXp: number): number {
 }
 
 /**
- * Compute ELO rating change for a player against the average rating of opponents.
+ * Compute pairwise ELO rating change for a player against every opponent based on placement.
+ * Normalized by opponent count so both 1v1 and multi-player arena matches remain balanced.
  */
-function calculateEloDelta(
+function calculatePairwiseEloDelta(
+  player: ParticipantResultInput,
   playerRating: number,
-  opponentRating: number,
-  result: 'WIN' | 'LOSS' | 'DRAW'
+  allParticipants: ParticipantResultInput[],
+  getRating: (userId: string | null) => number
 ): number {
+  const opponents = allParticipants.filter(
+    (other) => other !== player && (other.userId === null || other.userId !== player.userId)
+  );
+
+  if (opponents.length === 0) {
+    return 0;
+  }
+
   const kFactor = 32;
-  const expectedScore = 1 / (1 + Math.pow(10, (opponentRating - playerRating) / 400));
-  const actualScore = result === 'WIN' ? 1 : result === 'DRAW' ? 0.5 : 0;
-  return Math.round(kFactor * (actualScore - expectedScore));
+  let totalDelta = 0;
+
+  for (const opp of opponents) {
+    const oppRating = getRating(opp.userId);
+    const expectedScore = 1 / (1 + Math.pow(10, (oppRating - playerRating) / 400));
+
+    let actualScore = 0.5;
+    if (player.placement < opp.placement) {
+      actualScore = 1;
+    } else if (player.placement > opp.placement) {
+      actualScore = 0;
+    }
+
+    totalDelta += actualScore - expectedScore;
+  }
+
+  return Math.round((kFactor / opponents.length) * totalDelta);
 }
 
 /**
@@ -208,17 +232,12 @@ export async function recordMatchResult(input: MatchResultInput) {
       const currentStats = userRecord.stats;
       const currentRating = currentStats?.rating ?? 1000;
 
-      // Average opponent rating (default 1000 if opponent is a guest)
-      const opponents = validParticipants.filter((other) => other.userId !== p.userId);
-      const avgOpponentRating =
-        opponents.length > 0
-          ? opponents.reduce(
-              (sum, opp) => sum + (userMap.get(opp.userId)?.stats?.rating ?? 1000),
-              0
-            ) / opponents.length
-          : 1000;
-
-      const eloDelta = calculateEloDelta(currentRating, avgOpponentRating, p.result);
+      const eloDelta = calculatePairwiseEloDelta(
+        p,
+        currentRating,
+        input.participants,
+        (uid) => (uid ? userMap.get(uid)?.stats?.rating ?? 1000 : 1000)
+      );
       const newRating = Math.max(100, currentRating + eloDelta);
 
       const gainedXp = calculateXpGain(p);
