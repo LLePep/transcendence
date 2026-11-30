@@ -6,13 +6,22 @@ const ARENA_WIDTH = 800;
 const ARENA_HEIGHT = 600;
 const PLAYER_SIZE = 24;
 
+const KEY_BINDINGS: Record<Direction, string[]> = {
+    up: ["W", "Z", "UP"],
+    down: ["S", "DOWN"],
+    left: ["A", "Q", "LEFT"],
+    right: ["D", "RIGHT"],
+  };
+
 /** Format de l'event "state" envoyé par le serveur. */
 type State = Record<string, { x: number; y: number }>;
+type Direction = "up" | "down" | "left" | "right";
 
 class GameScene extends Phaser.Scene {
   private playerRects = new Map<string, Phaser.GameObjects.Rectangle>();
   private status!: Phaser.GameObjects.Text;
-  private keys!: Record<"up" | "down" | "left" | "right", Phaser.Input.Keyboard.Key>;
+  private playerCountText!: Phaser.GameObjects.Text;
+  private keys!: Record<Direction, Phaser.Input.Keyboard.Key[]>;
   private lastInput = { moveX: 0, moveY: 0 };
 
   constructor() {
@@ -21,15 +30,24 @@ class GameScene extends Phaser.Scene {
 
   create() {
     this.status = this.add.text(10, 10, "Connexion...", { color: "#ffffff" });
-    this.keys = this.input.keyboard!.addKeys({
-      up: "W", down: "S", left: "A", right: "D",
-    }) as typeof this.keys;
+
+    const keyboard = this.input.keyboard!;
+    const bind = (Key_name:string[]) => Key_name.map((name) => keyboard.addKey(name));
+
+    this.keys = {
+      up: bind(KEY_BINDINGS.up),
+      down: bind(KEY_BINDINGS.down),
+      left: bind(KEY_BINDINGS.left),
+      right: bind(KEY_BINDINGS.right),
+    };
+
+    this.playerCountText = this.add.text(10, 30, "Number of players: 0",  { color: "#ffffff" });
 
     socket.on("connect", () => {
       this.status.setText(`Connecté : ${socket.id}`);
       socket.emit("input", this.lastInput); // si une touche était déjà enfoncée
     });
-    socket.on("disconnect", () => this.status.setText("Déconnecté, reconnexion..."));
+    socket.on("disconnect", () => { this.status.setText("Déconnecté, reconnexion..."); this.clearArena()});
     socket.on("connect_error", () => this.status.setText("Impossible de joindre le serveur"));
     socket.on("state", (state: State) => this.applyState(state));
 
@@ -55,12 +73,25 @@ class GameScene extends Phaser.Scene {
       }
       rect.setPosition(x, y);
     }
+    this.updatePlayerCount();
+  }
+
+  private clearArena() {
+    for (const rect of this.playerRects.values()) {
+      rect.destroy();
+    }
+    this.playerRects.clear();
+    this.updatePlayerCount();
+  }
+
+  private updatePlayerCount() {
+    this.playerCountText.setText(`Number of players: ${this.playerRects.size}`);
   }
 
   update() {
     const input = {
-      moveX: axis(this.keys.left.isDown, this.keys.right.isDown),
-      moveY: axis(this.keys.up.isDown, this.keys.down.isDown),
+      moveX: axis(anyDown(this.keys.left), anyDown(this.keys.right)),
+      moveY: axis(anyDown(this.keys.up), anyDown(this.keys.down)),
     };
     // On n'envoie que quand ça change : le serveur garde le dernier input reçu
     if (input.moveX !== this.lastInput.moveX || input.moveY !== this.lastInput.moveY) {
@@ -73,6 +104,10 @@ class GameScene extends Phaser.Scene {
 /** -1, 0 ou 1 selon les touches enfoncées (les deux en même temps = 0). */
 function axis(negative: boolean, positive: boolean): number {
   return negative === positive ? 0 : negative ? -1 : 1;
+}
+
+function anyDown(keyList: Phaser.Input.Keyboard.Key[]): boolean {
+  return keyList.some((key) => key.isDown);
 }
 
 new Phaser.Game({
