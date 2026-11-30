@@ -48,4 +48,14 @@ export const userService = {
       requiresAuth: false,
     });
   },
+
+  /**
+   * Permanently delete the authenticated user's account (requires 2FA code if enabled).
+   */
+  async deleteAccount(code?: string): Promise<{ message: string }> {
+    return apiClient<{ message: string }>('/api/users/me', {
+      method: 'DELETE',
+      body: JSON.stringify(code ? { code } : {}),
+    });
+  },
 };

@@ -1,0 +1,178 @@
+import { useState, useEffect } from 'react';
+import type { FC, FormEvent } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { MailCheck, ArrowLeft, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { authService } from '../services/authService';
+
+export const VerifyEmail: FC = () => {
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const { verifyEmail, isAuthenticated } = useAuth();
+
+  const [email, setEmail] = useState(searchParams.get('email') || '');
+  const [code, setCode] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isResending, setIsResending] = useState(false);
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      navigate('/profile', { replace: true });
+    }
+  }, [isAuthenticated, navigate]);
+
+  if (isAuthenticated) {
+    return null;
+  }
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setInfo(null);
+
+    const cleanEmail = email.trim();
+    const cleanCode = code.trim();
+
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      setError('Veuillez saisir une adresse email valide.');
+      return;
+    }
+    if (!/^\d{6}$/.test(cleanCode)) {
+      setError('Le code de vérification doit contenir 6 chiffres.');
+      return;
+    }
+
+    try {
+      setIsSubmitting(true);
+      await verifyEmail({ email: cleanEmail, code: cleanCode });
+      navigate('/profile', { replace: true });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Code invalide ou expiré.';
+      setError(msg);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleResend = async () => {
+    setError(null);
+    setInfo(null);
+
+    const cleanEmail = email.trim();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      setError('Veuillez saisir votre adresse email pour renvoyer le code.');
+      return;
+    }
+
+    try {
+      setIsResending(true);
+      const res = await authService.resendVerification(cleanEmail);
+      setInfo(res.message || 'Un nouveau code a été envoyé.');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Impossible de renvoyer le code.';
+      setError(msg);
+    } finally {
+      setIsResending(false);
+    }
+  };
+
+  return (
+    <div className="flex-1 flex flex-col items-center justify-center py-12">
+      <div className="p-8 sm:p-10 max-w-md w-full bg-slate-900/80 border border-slate-800 rounded-2xl shadow-2xl backdrop-blur-xl">
+        <div className="mx-auto w-16 h-16 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400 mb-6 shadow-lg shadow-cyan-500/10">
+          <MailCheck className="w-8 h-8" aria-hidden="true" />
+        </div>
+
+        <h1 className="text-2xl sm:text-3xl font-black text-center text-white tracking-wide mb-2">
+          Vérifier votre email
+        </h1>
+
+        <p className="text-slate-400 text-sm text-center mb-6">
+          Entrez le code à 6 chiffres envoyé à votre adresse email pour activer votre compte.
+        </p>
+
+        {error && (
+          <div className="mb-6 p-4 rounded-xl bg-red-950/40 border border-red-800/60 text-red-300 text-sm flex items-start gap-3">
+            <AlertCircle className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        {info && (
+          <div className="mb-6 p-4 rounded-xl bg-emerald-950/40 border border-emerald-800/60 text-emerald-300 text-sm flex items-start gap-3">
+            <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+            <span>{info}</span>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">
+              Email
+            </label>
+            <input
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="vous@exemple.com"
+              className="w-full px-4 py-3 rounded-xl bg-slate-950/60 border border-slate-800 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition-colors"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">
+              Code à 6 chiffres
+            </label>
+            <input
+              type="text"
+              inputMode="numeric"
+              maxLength={6}
+              required
+              value={code}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+              placeholder="123456"
+              className="w-full px-4 py-3 rounded-xl bg-slate-950/60 border border-slate-800 text-slate-100 placeholder-slate-500 text-center text-2xl font-bold tracking-[0.4em] focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition-colors"
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="w-full py-3.5 px-6 rounded-xl bg-gradient-to-r from-cyan-500 to-sky-500 hover:from-cyan-400 hover:to-sky-400 text-slate-950 font-bold tracking-wide shadow-lg shadow-cyan-500/20 transition-all disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
+          >
+            {isSubmitting ? (
+              <>
+                <Loader2 className="w-5 h-5 animate-spin" />
+                Vérification...
+              </>
+            ) : (
+              'Valider le code'
+            )}
+          </button>
+        </form>
+
+        <div className="mt-6 flex flex-col items-center gap-3 text-sm">
+          <button
+            type="button"
+            onClick={handleResend}
+            disabled={isResending}
+            className="text-cyan-400 hover:text-cyan-300 font-medium transition-colors disabled:opacity-50 cursor-pointer"
+          >
+            {isResending ? 'Envoi en cours...' : 'Renvoyer un code'}
+          </button>
+
+          <Link
+            to="/login"
+            className="inline-flex items-center gap-2 text-slate-400 hover:text-slate-200 transition-colors"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Retour à la connexion
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+};

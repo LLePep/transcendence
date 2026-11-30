@@ -55,12 +55,16 @@ export const Register: FC = () => {
 
     try {
       setIsSubmitting(true);
-      await register({
+      const res = await register({
         username: cleanUsername,
         email: cleanEmail,
         password,
       });
-      navigate('/profile');
+      if (res.requiresVerification) {
+        navigate(`/verify-email?email=${encodeURIComponent(res.email || cleanEmail)}`);
+      } else {
+        navigate('/profile');
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Erreur lors de l\'inscription';
       setError(msg);

@@ -2,10 +2,12 @@ const TOKEN_KEY = 'transcendence_auth_token';
 
 export class ApiError extends Error {
   status: number;
-  constructor(message: string, status: number) {
+  data?: any;
+  constructor(message: string, status: number, data?: any) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
+    this.data = data;
   }
 }
 
@@ -84,7 +86,7 @@ export async function apiClient<T>(
         : typeof data === 'string' && data
         ? data
         : `Request failed with status ${response.status}`;
-    throw new ApiError(errorMessage, response.status);
+    throw new ApiError(errorMessage, response.status, data);
   }
 
   return data as T;
