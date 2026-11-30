@@ -7,7 +7,7 @@
     "build": "prisma generate && tsc",
     "start": "node dist/server.js",
     "prisma:generate": "prisma generate",
-    "prisma:migrate:deploy": "prisma migrate deploy"
+    "prisma:push": "prisma db push --skip-generate"
   },
   "keywords": [],
   "author": "",
