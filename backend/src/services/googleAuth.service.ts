@@ -128,6 +128,11 @@ export const verifyGoogleIdToken = async (idToken: string): Promise<GoogleUserIn
   }
 
   const data = (await response.json()) as any;
+  if (data.iss !== 'accounts.google.com' && data.iss !== 'https://accounts.google.com') {
+    console.error('[Google OAuth Error] ID Token issuer mismatch:', data.iss);
+    throw new Error('Google ID token issuer is invalid.');
+  }
+
   if (data.aud !== expectedClientId) {
     console.error('[Google OAuth Error] ID Token audience mismatch:', data.aud);
     throw new Error('Google ID token was not issued for this application.');
@@ -157,8 +162,10 @@ export const verifyGoogleIdToken = async (idToken: string): Promise<GoogleUserIn
  * Helper to generate a valid unique Transcendence username from Google profile
  */
 export const formatGoogleUsername = (name: string, email: string): string => {
-  // Extract alphanumeric characters
+  // Strip diacritics before keeping URL-safe username characters
   let base = (name || email.split('@')[0])
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-zA-Z0-9_-]/g, '')
     .slice(0, 16);
 

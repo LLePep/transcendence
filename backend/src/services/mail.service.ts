@@ -30,12 +30,15 @@ let transporterKey = '';
  */
 function getTransporter(): { transporter: Transporter; config: MailConfig } {
   const config = getMailConfig();
-  const key = `${config.host}:${config.port}:${config.secure}:${config.user}`;
+  const key = `${config.host}:${config.port}:${config.secure}:${config.user}:${config.pass}`;
   if (!transporter || transporterKey !== key) {
     transporter = nodemailer.createTransport({
       host: config.host,
       port: config.port,
       secure: config.secure,
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 15_000,
       ...(config.user && config.pass
         ? { auth: { user: config.user, pass: config.pass } }
         : {}),
@@ -63,14 +66,14 @@ async function sendMail(to: string, subject: string, text: string, html: string)
  * Sends an email verification code to a newly registered user.
  */
 export async function sendVerificationEmail(to: string, code: string): Promise<void> {
-  const subject = 'Verify your email address';
-  const text = `Your verification code is: ${code}. It expires in 15 minutes.`;
+  const subject = 'Vérifiez votre adresse e-mail';
+  const text = `Votre code de vérification est : ${code}. Il expire dans 15 minutes.`;
   const html = `
     <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto;">
-      <h2>Verify your email</h2>
-      <p>Use the code below to verify your email address:</p>
+      <h2>Vérification de votre adresse e-mail</h2>
+      <p>Utilisez le code ci-dessous pour vérifier votre adresse e-mail :</p>
       <p style="font-size: 28px; font-weight: bold; letter-spacing: 4px;">${code}</p>
-      <p>This code expires in 15 minutes.</p>
+      <p>Ce code expire dans 15 minutes.</p>
     </div>
   `;
   await sendMail(to, subject, text, html);
@@ -82,15 +85,15 @@ export async function sendVerificationEmail(to: string, code: string): Promise<v
 export async function sendPasswordResetEmail(to: string, resetToken: string): Promise<void> {
   const { frontendUrl } = getMailConfig();
   const resetUrl = `${frontendUrl}/reset-password?token=${encodeURIComponent(resetToken)}`;
-  const subject = 'Reset your password';
-  const text = `Click the following link to reset your password (valid for 30 minutes): ${resetUrl}`;
+  const subject = 'Réinitialisez votre mot de passe';
+  const text = `Cliquez sur le lien suivant pour réinitialiser votre mot de passe (valide 30 minutes) : ${resetUrl}`;
   const html = `
     <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto;">
-      <h2>Password Reset</h2>
-      <p>You requested a password reset. Click the button below to choose a new password:</p>
-      <p><a href="${resetUrl}" style="display: inline-block; padding: 10px 18px; background: #2563eb; color: #fff; text-decoration: none; border-radius: 6px;">Reset Password</a></p>
-      <p>Or copy this link: ${resetUrl}</p>
-      <p>This link expires in 30 minutes. If you did not request this, ignore this email.</p>
+      <h2>Réinitialisation du mot de passe</h2>
+      <p>Vous avez demandé une réinitialisation de mot de passe. Cliquez sur le bouton ci-dessous pour choisir un nouveau mot de passe :</p>
+      <p><a href="${resetUrl}" style="display: inline-block; padding: 10px 18px; background: #2563eb; color: #fff; text-decoration: none; border-radius: 6px;">Réinitialiser le mot de passe</a></p>
+      <p>Ou copiez ce lien : ${resetUrl}</p>
+      <p>Ce lien expire dans 30 minutes. Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail.</p>
     </div>
   `;
   await sendMail(to, subject, text, html);
@@ -100,14 +103,14 @@ export async function sendPasswordResetEmail(to: string, resetToken: string): Pr
  * Sends a 2FA one-time code by email.
  */
 export async function sendTwoFactorCodeEmail(to: string, code: string): Promise<void> {
-  const subject = 'Your 2FA login code';
-  const text = `Your 2FA verification code is: ${code}. It expires in 10 minutes.`;
+  const subject = 'Votre code de connexion 2FA';
+  const text = `Votre code de vérification 2FA est : ${code}. Il expire dans 10 minutes.`;
   const html = `
     <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto;">
-      <h2>Two-Factor Authentication</h2>
-      <p>Enter this code to complete your sign-in:</p>
+      <h2>Authentification à deux facteurs</h2>
+      <p>Saisissez ce code pour finaliser votre connexion :</p>
       <p style="font-size: 28px; font-weight: bold; letter-spacing: 4px;">${code}</p>
-      <p>This code expires in 10 minutes.</p>
+      <p>Ce code expire dans 10 minutes.</p>
     </div>
   `;
   await sendMail(to, subject, text, html);

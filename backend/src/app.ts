@@ -8,6 +8,7 @@ import { friendsRouter } from './routes/friends.routes.js';
 
 export const createApp = (): Application => {
   const app = express();
+  app.set('trust proxy', 1);
 
   // Allow cross-origin requests with credentials (cookies / Authorization header)
   app.use(cors({

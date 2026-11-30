@@ -13,6 +13,11 @@ function pruneExpired(now: number): void {
       attemptWindows.delete(k);
     }
   }
+  while (attemptWindows.size >= MAX_ENTRIES) {
+    const oldestKey = attemptWindows.keys().next().value;
+    if (oldestKey === undefined) break;
+    attemptWindows.delete(oldestKey);
+  }
 }
 
 /**
@@ -88,4 +93,59 @@ export function recordCodeFailure(
  */
 export function clearAttempts(key: string): void {
   attemptWindows.delete(key);
+}
+
+/**
+ * Memory-bounded key-value map with per-entry TTL and FIFO eviction when full.
+ */
+export class BoundedTtlMap<V> {
+  private readonly store = new Map<string, { value: V; expiresAt: number }>();
+
+  constructor(private readonly maxEntries = 5000) {}
+
+  private prune(now: number): void {
+    if (this.store.size < this.maxEntries) return;
+    for (const [k, entry] of this.store.entries()) {
+      if (entry.expiresAt <= now) {
+        this.store.delete(k);
+      }
+    }
+    while (this.store.size >= this.maxEntries) {
+      const oldestKey = this.store.keys().next().value;
+      if (oldestKey === undefined) break;
+      this.store.delete(oldestKey);
+    }
+  }
+
+  get(key: string): V | undefined {
+    const entry = this.store.get(key);
+    if (!entry) return undefined;
+    if (entry.expiresAt <= Date.now()) {
+      this.store.delete(key);
+      return undefined;
+    }
+    return entry.value;
+  }
+
+  has(key: string): boolean {
+    return this.get(key) !== undefined;
+  }
+
+  set(key: string, value: V, ttlMs: number): void {
+    const now = Date.now();
+    this.prune(now);
+    this.store.set(key, { value, expiresAt: now + ttlMs });
+  }
+
+  take(key: string): V | undefined {
+    const val = this.get(key);
+    if (val !== undefined) {
+      this.store.delete(key);
+    }
+    return val;
+  }
+
+  delete(key: string): void {
+    this.store.delete(key);
+  }
 }

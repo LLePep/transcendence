@@ -1,7 +1,12 @@
 import jwt from 'jsonwebtoken';
 
 function getJwtSecret(): string {
-  return process.env.JWT_SECRET || 'dev_transcendence_secret_key_change_in_prod';
+  const secret = process.env.JWT_SECRET?.trim();
+  if (secret) return secret;
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('JWT_SECRET must be set in production.');
+  }
+  return 'dev_transcendence_secret_key_change_in_prod';
 }
 
 function getJwtExpiresIn(): jwt.SignOptions['expiresIn'] {
@@ -66,7 +71,8 @@ export function verifyTemp2faToken(token: string): Temp2faPayload | null {
     const decoded = jwt.verify(token, getJwtSecret()) as Partial<Temp2faPayload>;
     if (
       decoded?.pending2fa === true &&
-      decoded.userId &&
+      typeof decoded.userId === 'string' &&
+      decoded.userId.length > 0 &&
       (decoded.method === 'EMAIL' || decoded.method === 'TOTP')
     ) {
       return decoded as Temp2faPayload;

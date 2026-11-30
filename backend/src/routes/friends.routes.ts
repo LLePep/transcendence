@@ -1,4 +1,5 @@
 import { Router, Response } from 'express';
+import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../db.js';
 import { authenticateToken, AuthenticatedRequest } from '../middlewares/auth.middleware.js';
@@ -239,9 +240,11 @@ friendsRouter.post('/request', authenticateToken, async (req: AuthenticatedReque
     const currentUserId = req.user!.userId;
     const { targetUsername } = parseResult.data;
 
-    // Find target player by username
-    const targetUser = await prisma.user.findUnique({
-      where: { username: targetUsername }
+    // Find target player by username (case-insensitive)
+    const targetUser = await prisma.user.findFirst({
+      where: {
+        username: { equals: targetUsername, mode: 'insensitive' },
+      },
     });
 
     if (!targetUser) {
@@ -307,6 +310,10 @@ friendsRouter.post('/request', authenticateToken, async (req: AuthenticatedReque
       friendship: newFriendship
     });
   } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
+      res.status(404).json({ error: 'Player no longer exists.' });
+      return;
+    }
     console.error('[Friends Error] POST /request:', error);
     res.status(500).json({ error: 'An internal server error occurred.' });
   }
