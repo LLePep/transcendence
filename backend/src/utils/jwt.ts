@@ -29,3 +29,31 @@ export function verifyToken(token: string): TokenPayload | null {
     return null;
   }
 }
+
+export interface Temp2faPayload {
+  userId: string;
+  pending2fa: true;
+  method: 'EMAIL' | 'TOTP';
+}
+
+/**
+ * Creates a short-lived (5m) token used between password/OAuth login and 2FA verification.
+ */
+export function generateTemp2faToken(userId: string, method: 'EMAIL' | 'TOTP'): string {
+  return jwt.sign({ userId, pending2fa: true, method }, JWT_SECRET, { expiresIn: '5m' });
+}
+
+/**
+ * Verifies a short-lived 2FA challenge token.
+ */
+export function verifyTemp2faToken(token: string): Temp2faPayload | null {
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET) as Partial<Temp2faPayload>;
+    if (decoded?.pending2fa === true && decoded.userId && (decoded.method === 'EMAIL' || decoded.method === 'TOTP')) {
+      return decoded as Temp2faPayload;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}

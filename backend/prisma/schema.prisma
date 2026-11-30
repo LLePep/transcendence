@@ -30,15 +30,30 @@ enum MatchResult {
   DRAW
 }
 
+// Active two-factor authentication method for a user
+enum TwoFactorMethod {
+  NONE
+  EMAIL
+  TOTP
+}
+
 // Core user account and profile
 model User {
   id               String     @id @default(uuid())
   email            String     @unique
   username         String     @unique
   passwordHash     String?
-  googleId         String?    @unique
-  twoFactorEnabled Boolean    @default(false)
-  twoFactorSecret  String?
+  googleId                  String?    @unique
+  emailVerified             Boolean    @default(false)
+  emailVerificationCodeHash String?
+  emailVerificationExpiry   DateTime?
+  passwordResetTokenHash    String?
+  passwordResetExpiry       DateTime?
+  twoFactorEnabled          Boolean         @default(false)
+  twoFactorMethod           TwoFactorMethod @default(NONE)
+  twoFactorSecret           String?
+  twoFactorCodeHash         String?
+  twoFactorCodeExpiry       DateTime?
   avatarUrl        String     @default("/uploads/default-avatar.svg")
   bio              String?    @default("Ready to play!")
   status           UserStatus @default(OFFLINE)

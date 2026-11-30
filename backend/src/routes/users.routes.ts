@@ -5,6 +5,7 @@ import fs from 'fs';
 import { z } from 'zod';
 import { prisma } from '../db.js';
 import { authenticateToken, AuthenticatedRequest } from '../middlewares/auth.middleware.js';
+import { verifyUserTwoFactorCode } from '../utils/twoFactor.js';
 
 export const usersRouter = Router();
 
@@ -71,6 +72,9 @@ usersRouter.get('/me', authenticateToken, async (req: AuthenticatedRequest, res:
         avatarUrl: true,
         bio: true,
         status: true,
+        emailVerified: true,
+        twoFactorEnabled: true,
+        twoFactorMethod: true,
         createdAt: true,
         stats: true
       }
@@ -268,6 +272,9 @@ usersRouter.get('/:id', async (req: AuthenticatedRequest, res: Response): Promis
         avatarUrl: true,
         bio: true,
         status: true,
+        emailVerified: true,
+        twoFactorEnabled: true,
+        twoFactorMethod: true,
         createdAt: true,
         stats: true
       }
@@ -281,6 +288,54 @@ usersRouter.get('/:id', async (req: AuthenticatedRequest, res: Response): Promis
     res.status(200).json(user);
   } catch (error) {
     console.error('[Users Error] GET /:id:', error);
+    res.status(500).json({ error: 'An internal server error occurred.' });
+  }
+});
+
+/**
+ * Route: DELETE /api/users/me
+ * Description: Permanently delete the authenticated user's account (requires 2FA code if enabled)
+ */
+usersRouter.delete('/me', authenticateToken, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const userId = req.user!.userId;
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        avatarUrl: true,
+        twoFactorEnabled: true,
+        twoFactorMethod: true,
+        twoFactorSecret: true,
+        twoFactorCodeHash: true,
+        twoFactorCodeExpiry: true,
+      },
+    });
+
+    if (!user) {
+      res.status(404).json({ error: 'Player not found.' });
+      return;
+    }
+
+    if (user.twoFactorEnabled && user.twoFactorMethod !== 'NONE') {
+      const code = typeof req.body?.code === 'string' ? req.body.code.trim() : '';
+      const check = verifyUserTwoFactorCode(user, code);
+      if (!check.valid) {
+        res.status(401).json({ error: check.error || 'Code 2FA requis pour supprimer le compte.' });
+        return;
+      }
+    }
+
+    await prisma.user.delete({ where: { id: userId } });
+
+    // Remove custom uploaded avatar if present
+    if (user.avatarUrl && user.avatarUrl.startsWith('/uploads/avatars/')) {
+      const avatarPath = path.resolve(uploadDir, path.basename(user.avatarUrl));
+      fs.unlink(avatarPath, () => {});
+    }
+
+    res.status(200).json({ message: 'Account deleted successfully.' });
+  } catch (error) {
+    console.error('[Users Error] DELETE /me:', error);
     res.status(500).json({ error: 'An internal server error occurred.' });
   }
 });
