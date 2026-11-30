@@ -27,6 +27,7 @@ export interface User {
   emailVerified?: boolean;
   twoFactorEnabled?: boolean;
   twoFactorMethod?: TwoFactorMethod;
+  hasPassword?: boolean;
   createdAt: string;
   updatedAt?: string;
   stats?: UserStats;

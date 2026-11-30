@@ -29,7 +29,7 @@ interface AuthContextType {
   logout: () => void;
   updateProfile: (payload: UpdateProfilePayload) => Promise<User>;
   uploadAvatar: (file: File) => Promise<string>;
-  deleteAccount: (code?: string) => Promise<void>;
+  deleteAccount: (payload?: { code?: string; currentPassword?: string }) => Promise<void>;
   refreshUser: () => Promise<User | null>;
 }
 
@@ -52,14 +52,19 @@ export const AuthProvider: FC<{ children: ReactNode }> = ({ children }) => {
 
     try {
       const profile = await userService.getMe();
+      if (authService.getToken() !== currentToken) {
+        return null;
+      }
       setUser(profile);
       setToken(currentToken);
       return profile;
     } catch (err) {
       console.warn('[AuthContext] Session expired or invalid:', err);
-      authService.clearLocalSession();
-      setUser(null);
-      setToken(null);
+      if (authService.getToken() === currentToken) {
+        authService.clearLocalSession();
+        setUser(null);
+        setToken(null);
+      }
       return null;
     } finally {
       setIsLoading(false);
@@ -70,6 +75,12 @@ export const AuthProvider: FC<{ children: ReactNode }> = ({ children }) => {
     void Promise.resolve().then(() => refreshUser());
   }, [refreshUser]);
 
+  const clearLocalSession = () => {
+    authService.clearLocalSession();
+    setUser(null);
+    setToken(null);
+  };
+
   const login = async (payload: LoginPayload): Promise<AuthResponse> => {
     const response = await authService.login(payload);
     if (response.requires2FA) {
@@ -78,10 +89,14 @@ export const AuthProvider: FC<{ children: ReactNode }> = ({ children }) => {
     if (response.token) {
       setToken(response.token);
     }
-    // Fetch full profile with career statistics
-    const fullProfile = await userService.getMe();
-    setUser(fullProfile);
-    return { ...response, user: fullProfile };
+    try {
+      const fullProfile = await userService.getMe();
+      setUser(fullProfile);
+      return { ...response, user: fullProfile };
+    } catch (err) {
+      clearLocalSession();
+      throw err;
+    }
   };
 
   const verify2FA = async (tempToken: string, code: string): Promise<User> => {
@@ -89,17 +104,27 @@ export const AuthProvider: FC<{ children: ReactNode }> = ({ children }) => {
     if (response.token) {
       setToken(response.token);
     }
-    const fullProfile = await userService.getMe();
-    setUser(fullProfile);
-    return fullProfile;
+    try {
+      const fullProfile = await userService.getMe();
+      setUser(fullProfile);
+      return fullProfile;
+    } catch (err) {
+      clearLocalSession();
+      throw err;
+    }
   };
 
   const register = async (payload: RegisterPayload): Promise<AuthResponse> => {
     const response = await authService.register(payload);
     if (response.token && !response.requiresVerification) {
       setToken(response.token);
-      const fullProfile = await userService.getMe();
-      setUser(fullProfile);
+      try {
+        const fullProfile = await userService.getMe();
+        setUser(fullProfile);
+      } catch (err) {
+        clearLocalSession();
+        throw err;
+      }
     }
     return response;
   };
@@ -112,15 +137,14 @@ export const AuthProvider: FC<{ children: ReactNode }> = ({ children }) => {
     if (response.token) {
       setToken(response.token);
     }
-    const fullProfile = await userService.getMe();
-    setUser(fullProfile);
-    return { ...response, user: fullProfile };
-  };
-
-  const clearLocalSession = () => {
-    authService.clearLocalSession();
-    setUser(null);
-    setToken(null);
+    try {
+      const fullProfile = await userService.getMe();
+      setUser(fullProfile);
+      return { ...response, user: fullProfile };
+    } catch (err) {
+      clearLocalSession();
+      throw err;
+    }
   };
 
   const logout = () => {
@@ -146,8 +170,11 @@ export const AuthProvider: FC<{ children: ReactNode }> = ({ children }) => {
     return res.avatarUrl;
   };
 
-  const deleteAccount = async (code?: string): Promise<void> => {
-    await userService.deleteAccount(code);
+  const deleteAccount = async (payload?: {
+    code?: string;
+    currentPassword?: string;
+  }): Promise<void> => {
+    await userService.deleteAccount(payload);
     clearLocalSession();
   };
 

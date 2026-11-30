@@ -2,6 +2,7 @@ const TOKEN_KEY = 'transcendence_auth_token';
 
 export interface ApiErrorData {
   error?: string;
+  code?: string;
   requiresVerification?: boolean;
   email?: string;
   [key: string]: unknown;

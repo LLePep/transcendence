@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { Lock, ArrowLeft, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
 import { authService } from '../services/authService';
+import { translateApiError } from '../utils/authError';
 
 export const ResetPassword: FC = () => {
   const { t } = useTranslation();
@@ -39,6 +40,10 @@ export const ResetPassword: FC = () => {
       setError(t('auth.validationPasswordLength'));
       return;
     }
+    if (password.length > 72) {
+      setError(t('auth.errors.passwordTooLong'));
+      return;
+    }
     if (password !== confirmPassword) {
       setError(t('auth.validationPasswordMismatch'));
       return;
@@ -46,11 +51,11 @@ export const ResetPassword: FC = () => {
 
     try {
       setIsSubmitting(true);
-      const res = await authService.resetPassword(token, password);
-      setSuccess(res.message);
+      await authService.resetPassword(token, password);
+      setSuccess(t('auth.resetPasswordSuccess'));
       redirectTimerRef.current = setTimeout(() => navigate('/login', { replace: true }), 2000);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('auth.resetPasswordExpired'));
+      setError(translateApiError(err, t, 'auth.resetPasswordExpired'));
     } finally {
       setIsSubmitting(false);
     }
@@ -101,6 +106,7 @@ export const ResetPassword: FC = () => {
               type="password"
               required
               minLength={6}
+              maxLength={72}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder={t('auth.resetPasswordPlaceholder')}
@@ -117,6 +123,7 @@ export const ResetPassword: FC = () => {
               type="password"
               required
               minLength={6}
+              maxLength={72}
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder={t('auth.resetPasswordConfirmPlaceholder')}

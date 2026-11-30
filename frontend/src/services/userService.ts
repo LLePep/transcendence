@@ -50,12 +50,14 @@ export const userService = {
   },
 
   /**
-   * Permanently delete the authenticated user's account (requires 2FA code if enabled).
+   * Permanently delete the authenticated user's account (requires 2FA code or current password).
    */
-  async deleteAccount(code?: string): Promise<{ message: string }> {
+  async deleteAccount(
+    payload: { code?: string; currentPassword?: string } = {}
+  ): Promise<{ message: string }> {
     return apiClient<{ message: string }>('/api/users/me', {
       method: 'DELETE',
-      body: JSON.stringify(code ? { code } : {}),
+      body: JSON.stringify(payload),
     });
   },
 };

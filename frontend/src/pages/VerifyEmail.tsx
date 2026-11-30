@@ -5,27 +5,42 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { MailCheck, ArrowLeft, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { authService } from '../services/authService';
+import { ApiError } from '../services/apiClient';
+import { useCooldown } from '../hooks/useCooldown';
+import { translateApiError } from '../utils/authError';
 
 export const VerifyEmail: FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { verifyEmail, isAuthenticated } = useAuth();
+  const { user, verifyEmail, isAuthenticated, isLoading } = useAuth();
+  const { secondsLeft: resendCooldown, startCooldown } = useCooldown(0);
 
-  const [email, setEmail] = useState(searchParams.get('email') || '');
+  const [emailInput, setEmailInput] = useState<string | null>(null);
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isResending, setIsResending] = useState(false);
 
+  const email = emailInput ?? searchParams.get('email') ?? user?.email ?? '';
+  const shouldRedirectProfile = !isLoading && isAuthenticated && user?.emailVerified !== false;
+
   useEffect(() => {
-    if (isAuthenticated) {
+    if (shouldRedirectProfile) {
       navigate('/profile', { replace: true });
     }
-  }, [isAuthenticated, navigate]);
+  }, [shouldRedirectProfile, navigate]);
 
-  if (isAuthenticated) {
+  if (isLoading) {
+    return (
+      <div className="flex-1 flex items-center justify-center py-20">
+        <Loader2 className="w-8 h-8 text-cyan-400 animate-spin" />
+      </div>
+    );
+  }
+
+  if (shouldRedirectProfile) {
     return null;
   }
 
@@ -63,8 +78,7 @@ export const VerifyEmail: FC = () => {
       }
       navigate('/profile', { replace: true });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : t('auth.verifyEmailFailed');
-      setError(msg);
+      setError(translateApiError(err, t, 'auth.verifyEmailFailed'));
     } finally {
       setIsSubmitting(false);
     }
@@ -82,11 +96,19 @@ export const VerifyEmail: FC = () => {
 
     try {
       setIsResending(true);
-      const res = await authService.resendVerification(cleanEmail);
-      setInfo(res.message || t('auth.verifyEmailResent'));
+      await authService.resendVerification(cleanEmail);
+      startCooldown(60);
+      setInfo(t('auth.verifyEmailResent'));
     } catch (err) {
-      const msg = err instanceof Error ? err.message : t('auth.verifyEmailResendFailed');
-      setError(msg);
+      if (
+        err instanceof ApiError &&
+        err.data &&
+        typeof err.data === 'object' &&
+        err.data.code === 'RESEND_COOLDOWN'
+      ) {
+        startCooldown(60);
+      }
+      setError(translateApiError(err, t, 'auth.verifyEmailResendFailed'));
     } finally {
       setIsResending(false);
     }
@@ -130,7 +152,7 @@ export const VerifyEmail: FC = () => {
               type="email"
               required
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => setEmailInput(e.target.value)}
               placeholder={t('auth.emailInputPlaceholder')}
               className="w-full px-4 py-3 rounded-xl bg-slate-950/60 border border-slate-800 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition-colors"
             />
@@ -172,10 +194,14 @@ export const VerifyEmail: FC = () => {
           <button
             type="button"
             onClick={handleResend}
-            disabled={isResending}
+            disabled={isResending || resendCooldown > 0}
             className="text-cyan-400 hover:text-cyan-300 font-medium transition-colors disabled:opacity-50 cursor-pointer"
           >
-            {isResending ? t('auth.verifyEmailResending') : t('auth.verifyEmailResend')}
+            {isResending
+              ? t('auth.verifyEmailResending')
+              : resendCooldown > 0
+              ? t('auth.verifyEmailResendIn', { seconds: resendCooldown })
+              : t('auth.verifyEmailResend')}
           </button>
 
           <Link

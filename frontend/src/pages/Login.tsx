@@ -7,6 +7,8 @@ import { useAuth } from '../context/AuthContext';
 import { authService } from '../services/authService';
 import { ApiError } from '../services/apiClient';
 import { GoogleAuthButton } from '../components/common/GoogleAuthButton';
+import { useCooldown } from '../hooks/useCooldown';
+import { translateApiError } from '../utils/authError';
 
 function formatGoogleAuthError(
   code: string | null,
@@ -17,7 +19,10 @@ function formatGoogleAuthError(
   if (code === 'unverified_email') return t('auth.googleUnverifiedEmail');
   if (code === 'google_account_conflict') return t('auth.googleAccountConflict');
   if (code === 'invalid_state') return t('auth.googleInvalidState');
-  return `${t('auth.googleAuthFailed')} (${code})`;
+  if (code === 'access_denied') return t('auth.googleAccessDenied');
+  if (code === '2fa_locked') return t('auth.errors.twoFactorLocked');
+  if (code === '2fa_cooldown') return t('auth.errors.resendCooldown');
+  return t('auth.googleAuthFailed');
 }
 
 export const Login: FC = () => {
@@ -25,12 +30,16 @@ export const Login: FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { login, verify2FA, isAuthenticated, refreshUser } = useAuth();
+  const { login, verify2FA, isAuthenticated, isLoading, refreshUser } = useAuth();
   const exchangedCodeRef = useRef<string | null>(null);
 
   const initial2fa = (
     location.state as { twoFactorChallenge?: { tempToken: string; method: 'EMAIL' | 'TOTP' } } | null
   )?.twoFactorChallenge ?? null;
+
+  const { secondsLeft: resendCooldown, startCooldown } = useCooldown(
+    initial2fa?.method === 'EMAIL' ? 60 : 0
+  );
 
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
@@ -47,16 +56,16 @@ export const Login: FC = () => {
   const googleQueryError = formatGoogleAuthError(searchParams.get('googleAuthError'), t);
   const displayedError = error ?? googleQueryError;
 
-  // If already authenticated, redirect to profile inside useEffect to avoid console warning
+  // Redirect once auth bootstrap completes and user is authenticated
   useEffect(() => {
-    if (isAuthenticated) {
+    if (!isLoading && isAuthenticated) {
       navigate('/profile', { replace: true });
     }
-  }, [isAuthenticated, navigate]);
+  }, [isLoading, isAuthenticated, navigate]);
 
   // Handle Google OAuth callback parameters (single-use opaque oauthCode, never raw tokens in URL)
   useEffect(() => {
-    if (isAuthenticated) return;
+    if (isLoading || isAuthenticated) return;
 
     const oauthCode = searchParams.get('oauthCode');
     if (!oauthCode || exchangedCodeRef.current === oauthCode) return;
@@ -74,6 +83,9 @@ export const Login: FC = () => {
           setTwoFactorChallenge({ tempToken: res.tempToken, method: res.twoFactorMethod });
           setTwoFactorCode('');
           setTwoFactorInfo(null);
+          if (res.twoFactorMethod === 'EMAIL') {
+            startCooldown(60);
+          }
           return;
         }
         const profile = await refreshUser();
@@ -86,12 +98,20 @@ export const Login: FC = () => {
       })
       .catch((err) => {
         authService.clearLocalSession();
-        setError(err instanceof Error ? err.message : t('auth.googleAuthFailed'));
+        setError(translateApiError(err, t, 'auth.googleAuthFailed'));
       })
       .finally(() => {
         setIsProcessingGoogle(false);
       });
-  }, [isAuthenticated, searchParams, refreshUser, navigate, t]);
+  }, [isLoading, isAuthenticated, searchParams, refreshUser, navigate, startCooldown, t]);
+
+  if (isLoading) {
+    return (
+      <div className="flex-1 flex items-center justify-center py-20">
+        <Loader2 className="w-8 h-8 text-cyan-400 animate-spin" />
+      </div>
+    );
+  }
 
   if (isAuthenticated) {
     return null;
@@ -116,6 +136,9 @@ export const Login: FC = () => {
         setTwoFactorChallenge({ tempToken: res.tempToken, method: res.twoFactorMethod });
         setTwoFactorCode('');
         setTwoFactorInfo(null);
+        if (res.twoFactorMethod === 'EMAIL') {
+          startCooldown(60);
+        }
         return;
       }
       navigate('/profile');
@@ -131,8 +154,7 @@ export const Login: FC = () => {
         navigate(`/verify-email?email=${encodeURIComponent(targetEmail)}`);
         return;
       }
-      const msg = err instanceof Error ? err.message : t('auth.loginError');
-      setError(msg);
+      setError(translateApiError(err, t, 'auth.loginError'));
     } finally {
       setIsSubmitting(false);
     }
@@ -155,24 +177,33 @@ export const Login: FC = () => {
       await verify2FA(twoFactorChallenge.tempToken, cleanCode);
       navigate('/profile');
     } catch (err) {
-      const msg = err instanceof Error ? err.message : t('auth.twoFactorVerifyFailed');
-      setError(msg);
+      setError(translateApiError(err, t, 'auth.twoFactorVerifyFailed'));
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const handleResendTwoFactorEmail = async () => {
-    if (!twoFactorChallenge || twoFactorChallenge.method !== 'EMAIL') return;
+    if (!twoFactorChallenge || twoFactorChallenge.method !== 'EMAIL' || resendCooldown > 0) {
+      return;
+    }
     setError(null);
     setTwoFactorInfo(null);
     try {
       setIsSubmitting(true);
-      const res = await authService.resend2FAEmail(twoFactorChallenge.tempToken);
-      setTwoFactorInfo(res.message);
+      await authService.resend2FAEmail(twoFactorChallenge.tempToken);
+      startCooldown(60);
+      setTwoFactorInfo(t('auth.twoFactorResent'));
     } catch (err) {
-      const msg = err instanceof Error ? err.message : t('auth.twoFactorResendFailed');
-      setError(msg);
+      if (
+        err instanceof ApiError &&
+        err.data &&
+        typeof err.data === 'object' &&
+        (err.data.code === '2FA_COOLDOWN' || err.data.code === 'RESEND_COOLDOWN')
+      ) {
+        startCooldown(60);
+      }
+      setError(translateApiError(err, t, 'auth.twoFactorResendFailed'));
     } finally {
       setIsSubmitting(false);
     }
@@ -240,10 +271,12 @@ export const Login: FC = () => {
               <button
                 type="button"
                 onClick={handleResendTwoFactorEmail}
-                disabled={isSubmitting}
+                disabled={isSubmitting || resendCooldown > 0}
                 className="text-cyan-400 hover:text-cyan-300 font-medium cursor-pointer disabled:opacity-50"
               >
-                {t('auth.twoFactorResendEmail')}
+                {resendCooldown > 0
+                  ? t('settings.resendIn', { seconds: resendCooldown })
+                  : t('auth.twoFactorResendEmail')}
               </button>
             )}
             <button
@@ -344,6 +377,7 @@ export const Login: FC = () => {
             <input
               type="password"
               required
+              maxLength={72}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder={t('auth.passwordPlaceholder')}

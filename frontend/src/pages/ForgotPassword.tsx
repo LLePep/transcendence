@@ -4,6 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { KeyRound, ArrowLeft, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
 import { authService } from '../services/authService';
+import { ApiError } from '../services/apiClient';
+import { useCooldown } from '../hooks/useCooldown';
+import { translateApiError } from '../utils/authError';
 
 export const ForgotPassword: FC = () => {
   const { t } = useTranslation();
@@ -11,6 +14,7 @@ export const ForgotPassword: FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const { secondsLeft: cooldown, startCooldown } = useCooldown(0);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -25,10 +29,19 @@ export const ForgotPassword: FC = () => {
 
     try {
       setIsSubmitting(true);
-      const res = await authService.forgotPassword(cleanIdentifier);
-      setSuccess(res.message);
+      await authService.forgotPassword(cleanIdentifier);
+      startCooldown(60);
+      setSuccess(t('auth.forgotPasswordSent'));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('auth.forgotPasswordFailed'));
+      if (
+        err instanceof ApiError &&
+        err.data &&
+        typeof err.data === 'object' &&
+        err.data.code === 'RESEND_COOLDOWN'
+      ) {
+        startCooldown(60);
+      }
+      setError(translateApiError(err, t, 'auth.forgotPasswordFailed'));
     } finally {
       setIsSubmitting(false);
     }
@@ -81,10 +94,16 @@ export const ForgotPassword: FC = () => {
 
           <button
             type="submit"
-            disabled={isSubmitting}
+            disabled={isSubmitting || cooldown > 0}
             className="w-full py-3.5 px-4 rounded-xl font-bold text-sm text-slate-950 bg-gradient-to-r from-cyan-400 to-sky-400 hover:from-cyan-300 hover:to-sky-300 shadow-lg shadow-cyan-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
           >
-            {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : t('auth.forgotPasswordSubmit')}
+            {isSubmitting ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : cooldown > 0 ? (
+              t('settings.resendIn', { seconds: cooldown })
+            ) : (
+              t('auth.forgotPasswordSubmit')
+            )}
           </button>
         </form>
 

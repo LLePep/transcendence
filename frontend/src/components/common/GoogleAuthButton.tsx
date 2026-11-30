@@ -1,4 +1,7 @@
+import { useState, useEffect } from 'react';
 import type { FC } from 'react';
+import { useTranslation } from 'react-i18next';
+import { authService } from '../../services/authService';
 
 interface GoogleAuthButtonProps {
   label: string;
@@ -6,8 +9,32 @@ interface GoogleAuthButtonProps {
 }
 
 export const GoogleAuthButton: FC<GoogleAuthButtonProps> = ({ label, disabled = false }) => {
+  const { t } = useTranslation();
+  const [isGoogleEnabled, setIsGoogleEnabled] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    authService
+      .getGoogleAuthStatus()
+      .then((res) => {
+        if (!cancelled) {
+          setIsGoogleEnabled(Boolean(res.enabled));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setIsGoogleEnabled(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const isDisabled = disabled || !isGoogleEnabled;
+
   const handleClick = () => {
-    if (disabled) return;
+    if (isDisabled) return;
     window.location.href = '/api/auth/google';
   };
 
@@ -15,7 +42,8 @@ export const GoogleAuthButton: FC<GoogleAuthButtonProps> = ({ label, disabled = 
     <button
       type="button"
       onClick={handleClick}
-      disabled={disabled}
+      disabled={isDisabled}
+      title={!isGoogleEnabled ? t('auth.googleNotConfigured') : undefined}
       className="w-full py-3 px-4 rounded-xl font-medium text-sm text-slate-200 bg-slate-800/90 hover:bg-slate-700 border border-slate-700/80 hover:border-slate-600 shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-3 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed group"
     >
       <svg

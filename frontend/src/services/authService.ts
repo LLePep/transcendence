@@ -104,21 +104,27 @@ export const authService = {
   },
 
   /**
-   * Confirm TOTP setup with a 6-digit code from Google Authenticator.
+   * Confirm TOTP setup with a 6-digit code from Google Authenticator and optional current password.
    */
-  async enableTotp2FA(code: string): Promise<{ message: string; twoFactorMethod: 'TOTP' }> {
+  async enableTotp2FA(
+    code: string,
+    currentPassword?: string
+  ): Promise<{ message: string; twoFactorMethod: 'TOTP' }> {
     return apiClient<{ message: string; twoFactorMethod: 'TOTP' }>('/api/auth/2fa/totp/enable', {
       method: 'POST',
-      body: JSON.stringify({ code }),
+      body: JSON.stringify(currentPassword ? { code, currentPassword } : { code }),
     });
   },
 
   /**
    * Enable 2FA via verified email address.
    */
-  async enableEmail2FA(): Promise<{ message: string; twoFactorMethod: 'EMAIL' }> {
+  async enableEmail2FA(
+    currentPassword?: string
+  ): Promise<{ message: string; twoFactorMethod: 'EMAIL' }> {
     return apiClient<{ message: string; twoFactorMethod: 'EMAIL' }>('/api/auth/2fa/email/enable', {
       method: 'POST',
+      body: JSON.stringify(currentPassword ? { currentPassword } : {}),
     });
   },
 
@@ -171,16 +177,30 @@ export const authService = {
   },
 
   /**
-   * Clear JWT session from local storage and notify backend.
+   * Clear JWT session from local storage synchronously and notify backend using captured token.
    */
-  async logout(): Promise<void> {
-    try {
-      await apiClient('/api/auth/logout', { method: 'POST' });
-    } catch {
-      // Ignore errors if offline/network fails during logout
-    } finally {
-      removeStoredToken();
+  logout(): void {
+    const token = getStoredToken();
+    removeStoredToken();
+    if (token) {
+      void apiClient('/api/auth/logout', {
+        method: 'POST',
+        requiresAuth: false,
+        headers: { Authorization: `Bearer ${token}` },
+      }).catch(() => {
+        // Ignore offline/network failures during logout
+      });
     }
+  },
+
+  /**
+   * Check whether Google OAuth is enabled on the backend.
+   */
+  async getGoogleAuthStatus(): Promise<{ enabled: boolean; clientId: string | null }> {
+    return apiClient<{ enabled: boolean; clientId: string | null }>('/api/auth/google/status', {
+      method: 'GET',
+      requiresAuth: false,
+    });
   },
 
   /**
