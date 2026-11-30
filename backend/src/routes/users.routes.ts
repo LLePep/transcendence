@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { prisma } from '../db.js';
 import { authenticateToken, AuthenticatedRequest } from '../middlewares/auth.middleware.js';
 import { verifyUserTwoFactorCode } from '../utils/twoFactor.js';
+import { getUserMatchHistory, getUserAchievements } from '../services/matchStats.service.js';
 
 export const usersRouter = Router();
 
@@ -252,6 +253,78 @@ usersRouter.get('/leaderboard', async (req: Request, res: Response): Promise<voi
     res.status(200).json(leaderboard);
   } catch (error) {
     console.error('[Users Error] GET /leaderboard:', error);
+    res.status(500).json({ error: 'An internal server error occurred.' });
+  }
+});
+
+/**
+ * Route: GET /api/users/me/history
+ * Description: Get match history for the authenticated player
+ */
+usersRouter.get('/me/history', authenticateToken, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const limit = Number(req.query.limit) || 20;
+    const history = await getUserMatchHistory(req.user!.userId, limit);
+    res.status(200).json(history);
+  } catch (error) {
+    console.error('[Users Error] GET /me/history:', error);
+    res.status(500).json({ error: 'An internal server error occurred.' });
+  }
+});
+
+/**
+ * Route: GET /api/users/me/achievements
+ * Description: Get achievements and unlock progression for the authenticated player
+ */
+usersRouter.get('/me/achievements', authenticateToken, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const achievements = await getUserAchievements(req.user!.userId);
+    res.status(200).json(achievements);
+  } catch (error) {
+    console.error('[Users Error] GET /me/achievements:', error);
+    res.status(500).json({ error: 'An internal server error occurred.' });
+  }
+});
+
+/**
+ * Route: GET /api/users/:id/history
+ * Description: Get public match history for any player by ID
+ */
+usersRouter.get('/:id/history', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const id = String(req.params.id);
+    const exists = await prisma.user.findUnique({ where: { id }, select: { id: true } });
+    if (!exists) {
+      res.status(404).json({ error: 'Player not found.' });
+      return;
+    }
+
+    const limit = Number(req.query.limit) || 20;
+    const history = await getUserMatchHistory(id, limit);
+    res.status(200).json(history);
+  } catch (error) {
+    console.error('[Users Error] GET /:id/history:', error);
+    res.status(500).json({ error: 'An internal server error occurred.' });
+  }
+});
+
+/**
+ * Route: GET /api/users/:id/achievements
+ * Description: Get public achievements for any player by ID
+ */
+usersRouter.get('/:id/achievements', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const id = String(req.params.id);
+    const exists = await prisma.user.findUnique({ where: { id }, select: { id: true } });
+    if (!exists) {
+      res.status(404).json({ error: 'Player not found.' });
+      return;
+    }
+
+    const achievements = await getUserAchievements(id);
+    res.status(200).json(achievements);
+  } catch (error) {
+    console.error('[Users Error] GET /:id/achievements:', error);
     res.status(500).json({ error: 'An internal server error occurred.' });
   }
 });
