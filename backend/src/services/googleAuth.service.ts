@@ -8,6 +8,8 @@ export interface GoogleUserInfo {
   email_verified?: boolean;
 }
 
+const GOOGLE_FETCH_TIMEOUT_MS = 10_000;
+
 export const isGoogleAuthConfigured = (): boolean => {
   return Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
 };
@@ -24,9 +26,8 @@ export const getGoogleAuthUrl = (state: string): string => {
   const options = {
     redirect_uri: redirectUri,
     client_id: clientId,
-    access_type: 'offline',
     response_type: 'code',
-    prompt: 'consent',
+    prompt: 'select_account',
     state,
     scope: [
       'https://www.googleapis.com/auth/userinfo.profile',
@@ -61,6 +62,7 @@ export const exchangeCodeForTokens = async (
       redirect_uri: redirectUri,
       grant_type: 'authorization_code',
     }),
+    signal: AbortSignal.timeout(GOOGLE_FETCH_TIMEOUT_MS),
   });
 
   if (!response.ok) {
@@ -80,6 +82,7 @@ export const getGoogleUserInfo = async (accessToken: string): Promise<GoogleUser
     headers: {
       Authorization: `Bearer ${accessToken}`,
     },
+    signal: AbortSignal.timeout(GOOGLE_FETCH_TIMEOUT_MS),
   });
 
   if (!response.ok) {
@@ -89,10 +92,14 @@ export const getGoogleUserInfo = async (accessToken: string): Promise<GoogleUser
   }
 
   const data = (await response.json()) as any;
+  if (typeof data.sub !== 'string' || !data.sub.trim()) {
+    throw new Error('Missing Google user subject ID.');
+  }
+
   return {
-    id: data.sub,
-    email: data.email,
-    name: data.name,
+    id: data.sub.trim(),
+    email: typeof data.email === 'string' ? data.email : '',
+    name: typeof data.name === 'string' ? data.name : '',
     given_name: data.given_name,
     family_name: data.family_name,
     picture: data.picture,
@@ -110,7 +117,8 @@ export const verifyGoogleIdToken = async (idToken: string): Promise<GoogleUserIn
   }
 
   const response = await fetch(
-    `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`
+    `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`,
+    { signal: AbortSignal.timeout(GOOGLE_FETCH_TIMEOUT_MS) }
   );
 
   if (!response.ok) {
@@ -125,15 +133,19 @@ export const verifyGoogleIdToken = async (idToken: string): Promise<GoogleUserIn
     throw new Error('Google ID token was not issued for this application.');
   }
 
+  if (typeof data.sub !== 'string' || !data.sub.trim()) {
+    throw new Error('Missing Google user subject ID.');
+  }
+
   const emailVerified = data.email_verified === 'true' || data.email_verified === true;
   if (!emailVerified) {
     throw new Error('Google account email is not verified.');
   }
 
   return {
-    id: data.sub,
-    email: data.email,
-    name: data.name,
+    id: data.sub.trim(),
+    email: typeof data.email === 'string' ? data.email : '',
+    name: typeof data.name === 'string' ? data.name : '',
     given_name: data.given_name,
     family_name: data.family_name,
     picture: data.picture,

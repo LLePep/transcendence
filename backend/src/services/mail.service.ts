@@ -1,38 +1,57 @@
 import nodemailer, { Transporter } from 'nodemailer';
 
-const SMTP_HOST = process.env.SMTP_HOST || 'mailpit';
-const SMTP_PORT = Number(process.env.SMTP_PORT || 1025);
-const SMTP_SECURE = process.env.SMTP_SECURE === 'true';
-const SMTP_USER = process.env.SMTP_USER || '';
-const SMTP_PASS = process.env.SMTP_PASS || '';
-const SMTP_FROM = process.env.SMTP_FROM || '"Transcendence" <noreply@transcendence.local>';
-const FRONTEND_URL = (process.env.FRONTEND_URL || 'https://localhost:1026').replace(/\/+$/, '');
+interface MailConfig {
+  host: string;
+  port: number;
+  secure: boolean;
+  user: string;
+  pass: string;
+  from: string;
+  frontendUrl: string;
+}
+
+function getMailConfig(): MailConfig {
+  return {
+    host: process.env.SMTP_HOST || 'mailpit',
+    port: Number(process.env.SMTP_PORT || 1025),
+    secure: process.env.SMTP_SECURE === 'true',
+    user: process.env.SMTP_USER || '',
+    pass: process.env.SMTP_PASS || '',
+    from: process.env.SMTP_FROM || '"Transcendence" <noreply@transcendence.local>',
+    frontendUrl: (process.env.FRONTEND_URL || 'https://localhost:1026').replace(/\/+$/, ''),
+  };
+}
 
 let transporter: Transporter | null = null;
+let transporterKey = '';
 
 /**
- * Lazily creates and returns the shared Nodemailer transporter.
+ * Lazily creates and returns the shared Nodemailer transporter using current env config.
  */
-function getTransporter(): Transporter {
-  if (!transporter) {
+function getTransporter(): { transporter: Transporter; config: MailConfig } {
+  const config = getMailConfig();
+  const key = `${config.host}:${config.port}:${config.secure}:${config.user}`;
+  if (!transporter || transporterKey !== key) {
     transporter = nodemailer.createTransport({
-      host: SMTP_HOST,
-      port: SMTP_PORT,
-      secure: SMTP_SECURE,
-      ...(SMTP_USER && SMTP_PASS
-        ? { auth: { user: SMTP_USER, pass: SMTP_PASS } }
+      host: config.host,
+      port: config.port,
+      secure: config.secure,
+      ...(config.user && config.pass
+        ? { auth: { user: config.user, pass: config.pass } }
         : {}),
     });
+    transporterKey = key;
   }
-  return transporter;
+  return { transporter, config };
 }
 
 /**
  * Sends a single email using the configured SMTP transporter.
  */
 async function sendMail(to: string, subject: string, text: string, html: string): Promise<void> {
-  await getTransporter().sendMail({
-    from: SMTP_FROM,
+  const { transporter: client, config } = getTransporter();
+  await client.sendMail({
+    from: config.from,
     to,
     subject,
     text,
@@ -61,7 +80,8 @@ export async function sendVerificationEmail(to: string, code: string): Promise<v
  * Sends a password reset link containing the raw reset token.
  */
 export async function sendPasswordResetEmail(to: string, resetToken: string): Promise<void> {
-  const resetUrl = `${FRONTEND_URL}/reset-password?token=${encodeURIComponent(resetToken)}`;
+  const { frontendUrl } = getMailConfig();
+  const resetUrl = `${frontendUrl}/reset-password?token=${encodeURIComponent(resetToken)}`;
   const subject = 'Reset your password';
   const text = `Click the following link to reset your password (valid for 30 minutes): ${resetUrl}`;
   const html = `

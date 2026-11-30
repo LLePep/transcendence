@@ -5,7 +5,7 @@ import fs from 'fs';
 import { z } from 'zod';
 import { prisma } from '../db.js';
 import { authenticateToken, AuthenticatedRequest } from '../middlewares/auth.middleware.js';
-import { verifyUserTwoFactorCode } from '../utils/twoFactor.js';
+import { verifyTwoFactorAttempt } from '../utils/twoFactor.js';
 import { getUserMatchHistory, getUserAchievements } from '../services/matchStats.service.js';
 
 export const usersRouter = Router();
@@ -372,6 +372,7 @@ usersRouter.delete('/me', authenticateToken, async (req: AuthenticatedRequest, r
     const user = await prisma.user.findUnique({
       where: { id: userId },
       select: {
+        id: true,
         avatarUrl: true,
         twoFactorEnabled: true,
         twoFactorMethod: true,
@@ -388,14 +389,14 @@ usersRouter.delete('/me', authenticateToken, async (req: AuthenticatedRequest, r
 
     if (user.twoFactorEnabled && user.twoFactorMethod !== 'NONE') {
       const code = typeof req.body?.code === 'string' ? req.body.code.trim() : '';
-      const check = verifyUserTwoFactorCode(user, code);
+      const check = await verifyTwoFactorAttempt(user, code);
       if (!check.valid) {
-        res.status(401).json({ error: check.error || 'Code 2FA requis pour supprimer le compte.' });
+        res.status(check.status).json({ error: check.error || 'Valid 2FA code required to delete account.' });
         return;
       }
     }
 
-    await prisma.user.delete({ where: { id: userId } });
+    await prisma.user.deleteMany({ where: { id: userId } });
 
     // Remove custom uploaded avatar if present
     if (user.avatarUrl && user.avatarUrl.startsWith('/uploads/avatars/')) {

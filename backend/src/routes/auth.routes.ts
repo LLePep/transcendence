@@ -1,6 +1,7 @@
 import { Router, Request, Response } from 'express';
 import crypto from 'crypto';
 import { z } from 'zod';
+import { Prisma } from '@prisma/client';
 import { generateSecret, generateURI, verifySync } from 'otplib';
 import QRCode from 'qrcode';
 import { prisma } from '../db.js';
@@ -12,10 +13,19 @@ import {
   hashCode as hashVerificationCode,
   codesMatch,
   issueTwoFactorEmailCode,
-  verifyUserTwoFactorCode,
+  verifyTwoFactorAttempt,
   TWO_FACTOR_EMAIL_TTL_MS,
   RESEND_COOLDOWN_MS,
+  TOTP_EPOCH_TOLERANCE_SECONDS,
+  MAX_CODE_FAILURES,
+  CODE_LOCK_WINDOW_MS,
 } from '../utils/twoFactor.js';
+import {
+  isRateLimited,
+  recordAttempt,
+  recordCodeFailure,
+  clearAttempts,
+} from '../utils/rateLimit.js';
 import {
   isGoogleAuthConfigured,
   getGoogleAuthUrl,
@@ -23,11 +33,223 @@ import {
   getGoogleUserInfo,
   verifyGoogleIdToken,
   formatGoogleUsername,
+  GoogleUserInfo,
 } from '../services/googleAuth.service.js';
 
 export const authRouter = Router();
 
 const VERIFICATION_TTL_MS = 15 * 60 * 1000;
+const OAUTH_EXCHANGE_TTL_MS = 2 * 60 * 1000;
+const FORGOT_PASSWORD_COOLDOWN_MS = 60 * 1000;
+const IP_RATE_WINDOW_MS = 15 * 60 * 1000;
+
+type OAuthExchangePayload =
+  | {
+      message: string;
+      token: string;
+      user: {
+        id: string;
+        username: string;
+        email: string;
+        avatarUrl: string;
+        bio: string | null;
+        status: string;
+      };
+    }
+  | {
+      message: string;
+      requires2FA: true;
+      tempToken: string;
+      twoFactorMethod: 'EMAIL' | 'TOTP';
+    };
+
+const oauthExchangeStore = new Map<string, { payload: OAuthExchangePayload; expiresAt: number }>();
+
+function issueOAuthExchangeCode(payload: OAuthExchangePayload): string {
+  const now = Date.now();
+  for (const [k, v] of oauthExchangeStore.entries()) {
+    if (v.expiresAt <= now) {
+      oauthExchangeStore.delete(k);
+    }
+  }
+  const rawCode = crypto.randomBytes(24).toString('hex');
+  oauthExchangeStore.set(hashVerificationCode(rawCode), {
+    payload,
+    expiresAt: now + OAUTH_EXCHANGE_TTL_MS,
+  });
+  return rawCode;
+}
+
+function getClientIp(req: Request): string {
+  return req.ip || req.socket.remoteAddress || 'unknown';
+}
+
+class GoogleAuthConflictError extends Error {
+  code: string;
+  constructor(code: string, message: string) {
+    super(message);
+    this.code = code;
+  }
+}
+
+/**
+ * Resolves (or creates/links) a local User record from verified Google user info.
+ * - Rejects empty subject IDs or unverified emails.
+ * - Rejects email matches already linked to a different googleId.
+ * - Resets local password/reset/2FA state if linking an unverified local account (prevents pre-account takeover).
+ */
+async function resolveGoogleLoginUser(googleUser: GoogleUserInfo) {
+  const googleSub = typeof googleUser.id === 'string' ? googleUser.id.trim() : '';
+  const email = typeof googleUser.email === 'string' ? googleUser.email.trim().toLowerCase() : '';
+
+  if (!googleSub) {
+    throw new GoogleAuthConflictError('missing_google_id', 'Invalid Google account identifier.');
+  }
+  if (!email || !googleUser.email_verified) {
+    throw new GoogleAuthConflictError('unverified_email', 'Google account email must be verified.');
+  }
+
+  let user = await prisma.user.findFirst({
+    where: {
+      OR: [{ googleId: googleSub }, { email }],
+    },
+  });
+
+  if (user) {
+    if (user.googleId && user.googleId !== googleSub) {
+      throw new GoogleAuthConflictError(
+        'google_account_conflict',
+        'This email is already linked to a different Google account.'
+      );
+    }
+
+    const willHave2FA = user.twoFactorEnabled && user.twoFactorMethod !== 'NONE';
+    const isLinkingUnverifiedLocal = !user.googleId && !user.emailVerified;
+
+    const updateData: {
+      googleId?: string;
+      emailVerified: boolean;
+      emailVerificationCodeHash: null;
+      emailVerificationExpiry: null;
+      passwordHash?: null;
+      passwordResetTokenHash?: null;
+      passwordResetExpiry?: null;
+      twoFactorEnabled?: boolean;
+      twoFactorMethod?: 'NONE';
+      twoFactorSecret?: null;
+      twoFactorCodeHash?: null;
+      twoFactorCodeExpiry?: null;
+      status?: 'ONLINE';
+      avatarUrl?: string;
+    } = {
+      emailVerified: true,
+      emailVerificationCodeHash: null,
+      emailVerificationExpiry: null,
+    };
+
+    if (!user.googleId) {
+      updateData.googleId = googleSub;
+    }
+
+    // Prevent pre-account takeover if someone pre-registered this email without verifying it
+    if (isLinkingUnverifiedLocal) {
+      updateData.passwordHash = null;
+      updateData.passwordResetTokenHash = null;
+      updateData.passwordResetExpiry = null;
+      updateData.twoFactorEnabled = false;
+      updateData.twoFactorMethod = 'NONE';
+      updateData.twoFactorSecret = null;
+      updateData.twoFactorCodeHash = null;
+      updateData.twoFactorCodeExpiry = null;
+      updateData.status = 'ONLINE';
+    } else if (!willHave2FA) {
+      updateData.status = 'ONLINE';
+    }
+
+    if (
+      googleUser.picture &&
+      (user.avatarUrl === '/uploads/default-avatar.svg' || !user.avatarUrl)
+    ) {
+      updateData.avatarUrl = googleUser.picture;
+    }
+
+    user = await prisma.user.update({
+      where: { id: user.id },
+      data: updateData,
+    });
+  } else {
+    const baseUsername = formatGoogleUsername(googleUser.name, email);
+    let finalUsername = baseUsername;
+    let suffix = 1;
+
+    while (await prisma.user.findUnique({ where: { username: finalUsername } })) {
+      finalUsername = `${baseUsername.slice(0, 15)}_${suffix}`;
+      suffix++;
+    }
+
+    // Retry on concurrent username/email/googleId unique constraint (P2002)
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        user = await prisma.user.create({
+          data: {
+            username: finalUsername,
+            email,
+            googleId: googleSub,
+            emailVerified: true,
+            avatarUrl: googleUser.picture || '/uploads/default-avatar.svg',
+            status: 'ONLINE',
+            stats: {
+              create: {
+                gamesPlayed: 0,
+                wins: 0,
+                losses: 0,
+                draws: 0,
+                kills: 0,
+                deaths: 0,
+                highestScore: 0,
+                xp: 0,
+                level: 1,
+                rating: 1000,
+              },
+            },
+          },
+        });
+        break;
+      } catch (err) {
+        if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+          const target = Array.isArray(err.meta?.target) ? err.meta.target : [];
+          if (target.includes('username')) {
+            finalUsername = `${baseUsername.slice(0, 11)}_${crypto.randomBytes(3).toString('hex')}`;
+            continue;
+          }
+          const existing = await prisma.user.findFirst({
+            where: { OR: [{ googleId: googleSub }, { email }] },
+          });
+          if (existing) {
+            if (existing.googleId && existing.googleId !== googleSub) {
+              throw new GoogleAuthConflictError(
+                'google_account_conflict',
+                'This email is already linked to a different Google account.'
+              );
+            }
+            user = existing;
+            break;
+          }
+        }
+        throw err;
+      }
+    }
+
+    if (!user) {
+      throw new GoogleAuthConflictError(
+        'username_conflict',
+        'Unable to allocate a unique username. Please try again.'
+      );
+    }
+  }
+
+  return user;
+}
 
 /**
  * Generates a 6-digit verification code, stores its SHA-256 hash + 15m expiry, and emails it.
@@ -44,7 +266,15 @@ async function issueEmailVerification(userId: string, email: string): Promise<vo
     },
   });
 
-  await sendVerificationEmail(email, code);
+  try {
+    await sendVerificationEmail(email, code);
+  } catch (err) {
+    await prisma.user.updateMany({
+      where: { id: userId },
+      data: { emailVerificationCodeHash: null, emailVerificationExpiry: null },
+    });
+    throw err;
+  }
 }
 
 /**
@@ -150,8 +380,17 @@ authRouter.post('/register', async (req: Request, res: Response): Promise<void> 
       }
     });
 
-    // E. Issue 6-digit email verification code
-    await issueEmailVerification(newUser.id, newUser.email);
+    // E. Issue 6-digit email verification code; roll back created user if SMTP fails
+    try {
+      await issueEmailVerification(newUser.id, newUser.email);
+    } catch (mailError) {
+      console.error('[Auth Error] /register failed to send verification email:', mailError);
+      await prisma.user.deleteMany({ where: { id: newUser.id } });
+      res.status(503).json({
+        error: 'Unable to send verification email right now. Please try again later.',
+      });
+      return;
+    }
 
     res.status(201).json({
       message: 'Account created! Please verify your email with the code sent to your inbox.',
@@ -160,6 +399,10 @@ authRouter.post('/register', async (req: Request, res: Response): Promise<void> 
       user: newUser
     });
   } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      res.status(400).json({ error: 'Email or username is already in use.' });
+      return;
+    }
     console.error('[Auth Error] /register:', error);
     res.status(500).json({ error: 'An internal server error occurred.' });
   }
@@ -192,17 +435,9 @@ authRouter.post('/login', async (req: Request, res: Response): Promise<void> => 
       }
     });
 
-    // C. Verify user existence
-    if (!user) {
+    // C. Verify user existence and local password presence (avoid leaking Google account status)
+    if (!user || !user.passwordHash) {
       res.status(401).json({ error: 'Invalid credentials.' });
-      return;
-    }
-
-    // Check if the user signed up via Google and has no local password
-    if (!user.passwordHash) {
-      res.status(400).json({
-        error: 'Cet utilisateur est associé à un compte Google. Veuillez vous connecter avec Google.',
-      });
       return;
     }
 
@@ -225,7 +460,7 @@ authRouter.post('/login', async (req: Request, res: Response): Promise<void> => 
       }
 
       res.status(403).json({
-        error: 'Veuillez vérifier votre adresse email avec le code envoyé par mail.',
+        error: 'Please verify your email address with the code sent to your inbox.',
         requiresVerification: true,
         email: user.email,
       });
@@ -296,6 +531,14 @@ authRouter.post('/verify-email', async (req: Request, res: Response): Promise<vo
 
     const email = parseResult.data.email.toLowerCase();
     const { code } = parseResult.data;
+    const lockKey = `verify-email:${email}`;
+
+    if (isRateLimited(lockKey, MAX_CODE_FAILURES)) {
+      res.status(429).json({
+        error: 'Too many failed verification attempts. Please request a new verification code.',
+      });
+      return;
+    }
 
     const user = await prisma.user.findUnique({ where: { email } });
     if (
@@ -304,39 +547,77 @@ authRouter.post('/verify-email', async (req: Request, res: Response): Promise<vo
       !user.emailVerificationCodeHash ||
       !user.emailVerificationExpiry
     ) {
+      recordCodeFailure(lockKey, MAX_CODE_FAILURES, CODE_LOCK_WINDOW_MS);
       res.status(400).json({ error: 'Invalid or expired verification code.' });
       return;
     }
 
-    if (user.emailVerificationExpiry <= new Date() || !codesMatch(code, user.emailVerificationCodeHash)) {
+    if (
+      user.emailVerificationExpiry <= new Date() ||
+      !codesMatch(code, user.emailVerificationCodeHash)
+    ) {
+      const failure = recordCodeFailure(lockKey, MAX_CODE_FAILURES, CODE_LOCK_WINDOW_MS);
+      if (failure.locked) {
+        await prisma.user.updateMany({
+          where: { id: user.id },
+          data: { emailVerificationCodeHash: null, emailVerificationExpiry: null },
+        });
+        res.status(429).json({
+          error: 'Too many failed verification attempts. Please request a new verification code.',
+        });
+        return;
+      }
       res.status(400).json({ error: 'Invalid or expired verification code.' });
       return;
     }
 
-    const updatedUser = await prisma.user.update({
-      where: { id: user.id },
+    const has2FA = user.twoFactorEnabled && user.twoFactorMethod !== 'NONE';
+    const consumed = await prisma.user.updateMany({
+      where: {
+        id: user.id,
+        emailVerified: false,
+        emailVerificationCodeHash: user.emailVerificationCodeHash,
+        emailVerificationExpiry: { gt: new Date() },
+      },
       data: {
         emailVerified: true,
         emailVerificationCodeHash: null,
         emailVerificationExpiry: null,
-        status: 'ONLINE',
+        ...(has2FA ? {} : { status: 'ONLINE' }),
       },
     });
 
+    if (consumed.count === 0) {
+      res.status(400).json({ error: 'Invalid or expired verification code.' });
+      return;
+    }
+
+    clearAttempts(lockKey);
+
+    if (has2FA) {
+      const challenge = await startTwoFactorChallenge(user);
+      res.status(200).json({
+        message: 'Email verified! Two-factor authentication required.',
+        requires2FA: true,
+        ...challenge,
+      });
+      return;
+    }
+
     const token = generateToken({
-      userId: updatedUser.id,
-      username: updatedUser.username,
+      userId: user.id,
+      username: user.username,
     });
 
     res.status(200).json({
       message: 'Email verified successfully!',
       user: {
-        id: updatedUser.id,
-        username: updatedUser.username,
-        email: updatedUser.email,
-        avatarUrl: updatedUser.avatarUrl,
-        bio: updatedUser.bio,
-        status: updatedUser.status,
+        id: user.id,
+        username: user.username,
+        email: user.email,
+        avatarUrl: user.avatarUrl,
+        bio: user.bio,
+        status: 'ONLINE',
       },
       token,
     });
@@ -355,6 +636,12 @@ authRouter.post('/resend-verification', async (req: Request, res: Response): Pro
     const parseResult = resendVerificationSchema.safeParse(req.body);
     if (!parseResult.success) {
       res.status(400).json({ error: parseResult.error.errors[0].message });
+      return;
+    }
+
+    const ipLimit = recordAttempt(`resend-verif-ip:${getClientIp(req)}`, 10, IP_RATE_WINDOW_MS);
+    if (ipLimit.limited) {
+      res.status(429).json({ error: 'Too many requests. Please try again later.' });
       return;
     }
 
@@ -378,6 +665,7 @@ authRouter.post('/resend-verification', async (req: Request, res: Response): Pro
     }
 
     await issueEmailVerification(user.id, user.email);
+    clearAttempts(`verify-email:${email}`);
     res.status(200).json({ message: 'A new verification code has been sent.' });
   } catch (error) {
     console.error('[Auth Error] /resend-verification:', error);
@@ -394,6 +682,9 @@ const twoFactorCodeSchema = z.object({
   code: z.string().regex(/^\d{6}$/, '2FA code must be 6 digits'),
 });
 
+// Track consumed 2FA challenge tokens so a tempToken cannot be replayed twice
+const consumedTempTokens = new Map<string, number>();
+
 /**
  * Route: POST /api/auth/2fa/verify
  * Description: Verify 2FA code (EMAIL or TOTP) during login and issue full JWT
@@ -407,6 +698,16 @@ authRouter.post('/2fa/verify', async (req: Request, res: Response): Promise<void
     }
 
     const { tempToken, code } = parseResult.data;
+    const tempTokenHash = hashVerificationCode(tempToken);
+    const now = Date.now();
+    for (const [k, exp] of consumedTempTokens.entries()) {
+      if (exp <= now) consumedTempTokens.delete(k);
+    }
+    if (consumedTempTokens.has(tempTokenHash)) {
+      res.status(401).json({ error: '2FA session already used. Please log in again.' });
+      return;
+    }
+
     const payload = verifyTemp2faToken(tempToken);
     if (!payload) {
       res.status(401).json({ error: '2FA session expired. Please log in again.' });
@@ -414,40 +715,38 @@ authRouter.post('/2fa/verify', async (req: Request, res: Response): Promise<void
     }
 
     const user = await prisma.user.findUnique({ where: { id: payload.userId } });
-    if (!user) {
+    if (!user || !user.twoFactorEnabled || user.twoFactorMethod === 'NONE') {
       res.status(400).json({ error: '2FA is not enabled for this account.' });
       return;
     }
 
-    const check = verifyUserTwoFactorCode(user, code);
-    if (!check.valid) {
-      res.status(401).json({ error: check.error || 'Invalid 2FA code.' });
+    if (user.twoFactorMethod !== payload.method) {
+      res.status(401).json({ error: '2FA method mismatch. Please log in again.' });
       return;
     }
 
-    const updatedUser = await prisma.user.update({
-      where: { id: user.id },
-      data: {
-        twoFactorCodeHash: null,
-        twoFactorCodeExpiry: null,
-        status: 'ONLINE',
-      },
-    });
+    const check = await verifyTwoFactorAttempt(user, code, { status: 'ONLINE' });
+    if (!check.valid) {
+      res.status(check.status).json({ error: check.error || 'Invalid 2FA code.' });
+      return;
+    }
+
+    consumedTempTokens.set(tempTokenHash, now + 5 * 60 * 1000);
 
     const token = generateToken({
-      userId: updatedUser.id,
-      username: updatedUser.username,
+      userId: user.id,
+      username: user.username,
     });
 
     res.status(200).json({
       message: 'Login successful!',
       user: {
-        id: updatedUser.id,
-        username: updatedUser.username,
-        email: updatedUser.email,
-        avatarUrl: updatedUser.avatarUrl,
-        bio: updatedUser.bio,
-        status: updatedUser.status,
+        id: user.id,
+        username: user.username,
+        email: user.email,
+        avatarUrl: user.avatarUrl,
+        bio: user.bio,
+        status: 'ONLINE',
       },
       token,
     });
@@ -504,6 +803,11 @@ authRouter.post('/2fa/totp/setup', authenticateToken, async (req: AuthenticatedR
       return;
     }
 
+    if (!user.emailVerified) {
+      res.status(400).json({ error: 'Your email must be verified before enabling Google Authenticator 2FA.' });
+      return;
+    }
+
     if (user.twoFactorEnabled) {
       res.status(400).json({ error: '2FA is already enabled. Disable it first before reconfiguring.' });
       return;
@@ -542,7 +846,17 @@ authRouter.post('/2fa/totp/enable', authenticateToken, async (req: Authenticated
     }
 
     const user = await prisma.user.findUnique({ where: { id: req.user!.userId } });
-    if (!user || !user.twoFactorSecret) {
+    if (!user) {
+      res.status(404).json({ error: 'User not found.' });
+      return;
+    }
+
+    if (!user.emailVerified) {
+      res.status(400).json({ error: 'Your email must be verified before enabling Google Authenticator 2FA.' });
+      return;
+    }
+
+    if (!user.twoFactorSecret) {
       res.status(400).json({ error: 'Please start TOTP setup first.' });
       return;
     }
@@ -552,11 +866,36 @@ authRouter.post('/2fa/totp/enable', authenticateToken, async (req: Authenticated
       return;
     }
 
-    const result = verifySync({ token: parseResult.data.code, secret: user.twoFactorSecret });
+    const totpLockKey = `totp-enable:${user.id}`;
+    if (isRateLimited(totpLockKey, MAX_CODE_FAILURES)) {
+      res.status(429).json({
+        error: 'Too many failed TOTP attempts. Please restart setup later.',
+      });
+      return;
+    }
+
+    const result = verifySync({
+      token: parseResult.data.code,
+      secret: user.twoFactorSecret,
+      epochTolerance: TOTP_EPOCH_TOLERANCE_SECONDS,
+    });
     if (!result.valid) {
+      const failure = recordCodeFailure(totpLockKey, MAX_CODE_FAILURES, CODE_LOCK_WINDOW_MS);
+      if (failure.locked) {
+        await prisma.user.update({
+          where: { id: user.id },
+          data: { twoFactorSecret: null },
+        });
+        res.status(429).json({
+          error: 'Too many failed TOTP attempts. Setup has been reset; please start again later.',
+        });
+        return;
+      }
       res.status(400).json({ error: 'Invalid authenticator code.' });
       return;
     }
+
+    clearAttempts(totpLockKey);
 
     await prisma.user.update({
       where: { id: user.id },
@@ -636,7 +975,7 @@ authRouter.post('/2fa/send-action-code', authenticateToken, async (req: Authenti
     }
 
     await issueTwoFactorEmailCode(user.id, user.email);
-    res.status(200).json({ message: 'Un code de vérification a été envoyé à votre adresse email.' });
+    res.status(200).json({ message: 'A verification code has been sent to your email address.' });
   } catch (error) {
     console.error('[Auth Error] /2fa/send-action-code:', error);
     res.status(500).json({ error: 'An internal server error occurred.' });
@@ -658,12 +997,12 @@ authRouter.post('/2fa/disable', authenticateToken, async (req: AuthenticatedRequ
     if (user.twoFactorEnabled && user.twoFactorMethod !== 'NONE') {
       const parseResult = twoFactorCodeSchema.safeParse(req.body);
       if (!parseResult.success) {
-        res.status(400).json({ error: 'Un code 2FA à 6 chiffres est requis pour désactiver le 2FA.' });
+        res.status(400).json({ error: 'A 6-digit 2FA code is required to disable 2FA.' });
         return;
       }
-      const check = verifyUserTwoFactorCode(user, parseResult.data.code);
+      const check = await verifyTwoFactorAttempt(user, parseResult.data.code);
       if (!check.valid) {
-        res.status(401).json({ error: check.error || 'Code 2FA invalide.' });
+        res.status(check.status).json({ error: check.error || 'Invalid 2FA code.' });
         return;
       }
     }
@@ -714,7 +1053,27 @@ authRouter.post('/forgot-password', async (req: Request, res: Response): Promise
       return;
     }
 
+    const ipLimit = recordAttempt(`forgot-pw-ip:${getClientIp(req)}`, 10, IP_RATE_WINDOW_MS);
+    if (ipLimit.limited) {
+      res.status(429).json({
+        error: 'Too many requests. Please try again in a few minutes.',
+      });
+      return;
+    }
+
     const rawIdentifier = (parseResult.data.identifier || parseResult.data.email || '').trim();
+    const idCooldown = recordAttempt(
+      `forgot-pw-id:${rawIdentifier.toLowerCase()}`,
+      1,
+      FORGOT_PASSWORD_COOLDOWN_MS
+    );
+    if (idCooldown.limited) {
+      res.status(429).json({
+        error: 'Please wait a minute before requesting a new reset link.',
+      });
+      return;
+    }
+
     const user = await prisma.user.findFirst({
       where: {
         OR: [
@@ -736,11 +1095,20 @@ authRouter.post('/forgot-password', async (req: Request, res: Response): Promise
         },
       });
 
-      await sendPasswordResetEmail(user.email, rawToken);
+      try {
+        await sendPasswordResetEmail(user.email, rawToken);
+      } catch (mailError) {
+        await prisma.user.updateMany({
+          where: { id: user.id },
+          data: { passwordResetTokenHash: null, passwordResetExpiry: null },
+        });
+        clearAttempts(`forgot-pw-id:${rawIdentifier.toLowerCase()}`);
+        throw mailError;
+      }
     }
 
     res.status(200).json({
-      message: 'Si un compte existe pour cette adresse email, un lien de réinitialisation a été envoyé.',
+      message: 'If an account exists for that email or username, a password reset link has been sent.',
     });
   } catch (error) {
     console.error('[Auth Error] /forgot-password:', error);
@@ -771,7 +1139,7 @@ authRouter.post('/reset-password', async (req: Request, res: Response): Promise<
     });
 
     if (!user) {
-      res.status(400).json({ error: 'Lien de réinitialisation invalide ou expiré.' });
+      res.status(400).json({ error: 'Invalid or expired password reset link.' });
       return;
     }
 
@@ -788,7 +1156,7 @@ authRouter.post('/reset-password', async (req: Request, res: Response): Promise<
     });
 
     res.status(200).json({
-      message: 'Mot de passe réinitialisé avec succès ! Vous pouvez maintenant vous connecter.',
+      message: 'Password reset successfully! You can now sign in.',
     });
   } catch (error) {
     console.error('[Auth Error] /reset-password:', error);
@@ -803,7 +1171,7 @@ authRouter.post('/reset-password', async (req: Request, res: Response): Promise<
 authRouter.post('/logout', authenticateToken, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     if (req.user?.userId) {
-      await prisma.user.update({
+      await prisma.user.updateMany({
         where: { id: req.user.userId },
         data: { status: 'OFFLINE' }
       });
@@ -832,7 +1200,11 @@ function getCookieValue(cookieHeader: string | undefined, name: string): string 
   for (const part of cookieHeader.split(';')) {
     const trimmed = part.trim();
     if (trimmed.startsWith(prefix)) {
-      return decodeURIComponent(trimmed.slice(prefix.length));
+      try {
+        return decodeURIComponent(trimmed.slice(prefix.length));
+      } catch {
+        return null;
+      }
     }
   }
   return null;
@@ -893,104 +1265,72 @@ authRouter.get('/google/callback', async (req: Request, res: Response): Promise<
   try {
     const { access_token } = await exchangeCodeForTokens(code);
     const googleUser = await getGoogleUserInfo(access_token);
+    const user = await resolveGoogleLoginUser(googleUser);
 
-    if (!googleUser.email || !googleUser.email_verified) {
-      res.redirect('/login?googleAuthError=unverified_email');
-      return;
-    }
-
-    // Look for existing user by googleId or email
-    let user = await prisma.user.findFirst({
-      where: {
-        OR: [
-          { googleId: googleUser.id },
-          { email: googleUser.email.toLowerCase() },
-        ],
-      },
-    });
-
-    if (user) {
-      // Link googleId if not yet set, bypass email verification, set ONLINE, update avatar if default
-      const updateData: {
-        googleId?: string;
-        emailVerified: boolean;
-        emailVerificationCodeHash: null;
-        emailVerificationExpiry: null;
-        status: 'ONLINE';
-        avatarUrl?: string;
-      } = {
-        emailVerified: true,
-        emailVerificationCodeHash: null,
-        emailVerificationExpiry: null,
-        status: 'ONLINE',
-      };
-      if (!user.googleId) {
-        updateData.googleId = googleUser.id;
-      }
-      if (googleUser.picture && (user.avatarUrl === '/uploads/default-avatar.svg' || !user.avatarUrl)) {
-        updateData.avatarUrl = googleUser.picture;
-      }
-
-      user = await prisma.user.update({
-        where: { id: user.id },
-        data: updateData,
-      });
-    } else {
-      // Create a new user with Google profile information
-      const baseUsername = formatGoogleUsername(googleUser.name, googleUser.email);
-      let finalUsername = baseUsername;
-      let suffix = 1;
-
-      // Ensure unique username
-      while (await prisma.user.findUnique({ where: { username: finalUsername } })) {
-        finalUsername = `${baseUsername.slice(0, 15)}_${suffix}`;
-        suffix++;
-      }
-
-      user = await prisma.user.create({
-        data: {
-          username: finalUsername,
-          email: googleUser.email.toLowerCase(),
-          googleId: googleUser.id,
-          emailVerified: true,
-          avatarUrl: googleUser.picture || '/uploads/default-avatar.svg',
-          status: 'ONLINE',
-          stats: {
-            create: {
-              gamesPlayed: 0,
-              wins: 0,
-              losses: 0,
-              draws: 0,
-              kills: 0,
-              deaths: 0,
-              highestScore: 0,
-              xp: 0,
-              level: 1,
-              rating: 1000,
-            },
-          },
-        },
-      });
-    }
-
+    let exchangePayload: OAuthExchangePayload;
     if (user.twoFactorEnabled && user.twoFactorMethod !== 'NONE') {
       const challenge = await startTwoFactorChallenge(user);
-      res.redirect(
-        `/login?twoFactorToken=${encodeURIComponent(challenge.tempToken)}&twoFactorMethod=${encodeURIComponent(challenge.twoFactorMethod)}`
-      );
-      return;
+      exchangePayload = {
+        message: 'Two-factor authentication required.',
+        requires2FA: true,
+        ...challenge,
+      };
+    } else {
+      const token = generateToken({
+        userId: user.id,
+        username: user.username,
+      });
+      exchangePayload = {
+        message: 'Google login successful!',
+        token,
+        user: {
+          id: user.id,
+          username: user.username,
+          email: user.email,
+          avatarUrl: user.avatarUrl,
+          bio: user.bio,
+          status: user.status,
+        },
+      };
     }
 
-    const token = generateToken({
-      userId: user.id,
-      username: user.username,
-    });
-
-    res.redirect(`/login?googleToken=${encodeURIComponent(token)}`);
+    const oauthCode = issueOAuthExchangeCode(exchangePayload);
+    res.redirect(`/login?oauthCode=${encodeURIComponent(oauthCode)}`);
   } catch (err) {
+    if (err instanceof GoogleAuthConflictError) {
+      res.redirect(`/login?googleAuthError=${encodeURIComponent(err.code)}`);
+      return;
+    }
     console.error('[Google OAuth Callback Error]:', err);
     res.redirect('/login?googleAuthError=server_error');
   }
+});
+
+const oauthExchangeSchema = z.object({
+  code: z.string().min(1, 'OAuth exchange code is required'),
+});
+
+/**
+ * Route: POST /api/auth/google/exchange
+ * Description: Exchange a short-lived single-use opaque OAuth code for JWT or 2FA challenge
+ */
+authRouter.post('/google/exchange', (req: Request, res: Response): void => {
+  const parseResult = oauthExchangeSchema.safeParse(req.body);
+  if (!parseResult.success) {
+    res.status(400).json({ error: parseResult.error.errors[0].message });
+    return;
+  }
+
+  const key = hashVerificationCode(parseResult.data.code);
+  const entry = oauthExchangeStore.get(key);
+  oauthExchangeStore.delete(key); // Single-use atomic consumption in single-threaded JS
+
+  if (!entry || entry.expiresAt <= Date.now()) {
+    res.status(401).json({ error: 'OAuth session expired. Please try signing in with Google again.' });
+    return;
+  }
+
+  res.status(200).json(entry.payload);
 });
 
 // Schema for client-side Google ID token authentication (e.g. Google One Tap / Button)
@@ -1011,80 +1351,7 @@ authRouter.post('/google', async (req: Request, res: Response): Promise<void> =>
 
   try {
     const googleUser = await verifyGoogleIdToken(parseResult.data.credential);
-    if (!googleUser.email || !googleUser.email_verified) {
-      res.status(400).json({ error: 'Google account email must be verified.' });
-      return;
-    }
-
-    let user = await prisma.user.findFirst({
-      where: {
-        OR: [
-          { googleId: googleUser.id },
-          { email: googleUser.email.toLowerCase() },
-        ],
-      },
-    });
-
-    if (user) {
-      const updateData: {
-        googleId?: string;
-        emailVerified: boolean;
-        emailVerificationCodeHash: null;
-        emailVerificationExpiry: null;
-        status: 'ONLINE';
-        avatarUrl?: string;
-      } = {
-        emailVerified: true,
-        emailVerificationCodeHash: null,
-        emailVerificationExpiry: null,
-        status: 'ONLINE',
-      };
-      if (!user.googleId) {
-        updateData.googleId = googleUser.id;
-      }
-      if (googleUser.picture && (user.avatarUrl === '/uploads/default-avatar.svg' || !user.avatarUrl)) {
-        updateData.avatarUrl = googleUser.picture;
-      }
-
-      user = await prisma.user.update({
-        where: { id: user.id },
-        data: updateData,
-      });
-    } else {
-      const baseUsername = formatGoogleUsername(googleUser.name, googleUser.email);
-      let finalUsername = baseUsername;
-      let suffix = 1;
-
-      while (await prisma.user.findUnique({ where: { username: finalUsername } })) {
-        finalUsername = `${baseUsername.slice(0, 15)}_${suffix}`;
-        suffix++;
-      }
-
-      user = await prisma.user.create({
-        data: {
-          username: finalUsername,
-          email: googleUser.email.toLowerCase(),
-          googleId: googleUser.id,
-          emailVerified: true,
-          avatarUrl: googleUser.picture || '/uploads/default-avatar.svg',
-          status: 'ONLINE',
-          stats: {
-            create: {
-              gamesPlayed: 0,
-              wins: 0,
-              losses: 0,
-              draws: 0,
-              kills: 0,
-              deaths: 0,
-              highestScore: 0,
-              xp: 0,
-              level: 1,
-              rating: 1000,
-            },
-          },
-        },
-      });
-    }
+    const user = await resolveGoogleLoginUser(googleUser);
 
     if (user.twoFactorEnabled && user.twoFactorMethod !== 'NONE') {
       const challenge = await startTwoFactorChallenge(user);
@@ -1114,6 +1381,10 @@ authRouter.post('/google', async (req: Request, res: Response): Promise<void> =>
       },
     });
   } catch (err) {
+    if (err instanceof GoogleAuthConflictError) {
+      res.status(err.code === 'google_account_conflict' ? 409 : 400).json({ error: err.message });
+      return;
+    }
     console.error('[Google Credential Auth Error]:', err);
     res.status(401).json({ error: 'Failed to verify Google credential.' });
   }
