@@ -164,6 +164,13 @@ export const authService = {
   },
 
   /**
+   * Remove local JWT token without calling the backend logout endpoint.
+   */
+  clearLocalSession(): void {
+    removeStoredToken();
+  },
+
+  /**
    * Clear JWT session from local storage and notify backend.
    */
   async logout(): Promise<void> {
@@ -181,6 +188,21 @@ export const authService = {
    */
   setStoredToken(token: string): void {
     setStoredToken(token);
+  },
+
+  /**
+   * Exchange a single-use OAuth redirect code for a JWT or 2FA challenge.
+   */
+  async exchangeGoogleCode(code: string): Promise<AuthResponse> {
+    const data = await apiClient<AuthResponse>('/api/auth/google/exchange', {
+      method: 'POST',
+      body: JSON.stringify({ code }),
+      requiresAuth: false,
+    });
+    if (data.token) {
+      setStoredToken(data.token);
+    }
+    return data;
   },
 
   /**

@@ -1,9 +1,16 @@
 const TOKEN_KEY = 'transcendence_auth_token';
 
+export interface ApiErrorData {
+  error?: string;
+  requiresVerification?: boolean;
+  email?: string;
+  [key: string]: unknown;
+}
+
 export class ApiError extends Error {
   status: number;
-  data?: any;
-  constructor(message: string, status: number, data?: any) {
+  data?: ApiErrorData | string | null;
+  constructor(message: string, status: number, data?: ApiErrorData | string | null) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
@@ -72,21 +79,22 @@ export async function apiClient<T>(
   const contentType = response.headers.get('content-type');
   const isJson = contentType && contentType.includes('application/json');
 
-  let data: any = null;
-  if (isJson) {
-    data = await response.json();
-  } else {
-    data = await response.text();
-  }
+  const data: unknown = isJson ? await response.json() : await response.text();
 
   if (!response.ok) {
+    const errorObj =
+      data && typeof data === 'object' ? (data as ApiErrorData) : null;
     const errorMessage =
-      data && typeof data === 'object' && 'error' in data
-        ? data.error
+      errorObj && typeof errorObj.error === 'string'
+        ? errorObj.error
         : typeof data === 'string' && data
         ? data
         : `Request failed with status ${response.status}`;
-    throw new ApiError(errorMessage, response.status, data);
+    throw new ApiError(
+      errorMessage,
+      response.status,
+      errorObj ?? (typeof data === 'string' ? data : null)
+    );
   }
 
   return data as T;

@@ -1,13 +1,16 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import type { FC, FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { Lock, ArrowLeft, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
 import { authService } from '../services/authService';
 
 export const ResetPassword: FC = () => {
+  const { t } = useTranslation();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const token = searchParams.get('token') || '';
+  const redirectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -15,21 +18,29 @@ export const ResetPassword: FC = () => {
   const [success, setSuccess] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  useEffect(() => {
+    return () => {
+      if (redirectTimerRef.current) {
+        clearTimeout(redirectTimerRef.current);
+      }
+    };
+  }, []);
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
     setSuccess(null);
 
     if (!token) {
-      setError('Lien de réinitialisation invalide (token manquant).');
+      setError(t('auth.resetPasswordInvalidLink'));
       return;
     }
     if (password.length < 6) {
-      setError('Le mot de passe doit contenir au moins 6 caractères.');
+      setError(t('auth.validationPasswordLength'));
       return;
     }
     if (password !== confirmPassword) {
-      setError('Les mots de passe ne correspondent pas.');
+      setError(t('auth.validationPasswordMismatch'));
       return;
     }
 
@@ -37,9 +48,9 @@ export const ResetPassword: FC = () => {
       setIsSubmitting(true);
       const res = await authService.resetPassword(token, password);
       setSuccess(res.message);
-      setTimeout(() => navigate('/login', { replace: true }), 2000);
+      redirectTimerRef.current = setTimeout(() => navigate('/login', { replace: true }), 2000);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Lien invalide ou expiré.');
+      setError(err instanceof Error ? err.message : t('auth.resetPasswordExpired'));
     } finally {
       setIsSubmitting(false);
     }
@@ -53,17 +64,17 @@ export const ResetPassword: FC = () => {
         </div>
 
         <h1 className="text-2xl sm:text-3xl font-black text-center text-white tracking-wide mb-2">
-          Nouveau mot de passe
+          {t('auth.resetPasswordTitle')}
         </h1>
 
         <p className="text-slate-400 text-sm text-center mb-6">
-          Choisissez un nouveau mot de passe pour votre compte.
+          {t('auth.resetPasswordSubtitle')}
         </p>
 
         {!token && (
           <div className="mb-6 p-4 rounded-xl bg-red-950/40 border border-red-800/60 text-red-300 text-sm flex items-start gap-3">
             <AlertCircle className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
-            <span>Token de réinitialisation manquant dans l&apos;URL.</span>
+            <span>{t('auth.resetPasswordMissingToken')}</span>
           </div>
         )}
 
@@ -84,7 +95,7 @@ export const ResetPassword: FC = () => {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">
-              Nouveau mot de passe
+              {t('auth.resetPasswordLabel')}
             </label>
             <input
               type="password"
@@ -92,7 +103,7 @@ export const ResetPassword: FC = () => {
               minLength={6}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="Minimum 6 caractères"
+              placeholder={t('auth.resetPasswordPlaceholder')}
               disabled={isSubmitting || !token || !!success}
               className="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition-all text-sm"
             />
@@ -100,7 +111,7 @@ export const ResetPassword: FC = () => {
 
           <div>
             <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">
-              Confirmer le mot de passe
+              {t('auth.resetPasswordConfirmLabel')}
             </label>
             <input
               type="password"
@@ -108,7 +119,7 @@ export const ResetPassword: FC = () => {
               minLength={6}
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              placeholder="Retapez le mot de passe"
+              placeholder={t('auth.resetPasswordConfirmPlaceholder')}
               disabled={isSubmitting || !token || !!success}
               className="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition-all text-sm"
             />
@@ -119,7 +130,7 @@ export const ResetPassword: FC = () => {
             disabled={isSubmitting || !token || !!success}
             className="w-full py-3.5 px-4 rounded-xl font-bold text-sm text-slate-950 bg-gradient-to-r from-cyan-400 to-sky-400 hover:from-cyan-300 hover:to-sky-300 shadow-lg shadow-cyan-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
           >
-            {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Réinitialiser le mot de passe'}
+            {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : t('auth.resetPasswordSubmit')}
           </button>
         </form>
 
@@ -129,7 +140,7 @@ export const ResetPassword: FC = () => {
             className="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-slate-200 transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
-            <span>Retour à la connexion</span>
+            <span>{t('auth.verifyEmailBackLogin')}</span>
           </Link>
         </div>
       </div>

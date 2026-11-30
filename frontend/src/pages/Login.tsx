@@ -1,30 +1,51 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import type { FC, FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { LogIn, ArrowLeft, AlertCircle, Loader2, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { authService } from '../services/authService';
 import { ApiError } from '../services/apiClient';
 import { GoogleAuthButton } from '../components/common/GoogleAuthButton';
 
+function formatGoogleAuthError(
+  code: string | null,
+  t: (key: string) => string
+): string | null {
+  if (!code) return null;
+  if (code === 'not_configured') return t('auth.googleNotConfigured');
+  if (code === 'unverified_email') return t('auth.googleUnverifiedEmail');
+  if (code === 'google_account_conflict') return t('auth.googleAccountConflict');
+  if (code === 'invalid_state') return t('auth.googleInvalidState');
+  return `${t('auth.googleAuthFailed')} (${code})`;
+}
+
 export const Login: FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { login, verify2FA, isAuthenticated, refreshUser } = useAuth();
+  const exchangedCodeRef = useRef<string | null>(null);
+
+  const initial2fa = (
+    location.state as { twoFactorChallenge?: { tempToken: string; method: 'EMAIL' | 'TOTP' } } | null
+  )?.twoFactorChallenge ?? null;
 
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [twoFactorChallenge, setTwoFactorChallenge] = useState<{
     tempToken: string;
     method: 'EMAIL' | 'TOTP';
-  } | null>(null);
+  } | null>(initial2fa);
   const [twoFactorCode, setTwoFactorCode] = useState('');
   const [twoFactorInfo, setTwoFactorInfo] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isProcessingGoogle, setIsProcessingGoogle] = useState(false);
+
+  const googleQueryError = formatGoogleAuthError(searchParams.get('googleAuthError'), t);
+  const displayedError = error ?? googleQueryError;
 
   // If already authenticated, redirect to profile inside useEffect to avoid console warning
   useEffect(() => {
@@ -33,41 +54,44 @@ export const Login: FC = () => {
     }
   }, [isAuthenticated, navigate]);
 
-  // Handle Google OAuth callback parameters
+  // Handle Google OAuth callback parameters (single-use opaque oauthCode, never raw tokens in URL)
   useEffect(() => {
-    const googleToken = searchParams.get('googleToken');
-    const googleAuthError = searchParams.get('googleAuthError');
-    const twoFactorToken = searchParams.get('twoFactorToken');
-    const twoFactorMethod = searchParams.get('twoFactorMethod');
+    if (isAuthenticated) return;
 
-    if (twoFactorToken && (twoFactorMethod === 'EMAIL' || twoFactorMethod === 'TOTP')) {
-      setTwoFactorChallenge({ tempToken: twoFactorToken, method: twoFactorMethod });
-      return;
-    }
+    const oauthCode = searchParams.get('oauthCode');
+    if (!oauthCode || exchangedCodeRef.current === oauthCode) return;
 
-    if (googleToken) {
-      setIsProcessingGoogle(true);
-      authService.setStoredToken(googleToken);
-      refreshUser()
-        .then((profile) => {
-          if (profile) {
-            navigate('/profile', { replace: true });
-          }
-        })
-        .catch((err) => {
-          setError(err instanceof Error ? err.message : t('auth.googleAuthFailed'));
-        })
-        .finally(() => {
-          setIsProcessingGoogle(false);
-        });
-    } else if (googleAuthError) {
-      if (googleAuthError === 'not_configured') {
-        setError(t('auth.googleNotConfigured'));
-      } else {
-        setError(`${t('auth.googleAuthFailed')} (${googleAuthError})`);
-      }
-    }
-  }, [searchParams, refreshUser, navigate, t]);
+    exchangedCodeRef.current = oauthCode;
+    navigate('/login', { replace: true });
+
+    Promise.resolve()
+      .then(() => {
+        setIsProcessingGoogle(true);
+        return authService.exchangeGoogleCode(oauthCode);
+      })
+      .then(async (res) => {
+        if (res.requires2FA && res.tempToken && res.twoFactorMethod) {
+          setTwoFactorChallenge({ tempToken: res.tempToken, method: res.twoFactorMethod });
+          setTwoFactorCode('');
+          setTwoFactorInfo(null);
+          return;
+        }
+        const profile = await refreshUser();
+        if (profile) {
+          navigate('/profile', { replace: true });
+        } else {
+          authService.clearLocalSession();
+          setError(t('auth.googleAuthFailed'));
+        }
+      })
+      .catch((err) => {
+        authService.clearLocalSession();
+        setError(err instanceof Error ? err.message : t('auth.googleAuthFailed'));
+      })
+      .finally(() => {
+        setIsProcessingGoogle(false);
+      });
+  }, [isAuthenticated, searchParams, refreshUser, navigate, t]);
 
   if (isAuthenticated) {
     return null;
@@ -76,9 +100,12 @@ export const Login: FC = () => {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
+    if (searchParams.toString()) {
+      setSearchParams({}, { replace: true });
+    }
 
     if (!identifier.trim() || !password) {
-      setError(t('auth.identifier') + ' & ' + t('auth.password') + ' sont requis.');
+      setError(t('auth.fieldsRequired'));
       return;
     }
 
@@ -93,12 +120,18 @@ export const Login: FC = () => {
       }
       navigate('/profile');
     } catch (err) {
-      if (err instanceof ApiError && err.data?.requiresVerification) {
-        const targetEmail = err.data.email || identifier.trim();
+      if (
+        err instanceof ApiError &&
+        err.data &&
+        typeof err.data === 'object' &&
+        err.data.requiresVerification
+      ) {
+        const targetEmail =
+          typeof err.data.email === 'string' ? err.data.email : identifier.trim();
         navigate(`/verify-email?email=${encodeURIComponent(targetEmail)}`);
         return;
       }
-      const msg = err instanceof Error ? err.message : 'Erreur de connexion';
+      const msg = err instanceof Error ? err.message : t('auth.loginError');
       setError(msg);
     } finally {
       setIsSubmitting(false);
@@ -113,7 +146,7 @@ export const Login: FC = () => {
 
     const cleanCode = twoFactorCode.trim();
     if (!/^\d{6}$/.test(cleanCode)) {
-      setError('Le code 2FA doit contenir 6 chiffres.');
+      setError(t('auth.twoFactorCodeInvalid'));
       return;
     }
 
@@ -122,7 +155,7 @@ export const Login: FC = () => {
       await verify2FA(twoFactorChallenge.tempToken, cleanCode);
       navigate('/profile');
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Code 2FA invalide';
+      const msg = err instanceof Error ? err.message : t('auth.twoFactorVerifyFailed');
       setError(msg);
     } finally {
       setIsSubmitting(false);
@@ -138,7 +171,7 @@ export const Login: FC = () => {
       const res = await authService.resend2FAEmail(twoFactorChallenge.tempToken);
       setTwoFactorInfo(res.message);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Impossible de renvoyer le code';
+      const msg = err instanceof Error ? err.message : t('auth.twoFactorResendFailed');
       setError(msg);
     } finally {
       setIsSubmitting(false);
@@ -154,19 +187,19 @@ export const Login: FC = () => {
           </div>
 
           <h1 className="text-2xl sm:text-3xl font-black text-center text-white tracking-wide mb-2">
-            Authentification 2FA
+            {t('auth.twoFactorTitle')}
           </h1>
 
           <p className="text-slate-400 text-sm text-center mb-6">
             {twoFactorChallenge.method === 'EMAIL'
-              ? 'Entrez le code à 6 chiffres envoyé à votre adresse email.'
-              : 'Entrez le code à 6 chiffres généré par Google Authenticator.'}
+              ? t('auth.twoFactorPromptEmail')
+              : t('auth.twoFactorPromptTotp')}
           </p>
 
-          {error && (
+          {displayedError && (
             <div className="mb-6 p-4 rounded-xl bg-red-950/40 border border-red-800/60 text-red-300 text-sm flex items-start gap-3">
               <AlertCircle className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
-              <span>{error}</span>
+              <span>{displayedError}</span>
             </div>
           )}
 
@@ -179,7 +212,7 @@ export const Login: FC = () => {
           <form onSubmit={handleTwoFactorSubmit} className="space-y-4">
             <div>
               <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">
-                Code à 6 chiffres
+                {t('auth.twoFactorCodeLabel')}
               </label>
               <input
                 type="text"
@@ -198,7 +231,7 @@ export const Login: FC = () => {
               disabled={isSubmitting}
               className="w-full mt-2 py-3.5 px-4 rounded-xl font-bold text-sm text-slate-950 bg-gradient-to-r from-cyan-400 to-sky-400 hover:from-cyan-300 hover:to-sky-300 shadow-lg shadow-cyan-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
-              {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Valider'}
+              {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : t('auth.twoFactorSubmit')}
             </button>
           </form>
 
@@ -210,18 +243,21 @@ export const Login: FC = () => {
                 disabled={isSubmitting}
                 className="text-cyan-400 hover:text-cyan-300 font-medium cursor-pointer disabled:opacity-50"
               >
-                Renvoyer le code par email
+                {t('auth.twoFactorResendEmail')}
               </button>
             )}
             <button
               type="button"
               onClick={() => {
                 setTwoFactorChallenge(null);
+                setTwoFactorCode('');
+                setTwoFactorInfo(null);
                 setError(null);
+                navigate('/login', { replace: true, state: null });
               }}
               className="text-slate-400 hover:text-slate-200 cursor-pointer"
             >
-              Annuler
+              {t('auth.twoFactorCancel')}
             </button>
           </div>
         </div>
@@ -251,10 +287,10 @@ export const Login: FC = () => {
           </div>
         )}
 
-        {error && (
+        {displayedError && (
           <div className="mb-6 p-4 rounded-xl bg-red-950/40 border border-red-800/60 text-red-300 text-sm flex items-start gap-3">
             <AlertCircle className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
-            <span>{error}</span>
+            <span>{displayedError}</span>
           </div>
         )}
 
@@ -302,7 +338,7 @@ export const Login: FC = () => {
                 to="/forgot-password"
                 className="text-xs font-medium text-cyan-400 hover:text-cyan-300 transition-colors"
               >
-                Mot de passe oublié ?
+                {t('auth.forgotPasswordLink')}
               </Link>
             </div>
             <input

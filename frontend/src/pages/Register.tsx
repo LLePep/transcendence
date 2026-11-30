@@ -37,19 +37,19 @@ export const Register: FC = () => {
 
     // Frontend pre-validations matching backend Zod schema
     if (cleanUsername.length < 3 || cleanUsername.length > 20) {
-      setError('Le nom d\'utilisateur doit contenir entre 3 et 20 caractères.');
+      setError(t('auth.validationUsernameLength'));
       return;
     }
     if (!/^[a-zA-Z0-9_-]+$/.test(cleanUsername)) {
-      setError('Le nom d\'utilisateur ne peut contenir que des lettres, chiffres, tirets et underscores.');
+      setError(t('auth.validationUsernameChars'));
       return;
     }
     if (!cleanEmail.includes('@') || !cleanEmail.includes('.')) {
-      setError('Format d\'adresse email invalide.');
+      setError(t('auth.validationEmailInvalid'));
       return;
     }
     if (password.length < 6) {
-      setError('Le mot de passe doit comporter au moins 6 caractères.');
+      setError(t('auth.validationPasswordLength'));
       return;
     }
 
@@ -66,7 +66,7 @@ export const Register: FC = () => {
         navigate('/profile');
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Erreur lors de l\'inscription';
+      const msg = err instanceof Error ? err.message : t('auth.registerError');
       setError(msg);
     } finally {
       setIsSubmitting(false);

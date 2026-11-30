@@ -25,7 +25,7 @@ interface AuthContextType {
   login: (payload: LoginPayload) => Promise<AuthResponse>;
   verify2FA: (tempToken: string, code: string) => Promise<User>;
   register: (payload: RegisterPayload) => Promise<AuthResponse>;
-  verifyEmail: (payload: VerifyEmailPayload) => Promise<User>;
+  verifyEmail: (payload: VerifyEmailPayload) => Promise<AuthResponse>;
   logout: () => void;
   updateProfile: (payload: UpdateProfilePayload) => Promise<User>;
   uploadAvatar: (file: File) => Promise<string>;
@@ -57,7 +57,7 @@ export const AuthProvider: FC<{ children: ReactNode }> = ({ children }) => {
       return profile;
     } catch (err) {
       console.warn('[AuthContext] Session expired or invalid:', err);
-      authService.logout();
+      authService.clearLocalSession();
       setUser(null);
       setToken(null);
       return null;
@@ -67,7 +67,7 @@ export const AuthProvider: FC<{ children: ReactNode }> = ({ children }) => {
   }, []);
 
   useEffect(() => {
-    refreshUser();
+    void Promise.resolve().then(() => refreshUser());
   }, [refreshUser]);
 
   const login = async (payload: LoginPayload): Promise<AuthResponse> => {
@@ -104,14 +104,23 @@ export const AuthProvider: FC<{ children: ReactNode }> = ({ children }) => {
     return response;
   };
 
-  const verifyEmail = async (payload: VerifyEmailPayload): Promise<User> => {
+  const verifyEmail = async (payload: VerifyEmailPayload): Promise<AuthResponse> => {
     const response = await authService.verifyEmail(payload);
+    if (response.requires2FA) {
+      return response;
+    }
     if (response.token) {
       setToken(response.token);
     }
     const fullProfile = await userService.getMe();
     setUser(fullProfile);
-    return fullProfile;
+    return { ...response, user: fullProfile };
+  };
+
+  const clearLocalSession = () => {
+    authService.clearLocalSession();
+    setUser(null);
+    setToken(null);
   };
 
   const logout = () => {
@@ -139,7 +148,7 @@ export const AuthProvider: FC<{ children: ReactNode }> = ({ children }) => {
 
   const deleteAccount = async (code?: string): Promise<void> => {
     await userService.deleteAccount(code);
-    logout();
+    clearLocalSession();
   };
 
   return (
@@ -165,6 +174,7 @@ export const AuthProvider: FC<{ children: ReactNode }> = ({ children }) => {
   );
 };
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useAuth(): AuthContextType {
   const context = useContext(AuthContext);
   if (!context) {

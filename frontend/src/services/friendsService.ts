@@ -25,8 +25,8 @@ export const friendsService = {
    */
   async sendFriendRequest(
     targetUsername: string
-  ): Promise<{ message: string; friendship: any }> {
-    return apiClient<{ message: string; friendship: any }>(
+  ): Promise<{ message: string; friendship: Record<string, unknown> }> {
+    return apiClient<{ message: string; friendship: Record<string, unknown> }>(
       '/api/friends/request',
       {
         method: 'POST',
@@ -40,8 +40,8 @@ export const friendsService = {
    */
   async acceptFriendRequest(
     requestId: string
-  ): Promise<{ message: string; friendship: any }> {
-    return apiClient<{ message: string; friendship: any }>(
+  ): Promise<{ message: string; friendship: Record<string, unknown> }> {
+    return apiClient<{ message: string; friendship: Record<string, unknown> }>(
       `/api/friends/${requestId}/accept`,
       {
         method: 'POST',

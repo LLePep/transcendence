@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import type { FC } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Settings as SettingsIcon,
@@ -15,8 +16,10 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { authService } from '../services/authService';
+import { ApiError } from '../services/apiClient';
 
 export const Settings: FC = () => {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { user, isAuthenticated, isLoading, refreshUser, deleteAccount } = useAuth();
 
@@ -29,7 +32,16 @@ export const Settings: FC = () => {
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [delete2FACode, setDelete2FACode] = useState('');
   const [isDeleting, setIsDeleting] = useState(false);
+  const [emailCooldownSeconds, setEmailCooldownSeconds] = useState(0);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  useEffect(() => {
+    if (emailCooldownSeconds <= 0) return;
+    const timer = setInterval(() => {
+      setEmailCooldownSeconds((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [emailCooldownSeconds]);
 
   if (isLoading) {
     return (
@@ -43,38 +55,59 @@ export const Settings: FC = () => {
     return (
       <div className="flex-1 flex flex-col items-center justify-center py-12 text-center">
         <div className="p-8 sm:p-12 max-w-lg w-full bg-slate-900/60 border border-slate-800 rounded-2xl shadow-2xl backdrop-blur-xl">
-          <h1 className="text-2xl font-black text-white mb-3">Non connecté</h1>
+          <h1 className="text-2xl font-black text-white mb-3">{t('settings.notConnectedTitle')}</h1>
           <p className="text-slate-400 text-sm mb-6">
-            Connectez-vous pour accéder aux paramètres de votre compte.
+            {t('settings.notConnectedText')}
           </p>
           <Link
             to="/login"
             className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-sm transition-all"
           >
             <LogIn className="w-4 h-4" />
-            <span>Se connecter</span>
+            <span>{t('settings.signIn')}</span>
           </Link>
         </div>
       </div>
     );
   }
 
-  const sendEmailCodeIfNeeded = async () => {
-    if (user.twoFactorEnabled && user.twoFactorMethod === 'EMAIL') {
-      try {
-        const res = await authService.sendAction2FACode();
-        setMessage({ type: 'success', text: res.message });
-      } catch (err) {
+  const sendEmailCodeIfNeeded = async (forceResend = false) => {
+    if (!user.twoFactorEnabled || user.twoFactorMethod !== 'EMAIL') return;
+
+    if (emailCooldownSeconds > 0) {
+      if (!forceResend) {
         setMessage({
-          type: 'error',
-          text: err instanceof Error ? err.message : 'Impossible d\'envoyer le code par email',
+          type: 'success',
+          text: t('settings.emailAlreadySent', { seconds: emailCooldownSeconds }),
         });
       }
+      return;
+    }
+
+    try {
+      const res = await authService.sendAction2FACode();
+      setEmailCooldownSeconds(60);
+      setMessage({ type: 'success', text: res.message });
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 429) {
+        setEmailCooldownSeconds(60);
+        setMessage({
+          type: 'success',
+          text: t('settings.emailRecentlySent'),
+        });
+        return;
+      }
+      setMessage({
+        type: 'error',
+        text: err instanceof Error ? err.message : t('settings.emailSendFailed'),
+      });
     }
   };
 
+  const confirmWord = t('settings.deleteConfirmWord');
+
   const handleDeleteAccount = async () => {
-    if (deleteConfirmText.trim().toUpperCase() !== 'SUPPRIMER') return;
+    if (deleteConfirmText.trim().toUpperCase() !== confirmWord) return;
     if (user.twoFactorEnabled && delete2FACode.length !== 6) return;
     setMessage(null);
     try {
@@ -84,7 +117,7 @@ export const Settings: FC = () => {
     } catch (err) {
       setMessage({
         type: 'error',
-        text: err instanceof Error ? err.message : 'Erreur lors de la suppression du compte',
+        text: err instanceof Error ? err.message : t('settings.deleteFailed'),
       });
       setIsDeleting(false);
     }
@@ -99,10 +132,10 @@ export const Settings: FC = () => {
           </div>
           <div>
             <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
-              Paramètres du compte
+              {t('settings.title')}
             </h1>
             <p className="text-xs sm:text-sm text-slate-400">
-              Gérez la sécurité (2FA) et les options de votre compte.
+              {t('settings.subtitle')}
             </p>
           </div>
         </div>
@@ -112,7 +145,7 @@ export const Settings: FC = () => {
           className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-sm font-medium transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>Profil</span>
+          <span>{t('settings.backProfile')}</span>
         </Link>
       </div>
 
@@ -141,9 +174,9 @@ export const Settings: FC = () => {
               <ShieldCheck className="w-6 h-6" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-white">Double authentification (2FA)</h2>
+              <h2 className="text-lg font-bold text-white">{t('settings.twoFactorTitle')}</h2>
               <p className="text-xs text-slate-400">
-                Protégez votre compte avec votre email vérifié ou Google Authenticator.
+                {t('settings.twoFactorSubtitle')}
               </p>
             </div>
           </div>
@@ -157,9 +190,9 @@ export const Settings: FC = () => {
           >
             {user.twoFactorEnabled
               ? user.twoFactorMethod === 'EMAIL'
-                ? 'Activé (Email)'
-                : 'Activé (Google Authenticator)'
-              : 'Désactivé'}
+                ? t('settings.statusEnabledEmail')
+                : t('settings.statusEnabledTotp')
+              : t('settings.statusDisabled')}
           </span>
         </div>
 
@@ -176,14 +209,14 @@ export const Settings: FC = () => {
               }}
               className="px-5 py-2.5 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-300 text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50"
             >
-              Désactiver le 2FA
+              {t('settings.disableButton')}
             </button>
           ) : (
             <div className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-3">
               <p className="text-sm text-slate-300">
                 {user.twoFactorMethod === 'EMAIL'
-                  ? 'Entrez le code à 6 chiffres envoyé à votre email pour désactiver le 2FA :'
-                  : 'Entrez le code à 6 chiffres de Google Authenticator pour désactiver le 2FA :'}
+                  ? t('settings.disablePromptEmail')
+                  : t('settings.disablePromptTotp')}
               </p>
               <div className="flex flex-wrap items-center gap-3">
                 <input
@@ -192,7 +225,7 @@ export const Settings: FC = () => {
                   maxLength={6}
                   value={disable2FACode}
                   onChange={(e) => setDisable2FACode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                  placeholder="123456"
+                  placeholder={t('settings.codePlaceholder')}
                   className="w-36 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-center font-bold tracking-widest focus:outline-none focus:border-cyan-500"
                 />
                 <button
@@ -207,11 +240,11 @@ export const Settings: FC = () => {
                       setTotpSetup(null);
                       setConfirmDisable2FA(false);
                       setDisable2FACode('');
-                      setMessage({ type: 'success', text: 'Double authentification désactivée.' });
+                      setMessage({ type: 'success', text: t('settings.disabledSuccess') });
                     } catch (err) {
                       setMessage({
                         type: 'error',
-                        text: err instanceof Error ? err.message : 'Code 2FA invalide',
+                        text: err instanceof Error ? err.message : t('settings.invalid2faCode'),
                       });
                     } finally {
                       setIsUpdating2FA(false);
@@ -219,16 +252,18 @@ export const Settings: FC = () => {
                   }}
                   className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-sm cursor-pointer disabled:opacity-50"
                 >
-                  {isUpdating2FA ? 'Désactivation...' : 'Confirmer'}
+                  {isUpdating2FA ? t('settings.disabling') : t('settings.confirm')}
                 </button>
                 {user.twoFactorMethod === 'EMAIL' && (
                   <button
                     type="button"
-                    disabled={isUpdating2FA}
-                    onClick={sendEmailCodeIfNeeded}
-                    className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 text-sm font-medium cursor-pointer"
+                    disabled={isUpdating2FA || emailCooldownSeconds > 0}
+                    onClick={() => sendEmailCodeIfNeeded(true)}
+                    className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 text-sm font-medium cursor-pointer disabled:opacity-50"
                   >
-                    Renvoyer le code
+                    {emailCooldownSeconds > 0
+                      ? t('settings.resendIn', { seconds: emailCooldownSeconds })
+                      : t('settings.resendCode')}
                   </button>
                 )}
                 <button
@@ -240,13 +275,25 @@ export const Settings: FC = () => {
                   }}
                   className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium cursor-pointer"
                 >
-                  Annuler
+                  {t('settings.cancel')}
                 </button>
               </div>
             </div>
           )
         ) : (
           <div className="space-y-5">
+            {user.emailVerified === false && (
+              <div className="p-4 rounded-xl bg-amber-950/30 border border-amber-800/50 text-amber-200 text-sm flex flex-wrap items-center justify-between gap-3">
+                <span>{t('settings.verifyEmailNotice')}</span>
+                <Link
+                  to={`/verify-email?email=${encodeURIComponent(user.email)}`}
+                  className="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 font-semibold text-xs transition-colors"
+                >
+                  {t('settings.verifyEmailLink')}
+                </Link>
+              </div>
+            )}
+
             <div className="flex flex-wrap gap-3">
               <button
                 type="button"
@@ -258,25 +305,25 @@ export const Settings: FC = () => {
                     await authService.enableEmail2FA();
                     await refreshUser();
                     setTotpSetup(null);
-                    setMessage({ type: 'success', text: '2FA par email activé !' });
+                    setMessage({ type: 'success', text: t('settings.enableEmailSuccess') });
                   } catch (err) {
                     setMessage({
                       type: 'error',
-                      text: err instanceof Error ? err.message : 'Impossible d\'activer le 2FA par email',
+                      text: err instanceof Error ? err.message : t('settings.enableEmailFailed'),
                     });
                   } finally {
                     setIsUpdating2FA(false);
                   }
                 }}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Mail className="w-4 h-4 text-cyan-400" />
-                <span>Activer via Email</span>
+                <span>{t('settings.enableEmailButton')}</span>
               </button>
 
               <button
                 type="button"
-                disabled={isUpdating2FA}
+                disabled={isUpdating2FA || user.emailVerified === false}
                 onClick={async () => {
                   setMessage(null);
                   try {
@@ -287,16 +334,16 @@ export const Settings: FC = () => {
                   } catch (err) {
                     setMessage({
                       type: 'error',
-                      text: err instanceof Error ? err.message : 'Impossible de préparer Google Authenticator',
+                      text: err instanceof Error ? err.message : t('settings.setupTotpFailed'),
                     });
                   } finally {
                     setIsUpdating2FA(false);
                   }
                 }}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-cyan-300 text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-cyan-300 text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Smartphone className="w-4 h-4" />
-                <span>Activer via Google Authenticator</span>
+                <span>{t('settings.enableTotpButton')}</span>
               </button>
             </div>
 
@@ -304,25 +351,27 @@ export const Settings: FC = () => {
               <div className="p-5 rounded-2xl bg-slate-950/70 border border-slate-800 flex flex-col sm:flex-row items-center gap-6">
                 <img
                   src={totpSetup.qrCodeUrl}
-                  alt="QR Code Google Authenticator"
+                  alt={t('settings.totpQrAlt')}
                   className="w-40 h-40 rounded-xl bg-white p-2 shrink-0"
                 />
                 <div className="flex-1 w-full space-y-3">
                   <p className="text-sm text-slate-300">
-                    Scanne ce QR code avec <strong>Google Authenticator</strong> (ou saisis la clé :{' '}
+                    {t('settings.totpInstructionsBefore')}{' '}
+                    <strong>{t('settings.totpInstructionsApp')}</strong>{' '}
+                    {t('settings.totpInstructionsMiddle')}{' '}
                     <code className="px-1.5 py-0.5 rounded bg-slate-800 text-cyan-300 text-xs">
                       {totpSetup.secret}
                     </code>
-                    ), puis entre le code à 6 chiffres :
+                    {t('settings.totpInstructionsAfter')}
                   </p>
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-3">
                     <input
                       type="text"
                       inputMode="numeric"
                       maxLength={6}
                       value={totpCode}
                       onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                      placeholder="123456"
+                      placeholder={t('settings.codePlaceholder')}
                       className="w-36 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-center font-bold tracking-widest focus:outline-none focus:border-cyan-500"
                     />
                     <button
@@ -336,11 +385,11 @@ export const Settings: FC = () => {
                           await refreshUser();
                           setTotpSetup(null);
                           setTotpCode('');
-                          setMessage({ type: 'success', text: '2FA via Google Authenticator activé !' });
+                          setMessage({ type: 'success', text: t('settings.enableTotpSuccess') });
                         } catch (err) {
                           setMessage({
                             type: 'error',
-                            text: err instanceof Error ? err.message : 'Code Google Authenticator invalide',
+                            text: err instanceof Error ? err.message : t('settings.invalidTotpCode'),
                           });
                         } finally {
                           setIsUpdating2FA(false);
@@ -348,7 +397,18 @@ export const Settings: FC = () => {
                       }}
                       className="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-sm cursor-pointer disabled:opacity-50"
                     >
-                      Confirmer
+                      {t('settings.confirm')}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isUpdating2FA}
+                      onClick={() => {
+                        setTotpSetup(null);
+                        setTotpCode('');
+                      }}
+                      className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium cursor-pointer"
+                    >
+                      {t('settings.cancel')}
                     </button>
                   </div>
                 </div>
@@ -365,9 +425,9 @@ export const Settings: FC = () => {
             <Trash2 className="w-6 h-6" />
           </div>
           <div>
-            <h2 className="text-lg font-bold text-white">Supprimer le compte</h2>
+            <h2 className="text-lg font-bold text-white">{t('settings.deleteTitle')}</h2>
             <p className="text-xs text-slate-400">
-              Cette action est irréversible. Toutes vos données, statistiques et amitiés seront supprimées.
+              {t('settings.deleteSubtitle')}
             </p>
           </div>
         </div>
@@ -384,24 +444,25 @@ export const Settings: FC = () => {
             }}
             className="px-5 py-2.5 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-300 text-sm font-semibold transition-colors cursor-pointer"
           >
-            Supprimer mon compte
+            {t('settings.deleteButton')}
           </button>
         ) : (
           <div className="p-4 rounded-2xl bg-slate-950/70 border border-red-900/50 space-y-3">
             <p className="text-sm text-slate-300">
-              Pour confirmer, tapez <strong className="text-red-400">SUPPRIMER</strong>
+              {t('settings.deletePromptPrefix')}{' '}
+              <strong className="text-red-400">{confirmWord}</strong>{' '}
               {user.twoFactorEnabled
                 ? user.twoFactorMethod === 'EMAIL'
-                  ? ' et entrez le code 2FA envoyé à votre email :'
-                  : ' et entrez votre code Google Authenticator :'
-                : ' ci-dessous :'}
+                  ? t('settings.deletePromptEmail')
+                  : t('settings.deletePromptTotp')
+                : t('settings.deletePromptPlain')}
             </p>
             <div className="flex flex-wrap items-center gap-3">
               <input
                 type="text"
                 value={deleteConfirmText}
                 onChange={(e) => setDeleteConfirmText(e.target.value)}
-                placeholder="SUPPRIMER"
+                placeholder={confirmWord}
                 className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:border-red-500"
               />
               {user.twoFactorEnabled && (
@@ -411,7 +472,7 @@ export const Settings: FC = () => {
                   maxLength={6}
                   value={delete2FACode}
                   onChange={(e) => setDelete2FACode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                  placeholder="Code 2FA (6 chiffres)"
+                  placeholder={t('settings.deleteCodePlaceholder')}
                   className="w-44 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-center font-bold tracking-widest text-sm focus:outline-none focus:border-red-500"
                 />
               )}
@@ -419,22 +480,24 @@ export const Settings: FC = () => {
                 type="button"
                 disabled={
                   isDeleting ||
-                  deleteConfirmText.trim().toUpperCase() !== 'SUPPRIMER' ||
+                  deleteConfirmText.trim().toUpperCase() !== confirmWord ||
                   (user.twoFactorEnabled && delete2FACode.length !== 6)
                 }
                 onClick={handleDeleteAccount}
                 className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-sm transition-colors cursor-pointer disabled:opacity-50"
               >
-                {isDeleting ? 'Suppression...' : 'Confirmer la suppression'}
+                {isDeleting ? t('settings.deleting') : t('settings.deleteConfirmButton')}
               </button>
               {user.twoFactorEnabled && user.twoFactorMethod === 'EMAIL' && (
                 <button
                   type="button"
-                  disabled={isDeleting}
-                  onClick={sendEmailCodeIfNeeded}
-                  className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 text-sm font-medium cursor-pointer"
+                  disabled={isDeleting || emailCooldownSeconds > 0}
+                  onClick={() => sendEmailCodeIfNeeded(true)}
+                  className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 text-sm font-medium cursor-pointer disabled:opacity-50"
                 >
-                  Renvoyer le code
+                  {emailCooldownSeconds > 0
+                    ? t('settings.resendIn', { seconds: emailCooldownSeconds })
+                    : t('settings.resendCode')}
                 </button>
               )}
               <button
@@ -447,7 +510,7 @@ export const Settings: FC = () => {
                 }}
                 className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium cursor-pointer"
               >
-                Annuler
+                {t('settings.cancel')}
               </button>
             </div>
           </div>

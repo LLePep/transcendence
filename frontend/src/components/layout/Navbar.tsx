@@ -180,7 +180,7 @@ export const Navbar: FC = () => {
                       className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-200 hover:bg-slate-800/80 hover:text-cyan-400 transition-colors"
                     >
                       <SettingsIcon className="w-4 h-4" aria-hidden="true" />
-                      <span>Paramètres</span>
+                      <span>{t('nav.settings')}</span>
                     </Link>
 
                     <div className="my-1 border-t border-slate-800" />
@@ -299,7 +299,7 @@ export const Navbar: FC = () => {
                   className="flex items-center gap-2 px-4 py-2.5 text-base font-medium text-slate-300 hover:text-white bg-slate-900/60 rounded-lg border border-slate-800"
                 >
                   <SettingsIcon className="w-5 h-5" aria-hidden="true" />
-                  <span>Paramètres</span>
+                  <span>{t('nav.settings')}</span>
                 </Link>
                 <button
                   type="button"

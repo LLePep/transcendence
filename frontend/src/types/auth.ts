@@ -1,4 +1,4 @@
-export type UserStatus = 'OFFLINE' | 'ONLINE' | 'IN_GAME';
+export type UserStatus = 'OFFLINE' | 'ONLINE' | 'IN_LOBBY' | 'IN_GAME';
 
 export interface UserStats {
   id?: string;

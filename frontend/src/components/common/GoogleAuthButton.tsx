@@ -16,7 +16,7 @@ export const GoogleAuthButton: FC<GoogleAuthButtonProps> = ({ label, disabled = 
       type="button"
       onClick={handleClick}
       disabled={disabled}
-      className="w-full py-3 px-4 rounded-xl font-medium text-sm text-slate-200 bg-slate-800/90 hover:bg-slate-750 hover:bg-slate-700 border border-slate-700/80 hover:border-slate-600 shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-3 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed group"
+      className="w-full py-3 px-4 rounded-xl font-medium text-sm text-slate-200 bg-slate-800/90 hover:bg-slate-700 border border-slate-700/80 hover:border-slate-600 shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-3 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed group"
     >
       <svg
         className="w-5 h-5 shrink-0 transition-transform group-hover:scale-105"

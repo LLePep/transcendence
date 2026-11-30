@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import type { FC, FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { KeyRound, ArrowLeft, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
 import { authService } from '../services/authService';
 
 export const ForgotPassword: FC = () => {
+  const { t } = useTranslation();
   const [identifier, setIdentifier] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -17,7 +19,7 @@ export const ForgotPassword: FC = () => {
 
     const cleanIdentifier = identifier.trim();
     if (!cleanIdentifier) {
-      setError('Veuillez saisir votre adresse email ou votre nom d\'utilisateur.');
+      setError(t('auth.forgotPasswordRequired'));
       return;
     }
 
@@ -26,7 +28,7 @@ export const ForgotPassword: FC = () => {
       const res = await authService.forgotPassword(cleanIdentifier);
       setSuccess(res.message);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erreur lors de la demande.');
+      setError(err instanceof Error ? err.message : t('auth.forgotPasswordFailed'));
     } finally {
       setIsSubmitting(false);
     }
@@ -40,11 +42,11 @@ export const ForgotPassword: FC = () => {
         </div>
 
         <h1 className="text-2xl sm:text-3xl font-black text-center text-white tracking-wide mb-2">
-          Mot de passe oublié
+          {t('auth.forgotPasswordTitle')}
         </h1>
 
         <p className="text-slate-400 text-sm text-center mb-6">
-          Entrez votre adresse email ou votre nom d&apos;utilisateur pour recevoir un lien de réinitialisation.
+          {t('auth.forgotPasswordSubtitle')}
         </p>
 
         {error && (
@@ -64,14 +66,14 @@ export const ForgotPassword: FC = () => {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">
-              Email ou nom d&apos;utilisateur
+              {t('auth.forgotPasswordFieldLabel')}
             </label>
             <input
               type="text"
               required
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
-              placeholder="vous@exemple.com ou pseudo"
+              placeholder={t('auth.forgotPasswordPlaceholder')}
               disabled={isSubmitting}
               className="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition-all text-sm"
             />
@@ -82,7 +84,7 @@ export const ForgotPassword: FC = () => {
             disabled={isSubmitting}
             className="w-full py-3.5 px-4 rounded-xl font-bold text-sm text-slate-950 bg-gradient-to-r from-cyan-400 to-sky-400 hover:from-cyan-300 hover:to-sky-300 shadow-lg shadow-cyan-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
           >
-            {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Envoyer le lien'}
+            {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : t('auth.forgotPasswordSubmit')}
           </button>
         </form>
 
@@ -92,7 +94,7 @@ export const ForgotPassword: FC = () => {
             className="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-slate-200 transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
-            <span>Retour à la connexion</span>
+            <span>{t('auth.verifyEmailBackLogin')}</span>
           </Link>
         </div>
       </div>

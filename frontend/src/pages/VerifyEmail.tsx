@@ -1,11 +1,13 @@
 import { useState, useEffect } from 'react';
 import type { FC, FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { MailCheck, ArrowLeft, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { authService } from '../services/authService';
 
 export const VerifyEmail: FC = () => {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { verifyEmail, isAuthenticated } = useAuth();
@@ -36,20 +38,32 @@ export const VerifyEmail: FC = () => {
     const cleanCode = code.trim();
 
     if (!cleanEmail || !cleanEmail.includes('@')) {
-      setError('Veuillez saisir une adresse email valide.');
+      setError(t('auth.validationEmailInvalid'));
       return;
     }
     if (!/^\d{6}$/.test(cleanCode)) {
-      setError('Le code de vérification doit contenir 6 chiffres.');
+      setError(t('auth.verifyEmailInvalidCode'));
       return;
     }
 
     try {
       setIsSubmitting(true);
-      await verifyEmail({ email: cleanEmail, code: cleanCode });
+      const res = await verifyEmail({ email: cleanEmail, code: cleanCode });
+      if (res.requires2FA && res.tempToken && res.twoFactorMethod) {
+        navigate('/login', {
+          replace: true,
+          state: {
+            twoFactorChallenge: {
+              tempToken: res.tempToken,
+              method: res.twoFactorMethod,
+            },
+          },
+        });
+        return;
+      }
       navigate('/profile', { replace: true });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Code invalide ou expiré.';
+      const msg = err instanceof Error ? err.message : t('auth.verifyEmailFailed');
       setError(msg);
     } finally {
       setIsSubmitting(false);
@@ -62,16 +76,16 @@ export const VerifyEmail: FC = () => {
 
     const cleanEmail = email.trim();
     if (!cleanEmail || !cleanEmail.includes('@')) {
-      setError('Veuillez saisir votre adresse email pour renvoyer le code.');
+      setError(t('auth.verifyEmailResendNeedEmail'));
       return;
     }
 
     try {
       setIsResending(true);
       const res = await authService.resendVerification(cleanEmail);
-      setInfo(res.message || 'Un nouveau code a été envoyé.');
+      setInfo(res.message || t('auth.verifyEmailResent'));
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Impossible de renvoyer le code.';
+      const msg = err instanceof Error ? err.message : t('auth.verifyEmailResendFailed');
       setError(msg);
     } finally {
       setIsResending(false);
@@ -86,11 +100,11 @@ export const VerifyEmail: FC = () => {
         </div>
 
         <h1 className="text-2xl sm:text-3xl font-black text-center text-white tracking-wide mb-2">
-          Vérifier votre email
+          {t('auth.verifyEmailTitle')}
         </h1>
 
         <p className="text-slate-400 text-sm text-center mb-6">
-          Entrez le code à 6 chiffres envoyé à votre adresse email pour activer votre compte.
+          {t('auth.verifyEmailSubtitle')}
         </p>
 
         {error && (
@@ -110,21 +124,21 @@ export const VerifyEmail: FC = () => {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">
-              Email
+              {t('auth.emailLabel')}
             </label>
             <input
               type="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="vous@exemple.com"
+              placeholder={t('auth.emailInputPlaceholder')}
               className="w-full px-4 py-3 rounded-xl bg-slate-950/60 border border-slate-800 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition-colors"
             />
           </div>
 
           <div>
             <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">
-              Code à 6 chiffres
+              {t('auth.twoFactorCodeLabel')}
             </label>
             <input
               type="text"
@@ -146,10 +160,10 @@ export const VerifyEmail: FC = () => {
             {isSubmitting ? (
               <>
                 <Loader2 className="w-5 h-5 animate-spin" />
-                Vérification...
+                {t('auth.verifyEmailSubmitting')}
               </>
             ) : (
-              'Valider le code'
+              t('auth.verifyEmailSubmit')
             )}
           </button>
         </form>
@@ -161,7 +175,7 @@ export const VerifyEmail: FC = () => {
             disabled={isResending}
             className="text-cyan-400 hover:text-cyan-300 font-medium transition-colors disabled:opacity-50 cursor-pointer"
           >
-            {isResending ? 'Envoi en cours...' : 'Renvoyer un code'}
+            {isResending ? t('auth.verifyEmailResending') : t('auth.verifyEmailResend')}
           </button>
 
           <Link
@@ -169,7 +183,7 @@ export const VerifyEmail: FC = () => {
             className="inline-flex items-center gap-2 text-slate-400 hover:text-slate-200 transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
-            Retour à la connexion
+            {t('auth.verifyEmailBackLogin')}
           </Link>
         </div>
       </div>
