@@ -1,0 +1,94 @@
+import nodemailer, { Transporter } from 'nodemailer';
+
+const SMTP_HOST = process.env.SMTP_HOST || 'mailpit';
+const SMTP_PORT = Number(process.env.SMTP_PORT || 1025);
+const SMTP_SECURE = process.env.SMTP_SECURE === 'true';
+const SMTP_USER = process.env.SMTP_USER || '';
+const SMTP_PASS = process.env.SMTP_PASS || '';
+const SMTP_FROM = process.env.SMTP_FROM || '"Transcendence" <noreply@transcendence.local>';
+const FRONTEND_URL = (process.env.FRONTEND_URL || 'https://localhost:1026').replace(/\/+$/, '');
+
+let transporter: Transporter | null = null;
+
+/**
+ * Lazily creates and returns the shared Nodemailer transporter.
+ */
+function getTransporter(): Transporter {
+  if (!transporter) {
+    transporter = nodemailer.createTransport({
+      host: SMTP_HOST,
+      port: SMTP_PORT,
+      secure: SMTP_SECURE,
+      ...(SMTP_USER && SMTP_PASS
+        ? { auth: { user: SMTP_USER, pass: SMTP_PASS } }
+        : {}),
+    });
+  }
+  return transporter;
+}
+
+/**
+ * Sends a single email using the configured SMTP transporter.
+ */
+async function sendMail(to: string, subject: string, text: string, html: string): Promise<void> {
+  await getTransporter().sendMail({
+    from: SMTP_FROM,
+    to,
+    subject,
+    text,
+    html,
+  });
+}
+
+/**
+ * Sends an email verification code to a newly registered user.
+ */
+export async function sendVerificationEmail(to: string, code: string): Promise<void> {
+  const subject = 'Verify your email address';
+  const text = `Your verification code is: ${code}. It expires in 15 minutes.`;
+  const html = `
+    <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto;">
+      <h2>Verify your email</h2>
+      <p>Use the code below to verify your email address:</p>
+      <p style="font-size: 28px; font-weight: bold; letter-spacing: 4px;">${code}</p>
+      <p>This code expires in 15 minutes.</p>
+    </div>
+  `;
+  await sendMail(to, subject, text, html);
+}
+
+/**
+ * Sends a password reset link containing the raw reset token.
+ */
+export async function sendPasswordResetEmail(to: string, resetToken: string): Promise<void> {
+  const resetUrl = `${FRONTEND_URL}/reset-password?token=${encodeURIComponent(resetToken)}`;
+  const subject = 'Reset your password';
+  const text = `Click the following link to reset your password (valid for 30 minutes): ${resetUrl}`;
+  const html = `
+    <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto;">
+      <h2>Password Reset</h2>
+      <p>You requested a password reset. Click the button below to choose a new password:</p>
+      <p><a href="${resetUrl}" style="display: inline-block; padding: 10px 18px; background: #2563eb; color: #fff; text-decoration: none; border-radius: 6px;">Reset Password</a></p>
+      <p>Or copy this link: ${resetUrl}</p>
+      <p>This link expires in 30 minutes. If you did not request this, ignore this email.</p>
+    </div>
+  `;
+  await sendMail(to, subject, text, html);
+}
+
+/**
+ * Sends a 2FA one-time code by email.
+ */
+export async function sendTwoFactorCodeEmail(to: string, code: string): Promise<void> {
+  const subject = 'Your 2FA login code';
+  const text = `Your 2FA verification code is: ${code}. It expires in 10 minutes.`;
+  const html = `
+    <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto;">
+      <h2>Two-Factor Authentication</h2>
+      <p>Enter this code to complete your sign-in:</p>
+      <p style="font-size: 28px; font-weight: bold; letter-spacing: 4px;">${code}</p>
+      <p>This code expires in 10 minutes.</p>
+    </div>
+  `;
+  await sendMail(to, subject, text, html);
+}

@@ -39,6 +39,15 @@ services:
       - app
     restart: always
 
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: mailpit
+    ports:
+      - "8025:8025"   # Web UI to inspect sent emails
+    networks:
+      - app
+    restart: always
+
 # Volumes nommés : gérés par Docker
 volumes:
   db_data:
