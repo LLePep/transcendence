@@ -504,6 +504,11 @@ authRouter.post('/2fa/totp/setup', authenticateToken, async (req: AuthenticatedR
       return;
     }
 
+    if (user.twoFactorEnabled) {
+      res.status(400).json({ error: '2FA is already enabled. Disable it first before reconfiguring.' });
+      return;
+    }
+
     const secret = generateSecret();
     await prisma.user.update({
       where: { id: user.id },
@@ -542,6 +547,11 @@ authRouter.post('/2fa/totp/enable', authenticateToken, async (req: Authenticated
       return;
     }
 
+    if (user.twoFactorEnabled) {
+      res.status(400).json({ error: '2FA is already enabled. Disable it first.' });
+      return;
+    }
+
     const result = verifySync({ token: parseResult.data.code, secret: user.twoFactorSecret });
     if (!result.valid) {
       res.status(400).json({ error: 'Invalid authenticator code.' });
@@ -574,6 +584,11 @@ authRouter.post('/2fa/email/enable', authenticateToken, async (req: Authenticate
     const user = await prisma.user.findUnique({ where: { id: req.user!.userId } });
     if (!user) {
       res.status(404).json({ error: 'User not found.' });
+      return;
+    }
+
+    if (user.twoFactorEnabled) {
+      res.status(400).json({ error: '2FA is already enabled. Disable it first.' });
       return;
     }
 
@@ -811,16 +826,36 @@ authRouter.get('/google/status', (_req: Request, res: Response): void => {
   });
 });
 
+function getCookieValue(cookieHeader: string | undefined, name: string): string | null {
+  if (!cookieHeader) return null;
+  const prefix = `${name}=`;
+  for (const part of cookieHeader.split(';')) {
+    const trimmed = part.trim();
+    if (trimmed.startsWith(prefix)) {
+      return decodeURIComponent(trimmed.slice(prefix.length));
+    }
+  }
+  return null;
+}
+
 /**
  * Route: GET /api/auth/google
- * Description: Redirect user to Google OAuth 2.0 consent page
+ * Description: Redirect user to Google OAuth 2.0 consent page with CSRF state cookie
  */
 authRouter.get('/google', (_req: Request, res: Response): void => {
   if (!isGoogleAuthConfigured()) {
     res.redirect('/login?googleAuthError=not_configured');
     return;
   }
-  const url = getGoogleAuthUrl();
+  const state = crypto.randomBytes(24).toString('hex');
+  res.cookie('oauth_state', state, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: true,
+    maxAge: 10 * 60 * 1000,
+    path: '/api/auth/google',
+  });
+  const url = getGoogleAuthUrl(state);
   res.redirect(url);
 });
 
@@ -829,11 +864,24 @@ authRouter.get('/google', (_req: Request, res: Response): void => {
  * Description: OAuth 2.0 callback endpoint invoked by Google with authorization code
  */
 authRouter.get('/google/callback', async (req: Request, res: Response): Promise<void> => {
-  const { code, error } = req.query;
+  const { code, error, state } = req.query;
+  const expectedState = getCookieValue(req.headers.cookie, 'oauth_state');
+  res.clearCookie('oauth_state', { path: '/api/auth/google' });
 
   if (error) {
     console.warn('[Google OAuth] Error received in callback:', error);
     res.redirect(`/login?googleAuthError=${encodeURIComponent(String(error))}`);
+    return;
+  }
+
+  if (
+    !state ||
+    typeof state !== 'string' ||
+    !expectedState ||
+    state.length !== expectedState.length ||
+    !crypto.timingSafeEqual(Buffer.from(state), Buffer.from(expectedState))
+  ) {
+    res.redirect('/login?googleAuthError=invalid_state');
     return;
   }
 
@@ -846,8 +894,8 @@ authRouter.get('/google/callback', async (req: Request, res: Response): Promise<
     const { access_token } = await exchangeCodeForTokens(code);
     const googleUser = await getGoogleUserInfo(access_token);
 
-    if (!googleUser.email) {
-      res.redirect('/login?googleAuthError=no_email_provided');
+    if (!googleUser.email || !googleUser.email_verified) {
+      res.redirect('/login?googleAuthError=unverified_email');
       return;
     }
 
@@ -963,8 +1011,8 @@ authRouter.post('/google', async (req: Request, res: Response): Promise<void> =>
 
   try {
     const googleUser = await verifyGoogleIdToken(parseResult.data.credential);
-    if (!googleUser.email) {
-      res.status(400).json({ error: 'No email found in Google account.' });
+    if (!googleUser.email || !googleUser.email_verified) {
+      res.status(400).json({ error: 'Google account email must be verified.' });
       return;
     }
 

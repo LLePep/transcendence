@@ -24,7 +24,16 @@ export function generateToken(payload: TokenPayload): string {
  */
 export function verifyToken(token: string): TokenPayload | null {
   try {
-    return jwt.verify(token, JWT_SECRET) as TokenPayload;
+    const decoded = jwt.verify(token, JWT_SECRET) as Partial<TokenPayload & { pending2fa?: boolean }>;
+    if (
+      !decoded ||
+      decoded.pending2fa === true ||
+      typeof decoded.userId !== 'string' ||
+      typeof decoded.username !== 'string'
+    ) {
+      return null;
+    }
+    return { userId: decoded.userId, username: decoded.username };
   } catch (_error) {
     return null;
   }

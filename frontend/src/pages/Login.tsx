@@ -33,10 +33,6 @@ export const Login: FC = () => {
     }
   }, [isAuthenticated, navigate]);
 
-  if (isAuthenticated) {
-    return null;
-  }
-
   // Handle Google OAuth callback parameters
   useEffect(() => {
     const googleToken = searchParams.get('googleToken');
@@ -72,6 +68,10 @@ export const Login: FC = () => {
       }
     }
   }, [searchParams, refreshUser, navigate, t]);
+
+  if (isAuthenticated) {
+    return null;
+  }
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();

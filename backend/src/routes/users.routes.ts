@@ -345,9 +345,6 @@ usersRouter.get('/:id', async (req: AuthenticatedRequest, res: Response): Promis
         avatarUrl: true,
         bio: true,
         status: true,
-        emailVerified: true,
-        twoFactorEnabled: true,
-        twoFactorMethod: true,
         createdAt: true,
         stats: true
       }

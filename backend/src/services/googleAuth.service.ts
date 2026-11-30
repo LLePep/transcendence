@@ -15,7 +15,7 @@ export const isGoogleAuthConfigured = (): boolean => {
 /**
  * Generate Google OAuth 2.0 authorization URL
  */
-export const getGoogleAuthUrl = (): string => {
+export const getGoogleAuthUrl = (state: string): string => {
   const clientId = process.env.GOOGLE_CLIENT_ID || '';
   const redirectUri =
     process.env.GOOGLE_CALLBACK_URL || 'https://localhost:1026/api/auth/google/callback';
@@ -27,6 +27,7 @@ export const getGoogleAuthUrl = (): string => {
     access_type: 'offline',
     response_type: 'code',
     prompt: 'consent',
+    state,
     scope: [
       'https://www.googleapis.com/auth/userinfo.profile',
       'https://www.googleapis.com/auth/userinfo.email',
@@ -95,7 +96,7 @@ export const getGoogleUserInfo = async (accessToken: string): Promise<GoogleUser
     given_name: data.given_name,
     family_name: data.family_name,
     picture: data.picture,
-    email_verified: data.email_verified,
+    email_verified: data.email_verified === true || data.email_verified === 'true',
   };
 };
 
@@ -103,6 +104,11 @@ export const getGoogleUserInfo = async (accessToken: string): Promise<GoogleUser
  * Verify Google ID token (for client-side Google Sign-In button)
  */
 export const verifyGoogleIdToken = async (idToken: string): Promise<GoogleUserInfo> => {
+  const expectedClientId = process.env.GOOGLE_CLIENT_ID;
+  if (!expectedClientId) {
+    throw new Error('Google OAuth is not configured.');
+  }
+
   const response = await fetch(
     `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`
   );
@@ -114,6 +120,16 @@ export const verifyGoogleIdToken = async (idToken: string): Promise<GoogleUserIn
   }
 
   const data = (await response.json()) as any;
+  if (data.aud !== expectedClientId) {
+    console.error('[Google OAuth Error] ID Token audience mismatch:', data.aud);
+    throw new Error('Google ID token was not issued for this application.');
+  }
+
+  const emailVerified = data.email_verified === 'true' || data.email_verified === true;
+  if (!emailVerified) {
+    throw new Error('Google account email is not verified.');
+  }
+
   return {
     id: data.sub,
     email: data.email,
@@ -121,7 +137,7 @@ export const verifyGoogleIdToken = async (idToken: string): Promise<GoogleUserIn
     given_name: data.given_name,
     family_name: data.family_name,
     picture: data.picture,
-    email_verified: data.email_verified === 'true' || data.email_verified === true,
+    email_verified: emailVerified,
   };
 };
 
