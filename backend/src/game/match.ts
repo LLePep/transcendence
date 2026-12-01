@@ -12,9 +12,11 @@ export function createMatch(id: string, seats: PlayerSeat[]): MatchState {
         throw new Error("Too many players");
     const center: Vec2 = { x: ARENA_WIDTH / 2, y: ARENA_HEIGHT / 2 };
     const fighters = new Map<string, Fighter>();
+    const roundWins: Record<string, number> = {};
     for (let i = 0; i < seats.length; i++) {
         const seat = seats[i];
         const point = SPAWN_POINTS[i];
+        roundWins[seat.id] = 0;
         fighters.set(seat.id, {
             id: seat.id,
             userId: seat.userId,
@@ -33,6 +35,7 @@ export function createMatch(id: string, seats: PlayerSeat[]): MatchState {
             score: 0,
             eliminatedAtTick: null,
             placement: null,
+            forfeited: false,
         });
     }
     return {
@@ -41,6 +44,9 @@ export function createMatch(id: string, seats: PlayerSeat[]): MatchState {
         tick: 0,
         countdownLeft: COUNTDOWN_TICKS,
         fighters: fighters,
+        round: 1,
+        roundWins: roundWins,
+        elapsedTicks: 0,
     };
 }
 
@@ -66,7 +72,10 @@ export function requestAttack(match: MatchState, playerId: string): void {
 
 export function forfeit(match: MatchState, playerId: string): EliminationEvent | null {
     const leaver = match.fighters.get(playerId);
-    if (!leaver || !leaver.alive)
+    if (!leaver)
+        return null;
+    leaver.forfeited = true;
+    if (!leaver.alive)
         return null;
     let aliveBefore = 0;
     for (const f of match.fighters.values()) {
