@@ -1,15 +1,18 @@
-import { ARENA_HEIGHT, ARENA_WIDTH } from "../shared/constants.js";
+import { ARENA_HEIGHT, ARENA_WIDTH, TICK_RATE } from "../shared/constants.js";
+import { stepEntity } from "../shared/movement.js";
 import type { MoveInputLike } from "../shared/movement.js";
+import { applyHits, collectEliminations, resolveAttacks } from "./combat.js";
 import { COUNTDOWN_TICKS, MAX_HP, MATCH_MIN_PLAYERS, SPAWN_POINTS } from "./constants.js";
-import {facingFromInput, facingTowards} from "./facing.js";
-import type {EliminationEvent, Fighter, MatchState, PlayerSeat, StatePlayer, Vec2} from "./types.js";
+import { facingFromInput, facingTowards } from "./facing.js";
+import { buildMatchResult, checkMatchEnd, rankSurvivors } from "./outcome.js";
+import type { EliminationEvent, Fighter, MatchState, PlayerSeat, StatePlayer, TickEvents, Vec2 } from "./types.js";
 
 export function createMatch(id: string, seats: PlayerSeat[]): MatchState {
     if (seats.length > SPAWN_POINTS.length)
         throw new Error("Too many players");
-    const acenter : Vec2 = {x: ARENA_WIDTH/2, y: ARENA_HEIGHT/2};
+    const center: Vec2 = { x: ARENA_WIDTH / 2, y: ARENA_HEIGHT / 2 };
     const fighters = new Map<string, Fighter>();
-    for(let i = 0; i < seats.length; i++){
+    for (let i = 0; i < seats.length; i++) {
         const seat = seats[i];
         const point = SPAWN_POINTS[i];
         fighters.set(seat.id, {
@@ -21,7 +24,7 @@ export function createMatch(id: string, seats: PlayerSeat[]): MatchState {
             vx: 0,
             vy: 0,
             input: { moveX: 0, moveY: 0 },
-            facing: facingTowards(point, acenter),
+            facing: facingTowards(point, center),
             hp: MAX_HP,
             alive: true,
             lastAttackTick: null,
@@ -30,15 +33,15 @@ export function createMatch(id: string, seats: PlayerSeat[]): MatchState {
             score: 0,
             eliminatedAtTick: null,
             placement: null,
-        })
+        });
     }
-    return ({
+    return {
         id: id,
         phase: "waiting",
-        tick:0,
+        tick: 0,
         countdownLeft: COUNTDOWN_TICKS,
-        fighters: fighters
-    })
+        fighters: fighters,
+    };
 }
 
 export function canStart(match: MatchState): boolean {
@@ -95,4 +98,39 @@ export function snapshotState(match: MatchState): Record<string, StatePlayer> {
         };
     }
     return out;
+}
+
+export function stepMatch(match: MatchState): TickEvents {
+    const events: TickEvents = { hits: [], eliminations: [], result: null };
+
+    if (match.phase === "ended")
+        return events;
+    if (match.phase === "waiting") {
+        if (canStart(match)) {
+            match.phase = "countdown";
+        }
+    } else if (match.phase === "countdown") {
+        match.countdownLeft--;
+        if (match.countdownLeft <= 0) {
+            match.phase = "playing";
+            match.tick = 0;
+        }
+    } else {
+        for (const f of match.fighters.values()) {
+            if (!f.alive)
+                continue;
+            f.facing = facingFromInput(f.input, f.facing);
+            stepEntity(f, f.input, 1 / TICK_RATE);
+        }
+        events.hits = applyHits(match.fighters, resolveAttacks(match.fighters, match.tick));
+        events.eliminations = collectEliminations(match.fighters, events.hits, match.tick);
+        match.tick++;
+    }
+    const reason = checkMatchEnd(match);
+    if (reason !== null) {
+        rankSurvivors(match, reason);
+        events.result = buildMatchResult(match, reason);
+        match.phase = "ended";
+    }
+    return events;
 }
