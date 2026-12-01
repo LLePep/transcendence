@@ -1,8 +1,17 @@
 import jwt from 'jsonwebtoken';
 
-// Secret signing key (configured in .env)
-const JWT_SECRET = process.env.JWT_SECRET || 'dev_transcendence_secret_key_change_in_prod';
-const JWT_EXPIRES_IN = (process.env.JWT_EXPIRES_IN || '7d') as jwt.SignOptions['expiresIn'];
+function getJwtSecret(): string {
+  const secret = process.env.JWT_SECRET?.trim();
+  if (secret) return secret;
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('JWT_SECRET must be set in production.');
+  }
+  return 'dev_transcendence_secret_key_change_in_prod';
+}
+
+function getJwtExpiresIn(): jwt.SignOptions['expiresIn'] {
+  return (process.env.JWT_EXPIRES_IN || '7d') as jwt.SignOptions['expiresIn'];
+}
 
 export interface TokenPayload {
   userId: string;
@@ -13,19 +22,63 @@ export interface TokenPayload {
  * Creates a signed JSON Web Token (JWT) containing player's ID and username.
  */
 export function generateToken(payload: TokenPayload): string {
-  return jwt.sign(payload, JWT_SECRET, {
-    expiresIn: JWT_EXPIRES_IN,
+  return jwt.sign(payload, getJwtSecret(), {
+    expiresIn: getJwtExpiresIn(),
   });
 }
 
 /**
  * Verifies the authenticity of a JWT token.
- * Returns the payload { userId, username } if valid, or null if expired or tampered.
+ * Rejects temporary 2FA challenge tokens and returns { userId, username } if valid.
  */
 export function verifyToken(token: string): TokenPayload | null {
   try {
-    return jwt.verify(token, JWT_SECRET) as TokenPayload;
+    const decoded = jwt.verify(token, getJwtSecret()) as Partial<
+      TokenPayload & { pending2fa?: boolean }
+    >;
+    if (
+      !decoded ||
+      decoded.pending2fa === true ||
+      typeof decoded.userId !== 'string' ||
+      typeof decoded.username !== 'string'
+    ) {
+      return null;
+    }
+    return { userId: decoded.userId, username: decoded.username };
   } catch (_error) {
+    return null;
+  }
+}
+
+export interface Temp2faPayload {
+  userId: string;
+  pending2fa: true;
+  method: 'EMAIL' | 'TOTP';
+}
+
+/**
+ * Creates a short-lived (5m) token used between password/OAuth login and 2FA verification.
+ */
+export function generateTemp2faToken(userId: string, method: 'EMAIL' | 'TOTP'): string {
+  return jwt.sign({ userId, pending2fa: true, method }, getJwtSecret(), { expiresIn: '5m' });
+}
+
+/**
+ * Verifies a short-lived 2FA challenge token.
+ */
+export function verifyTemp2faToken(token: string): Temp2faPayload | null {
+  try {
+    const decoded = jwt.verify(token, getJwtSecret()) as Partial<Temp2faPayload>;
+    if (
+      decoded?.pending2fa === true &&
+      typeof decoded.userId === 'string' &&
+      decoded.userId.length > 0 &&
+      (decoded.method === 'EMAIL' || decoded.method === 'TOTP')
+    ) {
+      return decoded as Temp2faPayload;
+    }
+    return null;
+  } catch {
     return null;
   }
 }

@@ -30,17 +30,36 @@ enum MatchResult {
   DRAW
 }
 
+// Active two-factor authentication method for a user
+enum TwoFactorMethod {
+  NONE
+  EMAIL
+  TOTP
+}
+
 // Core user account and profile
 model User {
-  id           String     @id @default(uuid())
-  email        String     @unique
-  username     String     @unique
-  passwordHash String
-  avatarUrl    String     @default("/uploads/default-avatar.svg")
-  bio          String?    @default("Ready to play!")
-  status       UserStatus @default(OFFLINE)
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
+  id               String     @id @default(uuid())
+  email            String     @unique
+  username         String     @unique
+  passwordHash     String?
+  googleId                  String?    @unique
+  emailVerified             Boolean    @default(false)
+  emailVerificationCodeHash String?
+  emailVerificationExpiry   DateTime?
+  passwordResetTokenHash    String?
+  passwordResetExpiry       DateTime?
+  twoFactorEnabled          Boolean         @default(false)
+  twoFactorMethod           TwoFactorMethod @default(NONE)
+  twoFactorSecret           String?
+  twoFactorCodeHash         String?
+  twoFactorCodeExpiry       DateTime?
+  twoFactorLastTotpStep     Int?
+  avatarUrl        String     @default("/uploads/default-avatar.svg")
+  bio              String?    @default("Ready to play!")
+  status           UserStatus @default(OFFLINE)
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
 
   // Relations
   stats               UserStats?
@@ -102,14 +121,15 @@ model Match {
 model MatchParticipant {
   id        String      @id @default(uuid())
   matchId   String
-  userId    String
+  userId    String?
+  username  String      @default("Joueur supprimé")
   placement Int         // 1 = 1st place, 2 = 2nd place, etc.
   result    MatchResult
   kills     Int         @default(0)
   score     Int         @default(0)
 
   match     Match       @relation(fields: [matchId], references: [id], onDelete: Cascade)
-  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@unique([matchId, userId])
 }

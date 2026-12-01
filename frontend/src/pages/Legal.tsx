@@ -1,4 +1,3 @@
-import { useState, useEffect } from 'react';
 import type { FC } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -25,18 +24,10 @@ export const Legal: FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get('tab') as LegalTab | null;
 
-  const [activeTab, setActiveTab] = useState<LegalTab>(
-    tabParam === 'privacy' || tabParam === 'terms' ? tabParam : 'legal'
-  );
-
-  useEffect(() => {
-    if (tabParam === 'privacy' || tabParam === 'terms' || tabParam === 'legal') {
-      setActiveTab(tabParam);
-    }
-  }, [tabParam]);
+  const activeTab: LegalTab =
+    tabParam === 'privacy' || tabParam === 'terms' || tabParam === 'legal' ? tabParam : 'legal';
 
   const handleTabChange = (tab: LegalTab) => {
-    setActiveTab(tab);
     setSearchParams({ tab });
   };
 

@@ -212,6 +212,7 @@ export async function recordMatchResult(input: MatchResultInput) {
         participants: {
           create: validParticipants.map((p) => ({
             userId: p.userId,
+            username: p.username,
             placement: p.placement,
             result: p.result as PrismaMatchResult,
             kills: Math.max(0, p.kills),
@@ -319,7 +320,7 @@ export async function recordMatchResult(input: MatchResultInput) {
 }
 
 export interface MatchHistoryOpponent {
-  userId: string;
+  userId: string | null;
   username: string;
   avatarUrl: string;
   placement: number;
@@ -387,9 +388,9 @@ export async function getUserMatchHistory(
     const opponents: MatchHistoryOpponent[] = p.match.participants
       .filter((other) => other.userId !== userId)
       .map((other) => ({
-        userId: other.user.id,
-        username: other.user.username,
-        avatarUrl: other.user.avatarUrl,
+        userId: other.user?.id ?? null,
+        username: other.user?.username ?? other.username,
+        avatarUrl: other.user?.avatarUrl ?? '/uploads/default-avatar.svg',
         placement: other.placement,
         result: other.result,
         kills: other.kills,

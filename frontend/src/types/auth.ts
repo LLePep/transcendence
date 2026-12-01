@@ -1,4 +1,4 @@
-export type UserStatus = 'OFFLINE' | 'ONLINE' | 'IN_GAME';
+export type UserStatus = 'OFFLINE' | 'ONLINE' | 'IN_LOBBY' | 'IN_GAME';
 
 export interface UserStats {
   id?: string;
@@ -15,6 +15,8 @@ export interface UserStats {
   rating: number;
 }
 
+export type TwoFactorMethod = 'NONE' | 'EMAIL' | 'TOTP';
+
 export interface User {
   id: string;
   username: string;
@@ -22,6 +24,10 @@ export interface User {
   avatarUrl: string | null;
   bio: string | null;
   status: UserStatus;
+  emailVerified?: boolean;
+  twoFactorEnabled?: boolean;
+  twoFactorMethod?: TwoFactorMethod;
+  hasPassword?: boolean;
   createdAt: string;
   updatedAt?: string;
   stats?: UserStats;
@@ -29,8 +35,18 @@ export interface User {
 
 export interface AuthResponse {
   message: string;
-  user: User;
-  token: string;
+  user?: User;
+  token?: string;
+  requiresVerification?: boolean;
+  email?: string;
+  requires2FA?: boolean;
+  twoFactorMethod?: 'EMAIL' | 'TOTP';
+  tempToken?: string;
+}
+
+export interface VerifyEmailPayload {
+  email: string;
+  code: string;
 }
 
 export interface RegisterPayload {

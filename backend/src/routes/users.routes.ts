@@ -1,10 +1,14 @@
 import { Router, Request, Response } from 'express';
+import { Prisma } from '@prisma/client';
 import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
 import { z } from 'zod';
 import { prisma } from '../db.js';
 import { authenticateToken, AuthenticatedRequest } from '../middlewares/auth.middleware.js';
+import { comparePassword } from '../utils/password.js';
+import { isRateLimited, recordAttempt, clearAttempts } from '../utils/rateLimit.js';
+import { verifyTwoFactorAttempt } from '../utils/twoFactor.js';
 import { getUserMatchHistory, getUserAchievements } from '../services/matchStats.service.js';
 
 export const usersRouter = Router();
@@ -72,17 +76,34 @@ usersRouter.get('/me', authenticateToken, async (req: AuthenticatedRequest, res:
         avatarUrl: true,
         bio: true,
         status: true,
+        emailVerified: true,
+        twoFactorEnabled: true,
+        twoFactorMethod: true,
         createdAt: true,
-        stats: true
+        stats: true,
+        passwordHash: true
       }
     });
 
     if (!user) {
-      res.status(404).json({ error: 'Player profile not found.' });
+      res.status(401).json({ error: 'Account no longer exists.', code: 'AUTH_ACCOUNT_DELETED' });
       return;
     }
 
-    res.status(200).json(user);
+    // Auto-update user status to ONLINE if they were marked OFFLINE
+    if (user.status === 'OFFLINE') {
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { status: 'ONLINE' },
+      });
+      user.status = 'ONLINE';
+    }
+
+    const { passwordHash, ...safeUser } = user;
+    res.status(200).json({
+      ...safeUser,
+      hasPassword: Boolean(passwordHash),
+    });
   } catch (error) {
     console.error('[Users Error] GET /me:', error);
     res.status(500).json({ error: 'An internal server error occurred.' });
@@ -105,17 +126,17 @@ usersRouter.patch('/me', authenticateToken, async (req: AuthenticatedRequest, re
 
     const { username, bio } = parseResult.data;
 
-    // Check if new username is already taken by another player
+    // Check if new username is already taken by another player (case-insensitive)
     if (username) {
       const existingUser = await prisma.user.findFirst({
         where: {
-          username,
+          username: { equals: username, mode: 'insensitive' },
           NOT: { id: req.user!.userId }
         }
       });
 
       if (existingUser) {
-        res.status(400).json({ error: 'This username is already in use.' });
+        res.status(400).json({ error: 'This username is already in use.', code: 'USERNAME_TAKEN' });
         return;
       }
     }
@@ -142,6 +163,16 @@ usersRouter.patch('/me', authenticateToken, async (req: AuthenticatedRequest, re
       user: updatedUser
     });
   } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (error.code === 'P2025') {
+        res.status(401).json({ error: 'Account no longer exists.', code: 'AUTH_ACCOUNT_DELETED' });
+        return;
+      }
+      if (error.code === 'P2002') {
+        res.status(400).json({ error: 'This username is already in use.', code: 'USERNAME_TAKEN' });
+        return;
+      }
+    }
     console.error('[Users Error] PATCH /me:', error);
     res.status(500).json({ error: 'An internal server error occurred.' });
   }
@@ -180,6 +211,13 @@ usersRouter.post(
         avatarUrl: updatedUser.avatarUrl
       });
     } catch (error) {
+      if (req.file?.path) {
+        fs.unlink(req.file.path, () => {});
+      }
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
+        res.status(401).json({ error: 'Account no longer exists.', code: 'AUTH_ACCOUNT_DELETED' });
+        return;
+      }
       console.error('[Users Error] POST /me/avatar:', error);
       const message = error instanceof Error ? error.message : 'An internal server error occurred.';
       res.status(500).json({ error: message });
@@ -345,6 +383,110 @@ usersRouter.get('/:id', async (req: AuthenticatedRequest, res: Response): Promis
     res.status(200).json(user);
   } catch (error) {
     console.error('[Users Error] GET /:id:', error);
+    res.status(500).json({ error: 'An internal server error occurred.' });
+  }
+});
+
+const deleteCodeSchema = z.string().regex(/^\d{6}$/, '2FA code must be 6 digits.');
+const deletePasswordSchema = z
+  .string()
+  .min(1, 'Current password is required.')
+  .max(72, 'Password cannot exceed 72 characters');
+
+/**
+ * Route: DELETE /api/users/me
+ * Description: Permanently delete the authenticated user's account (requires 2FA or password verification)
+ */
+usersRouter.delete('/me', authenticateToken, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const userId = req.user!.userId;
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        avatarUrl: true,
+        passwordHash: true,
+        twoFactorEnabled: true,
+        twoFactorMethod: true,
+        twoFactorSecret: true,
+        twoFactorCodeHash: true,
+        twoFactorCodeExpiry: true,
+        twoFactorLastTotpStep: true,
+      },
+    });
+
+    if (!user) {
+      res.status(404).json({ error: 'Player not found.' });
+      return;
+    }
+
+    if (user.twoFactorEnabled && user.twoFactorMethod !== 'NONE') {
+      const rawCode = typeof req.body?.code === 'string' ? req.body.code.trim() : '';
+      const parsedCode = deleteCodeSchema.safeParse(rawCode);
+      if (!parsedCode.success) {
+        res.status(400).json({
+          error: parsedCode.error.errors[0].message,
+          code: '2FA_CODE_FORMAT',
+        });
+        return;
+      }
+      const check = await verifyTwoFactorAttempt(user, parsedCode.data);
+      if (!check.valid) {
+        res.status(check.status).json({
+          error: check.error || 'Valid 2FA code required to delete account.',
+          code: check.code || '2FA_CODE_INVALID',
+        });
+        return;
+      }
+    } else if (user.passwordHash) {
+      const rawPassword = typeof req.body?.currentPassword === 'string' ? req.body.currentPassword : '';
+      const parsedPw = deletePasswordSchema.safeParse(rawPassword);
+      if (!parsedPw.success) {
+        res.status(400).json({
+          error: parsedPw.error.errors[0].message,
+          code: rawPassword ? 'PASSWORD_TOO_LONG' : 'CURRENT_PASSWORD_REQUIRED',
+        });
+        return;
+      }
+
+      const pwLockKey = `delete-pw:${userId}`;
+      if (isRateLimited(pwLockKey, 5)) {
+        res.status(429).json({
+          error: 'Too many failed password attempts. Please try again later.',
+          code: 'TOO_MANY_ATTEMPTS',
+        });
+        return;
+      }
+
+      const validPassword = await comparePassword(parsedPw.data, user.passwordHash);
+      if (!validPassword) {
+        recordAttempt(pwLockKey, 5, 15 * 60 * 1000);
+        res.status(401).json({
+          error: 'Current password is incorrect.',
+          code: 'INVALID_CURRENT_PASSWORD',
+        });
+        return;
+      }
+      clearAttempts(pwLockKey);
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.matchParticipant.updateMany({
+        where: { userId },
+        data: { username: 'Joueur supprimé' },
+      });
+      await tx.user.deleteMany({ where: { id: userId } });
+    });
+
+    // Remove custom uploaded avatar if present
+    if (user.avatarUrl && user.avatarUrl.startsWith('/uploads/avatars/')) {
+      const avatarPath = path.resolve(uploadDir, path.basename(user.avatarUrl));
+      fs.unlink(avatarPath, () => {});
+    }
+
+    res.status(200).json({ message: 'Account deleted successfully.' });
+  } catch (error) {
+    console.error('[Users Error] DELETE /me:', error);
     res.status(500).json({ error: 'An internal server error occurred.' });
   }
 });

@@ -4,11 +4,13 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
 import { UserPlus, ArrowLeft, AlertCircle, Loader2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { GoogleAuthButton } from '../components/common/GoogleAuthButton';
+import { translateApiError } from '../utils/authError';
 
 export const Register: FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { register, isAuthenticated } = useAuth();
+  const { register, isAuthenticated, isLoading } = useAuth();
 
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
@@ -16,12 +18,20 @@ export const Register: FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // If already authenticated, redirect to profile inside useEffect to avoid console warning
+  // Redirect once auth bootstrap completes and user is authenticated
   useEffect(() => {
-    if (isAuthenticated) {
+    if (!isLoading && isAuthenticated) {
       navigate('/profile', { replace: true });
     }
-  }, [isAuthenticated, navigate]);
+  }, [isLoading, isAuthenticated, navigate]);
+
+  if (isLoading) {
+    return (
+      <div className="flex-1 flex items-center justify-center py-20">
+        <Loader2 className="w-8 h-8 text-cyan-400 animate-spin" />
+      </div>
+    );
+  }
 
   if (isAuthenticated) {
     return null;
@@ -36,33 +46,40 @@ export const Register: FC = () => {
 
     // Frontend pre-validations matching backend Zod schema
     if (cleanUsername.length < 3 || cleanUsername.length > 20) {
-      setError('Le nom d\'utilisateur doit contenir entre 3 et 20 caractères.');
+      setError(t('auth.validationUsernameLength'));
       return;
     }
     if (!/^[a-zA-Z0-9_-]+$/.test(cleanUsername)) {
-      setError('Le nom d\'utilisateur ne peut contenir que des lettres, chiffres, tirets et underscores.');
+      setError(t('auth.validationUsernameChars'));
       return;
     }
     if (!cleanEmail.includes('@') || !cleanEmail.includes('.')) {
-      setError('Format d\'adresse email invalide.');
+      setError(t('auth.validationEmailInvalid'));
       return;
     }
     if (password.length < 6) {
-      setError('Le mot de passe doit comporter au moins 6 caractères.');
+      setError(t('auth.validationPasswordLength'));
+      return;
+    }
+    if (password.length > 72) {
+      setError(t('auth.errors.passwordTooLong'));
       return;
     }
 
     try {
       setIsSubmitting(true);
-      await register({
+      const res = await register({
         username: cleanUsername,
         email: cleanEmail,
         password,
       });
-      navigate('/profile');
+      if (res.requiresVerification) {
+        navigate(`/verify-email?email=${encodeURIComponent(res.email || cleanEmail)}`);
+      } else {
+        navigate('/profile');
+      }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Erreur lors de l\'inscription';
-      setError(msg);
+      setError(translateApiError(err, t, 'auth.registerError'));
     } finally {
       setIsSubmitting(false);
     }
@@ -89,6 +106,25 @@ export const Register: FC = () => {
             <span>{error}</span>
           </div>
         )}
+
+        {/* Google OAuth Register Button */}
+        <div className="mb-6">
+          <GoogleAuthButton
+            label={t('auth.registerWithGoogle')}
+            disabled={isSubmitting}
+          />
+
+          <div className="relative my-6">
+            <div className="absolute inset-0 flex items-center">
+              <div className="w-full border-t border-slate-800"></div>
+            </div>
+            <div className="relative flex justify-center text-xs uppercase">
+              <span className="bg-slate-900/95 px-3 text-slate-500 font-semibold tracking-wider">
+                {t('auth.orDivider')}
+              </span>
+            </div>
+          </div>
+        </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
@@ -128,6 +164,8 @@ export const Register: FC = () => {
             <input
               type="password"
               required
+              minLength={6}
+              maxLength={72}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder={t('auth.passwordPlaceholder')}

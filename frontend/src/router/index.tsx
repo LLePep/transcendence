@@ -5,8 +5,12 @@ import { Play } from '../pages/Play';
 import { Leaderboard } from '../pages/Leaderboard';
 import { Chat } from '../pages/Chat';
 import { Profile } from '../pages/Profile';
+import { Settings } from '../pages/Settings';
 import { Login } from '../pages/Login';
 import { Register } from '../pages/Register';
+import { VerifyEmail } from '../pages/VerifyEmail';
+import { ForgotPassword } from '../pages/ForgotPassword';
+import { ResetPassword } from '../pages/ResetPassword';
 import { Legal } from '../pages/Legal';
 import { NotFound } from '../pages/NotFound';
 
@@ -36,12 +40,28 @@ export const router = createBrowserRouter([
         element: <Profile />,
       },
       {
+        path: 'settings',
+        element: <Settings />,
+      },
+      {
         path: 'login',
         element: <Login />,
       },
       {
         path: 'register',
         element: <Register />,
+      },
+      {
+        path: 'verify-email',
+        element: <VerifyEmail />,
+      },
+      {
+        path: 'forgot-password',
+        element: <ForgotPassword />,
+      },
+      {
+        path: 'reset-password',
+        element: <ResetPassword />,
       },
       {
         path: 'legal',

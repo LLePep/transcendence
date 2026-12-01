@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import type { FC, ReactNode } from 'react';
 import { NavLink, Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -13,6 +13,8 @@ import {
   Menu,
   X,
   Swords,
+  Settings as SettingsIcon,
+  ChevronDown,
 } from 'lucide-react';
 import { LanguageSwitcher } from '../common/LanguageSwitcher';
 import { useAuth } from '../../context/AuthContext';
@@ -23,11 +25,24 @@ export const Navbar: FC = () => {
   const navigate = useNavigate();
   const { user, isAuthenticated, logout } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const profileMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(e.target as Node)) {
+        setProfileMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   const handleLogout = () => {
     logout();
     navigate('/');
     setMobileMenuOpen(false);
+    setProfileMenuOpen(false);
   };
 
   const navLinks: (NavItem & { icon: ReactNode })[] = [
@@ -119,10 +134,12 @@ export const Navbar: FC = () => {
             <div className="h-5 w-px bg-slate-800" aria-hidden="true" />
 
             {isAuthenticated && user ? (
-              <div className="flex items-center gap-3">
-                <Link
-                  to="/profile"
-                  className="flex items-center gap-2.5 px-3 py-1.5 rounded-lg bg-slate-900/80 border border-slate-800 hover:border-cyan-500/40 transition-all text-sm group"
+              <div className="relative" ref={profileMenuRef}>
+                <button
+                  type="button"
+                  onClick={() => setProfileMenuOpen((prev) => !prev)}
+                  aria-expanded={profileMenuOpen}
+                  className="flex items-center gap-2.5 px-3 py-1.5 rounded-lg bg-slate-900/80 border border-slate-800 hover:border-cyan-500/40 transition-all text-sm group cursor-pointer"
                 >
                   <div className="w-7 h-7 rounded-full bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center overflow-hidden text-cyan-300 font-bold text-xs">
                     {user.avatarUrl ? (
@@ -138,17 +155,46 @@ export const Navbar: FC = () => {
                   <span className="font-semibold text-slate-200 group-hover:text-cyan-400 transition-colors">
                     {user.username}
                   </span>
-                </Link>
-
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-slate-400 hover:text-red-400 hover:bg-red-950/20 rounded-lg transition-colors cursor-pointer"
-                  title={t('auth.logout')}
-                >
-                  <LogOut className="w-4 h-4" aria-hidden="true" />
-                  <span>{t('auth.logout')}</span>
+                  <ChevronDown
+                    className={`w-4 h-4 text-slate-400 transition-transform ${
+                      profileMenuOpen ? 'rotate-180' : ''
+                    }`}
+                    aria-hidden="true"
+                  />
                 </button>
+
+                {profileMenuOpen && (
+                  <div className="absolute right-0 mt-2 w-52 rounded-xl bg-slate-900 border border-slate-800 shadow-2xl py-1.5 z-50 backdrop-blur-xl">
+                    <Link
+                      to="/profile"
+                      onClick={() => setProfileMenuOpen(false)}
+                      className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-200 hover:bg-slate-800/80 hover:text-cyan-400 transition-colors"
+                    >
+                      <UserIcon className="w-4 h-4" aria-hidden="true" />
+                      <span>{t('nav.profile')}</span>
+                    </Link>
+
+                    <Link
+                      to="/settings"
+                      onClick={() => setProfileMenuOpen(false)}
+                      className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-200 hover:bg-slate-800/80 hover:text-cyan-400 transition-colors"
+                    >
+                      <SettingsIcon className="w-4 h-4" aria-hidden="true" />
+                      <span>{t('nav.settings')}</span>
+                    </Link>
+
+                    <div className="my-1 border-t border-slate-800" />
+
+                    <button
+                      type="button"
+                      onClick={handleLogout}
+                      className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-red-400 hover:bg-red-950/30 transition-colors cursor-pointer"
+                    >
+                      <LogOut className="w-4 h-4" aria-hidden="true" />
+                      <span>{t('auth.logout')}</span>
+                    </button>
+                  </div>
+                )}
               </div>
             ) : (
               <div className="flex items-center gap-2">
@@ -246,6 +292,14 @@ export const Navbar: FC = () => {
                     )}
                   </div>
                   <span>{user.username}</span>
+                </Link>
+                <Link
+                  to="/settings"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-2 px-4 py-2.5 text-base font-medium text-slate-300 hover:text-white bg-slate-900/60 rounded-lg border border-slate-800"
+                >
+                  <SettingsIcon className="w-5 h-5" aria-hidden="true" />
+                  <span>{t('nav.settings')}</span>
                 </Link>
                 <button
                   type="button"

@@ -1,12 +1,10 @@
+import 'dotenv/config';
 import { createServer } from 'node:http';
 import { Server } from 'socket.io';
-import dotenv from 'dotenv';
 import { createApp } from './app.js';
 import { prisma } from './db.js';
 import { TICK_RATE, ARENA_WIDTH, ARENA_HEIGHT } from './shared/constants.js';
 import { stepEntity, type EntityState, type MoveInputLike } from './shared/movement.js';
-
-dotenv.config();
 
 const PORT = Number(process.env.BACKEND_PORT || process.env.PORT) || 3000;
 

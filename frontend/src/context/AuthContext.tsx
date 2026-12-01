@@ -10,8 +10,10 @@ import { authService } from '../services/authService';
 import { userService } from '../services/userService';
 import type {
   User,
+  AuthResponse,
   LoginPayload,
   RegisterPayload,
+  VerifyEmailPayload,
   UpdateProfilePayload,
 } from '../types/auth';
 
@@ -20,11 +22,14 @@ interface AuthContextType {
   token: string | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (payload: LoginPayload) => Promise<User>;
-  register: (payload: RegisterPayload) => Promise<User>;
+  login: (payload: LoginPayload) => Promise<AuthResponse>;
+  verify2FA: (tempToken: string, code: string) => Promise<User>;
+  register: (payload: RegisterPayload) => Promise<AuthResponse>;
+  verifyEmail: (payload: VerifyEmailPayload) => Promise<AuthResponse>;
   logout: () => void;
   updateProfile: (payload: UpdateProfilePayload) => Promise<User>;
   uploadAvatar: (file: File) => Promise<string>;
+  deleteAccount: (payload?: { code?: string; currentPassword?: string }) => Promise<void>;
   refreshUser: () => Promise<User | null>;
 }
 
@@ -47,14 +52,19 @@ export const AuthProvider: FC<{ children: ReactNode }> = ({ children }) => {
 
     try {
       const profile = await userService.getMe();
+      if (authService.getToken() !== currentToken) {
+        return null;
+      }
       setUser(profile);
       setToken(currentToken);
       return profile;
     } catch (err) {
       console.warn('[AuthContext] Session expired or invalid:', err);
-      authService.logout();
-      setUser(null);
-      setToken(null);
+      if (authService.getToken() === currentToken) {
+        authService.clearLocalSession();
+        setUser(null);
+        setToken(null);
+      }
       return null;
     } finally {
       setIsLoading(false);
@@ -62,24 +72,79 @@ export const AuthProvider: FC<{ children: ReactNode }> = ({ children }) => {
   }, []);
 
   useEffect(() => {
-    refreshUser();
+    void Promise.resolve().then(() => refreshUser());
   }, [refreshUser]);
 
-  const login = async (payload: LoginPayload): Promise<User> => {
-    const response = await authService.login(payload);
-    setToken(response.token);
-    // Fetch full profile with career statistics
-    const fullProfile = await userService.getMe();
-    setUser(fullProfile);
-    return fullProfile;
+  const clearLocalSession = () => {
+    authService.clearLocalSession();
+    setUser(null);
+    setToken(null);
   };
 
-  const register = async (payload: RegisterPayload): Promise<User> => {
+  const login = async (payload: LoginPayload): Promise<AuthResponse> => {
+    const response = await authService.login(payload);
+    if (response.requires2FA) {
+      return response;
+    }
+    if (response.token) {
+      setToken(response.token);
+    }
+    try {
+      const fullProfile = await userService.getMe();
+      setUser(fullProfile);
+      return { ...response, user: fullProfile };
+    } catch (err) {
+      clearLocalSession();
+      throw err;
+    }
+  };
+
+  const verify2FA = async (tempToken: string, code: string): Promise<User> => {
+    const response = await authService.verify2FA(tempToken, code);
+    if (response.token) {
+      setToken(response.token);
+    }
+    try {
+      const fullProfile = await userService.getMe();
+      setUser(fullProfile);
+      return fullProfile;
+    } catch (err) {
+      clearLocalSession();
+      throw err;
+    }
+  };
+
+  const register = async (payload: RegisterPayload): Promise<AuthResponse> => {
     const response = await authService.register(payload);
-    setToken(response.token);
-    const fullProfile = await userService.getMe();
-    setUser(fullProfile);
-    return fullProfile;
+    if (response.token && !response.requiresVerification) {
+      setToken(response.token);
+      try {
+        const fullProfile = await userService.getMe();
+        setUser(fullProfile);
+      } catch (err) {
+        clearLocalSession();
+        throw err;
+      }
+    }
+    return response;
+  };
+
+  const verifyEmail = async (payload: VerifyEmailPayload): Promise<AuthResponse> => {
+    const response = await authService.verifyEmail(payload);
+    if (response.requires2FA) {
+      return response;
+    }
+    if (response.token) {
+      setToken(response.token);
+    }
+    try {
+      const fullProfile = await userService.getMe();
+      setUser(fullProfile);
+      return { ...response, user: fullProfile };
+    } catch (err) {
+      clearLocalSession();
+      throw err;
+    }
   };
 
   const logout = () => {
@@ -105,6 +170,14 @@ export const AuthProvider: FC<{ children: ReactNode }> = ({ children }) => {
     return res.avatarUrl;
   };
 
+  const deleteAccount = async (payload?: {
+    code?: string;
+    currentPassword?: string;
+  }): Promise<void> => {
+    await userService.deleteAccount(payload);
+    clearLocalSession();
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -113,10 +186,13 @@ export const AuthProvider: FC<{ children: ReactNode }> = ({ children }) => {
         isAuthenticated: !!user,
         isLoading,
         login,
+        verify2FA,
         register,
+        verifyEmail,
         logout,
         updateProfile,
         uploadAvatar,
+        deleteAccount,
         refreshUser,
       }}
     >
@@ -125,6 +201,7 @@ export const AuthProvider: FC<{ children: ReactNode }> = ({ children }) => {
   );
 };
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useAuth(): AuthContextType {
   const context = useContext(AuthContext);
   if (!context) {
