@@ -5,6 +5,7 @@ import { applyHits, collectEliminations, resolveAttacks } from "./combat.js";
 import { COUNTDOWN_TICKS, MAX_HP, MATCH_MIN_PLAYERS, SPAWN_POINTS } from "./constants.js";
 import { facingFromInput, facingTowards } from "./facing.js";
 import { buildMatchResult, checkMatchEnd, rankSurvivors } from "./outcome.js";
+import { endRound, isSeriesOver, rankSeries, startNextRound } from "./rounds.js";
 import type { EliminationEvent, Fighter, MatchState, PlayerSeat, StatePlayer, TickEvents, Vec2 } from "./types.js";
 
 export function createMatch(id: string, seats: PlayerSeat[]): MatchState {
@@ -110,10 +111,11 @@ export function snapshotState(match: MatchState): Record<string, StatePlayer> {
 }
 
 export function stepMatch(match: MatchState): TickEvents {
-    const events: TickEvents = { hits: [], eliminations: [], result: null };
+    const events: TickEvents = { hits: [], eliminations: [], roundEnd: null, result: null };
 
     if (match.phase === "ended")
         return events;
+    match.elapsedTicks++;
     if (match.phase === "waiting") {
         if (canStart(match)) {
             match.phase = "countdown";
@@ -124,6 +126,8 @@ export function stepMatch(match: MatchState): TickEvents {
             match.phase = "playing";
             match.tick = 0;
         }
+    } else if (match.phase === "round_end") {
+        startNextRound(match);
     } else {
         for (const f of match.fighters.values()) {
             if (!f.alive)
@@ -138,8 +142,14 @@ export function stepMatch(match: MatchState): TickEvents {
     const reason = checkMatchEnd(match);
     if (reason !== null) {
         rankSurvivors(match, reason);
-        events.result = buildMatchResult(match, reason);
-        match.phase = "ended";
+        events.roundEnd = endRound(match);
+        if (isSeriesOver(match)) {
+            rankSeries(match);
+            events.result = buildMatchResult(match, reason);
+            match.phase = "ended";
+        } else {
+            match.phase = "round_end";
+        }
     }
     return events;
 }

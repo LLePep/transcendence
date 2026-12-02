@@ -82,6 +82,7 @@ export interface MatchResult {
 export interface TickEvents {
     hits: DamageEvent[];
     eliminations: EliminationEvent[];
+    roundEnd: RoundEndEvent | null;
     result: MatchResult | null;
 }
 
