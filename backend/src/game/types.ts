@@ -16,9 +16,10 @@ export interface Fighter extends EntityState {
     score:number;
     eliminatedAtTick:number|null;
     placement:number | null;
+    forfeited: boolean;
 }
 
-export type MatchPhase = "waiting" | "countdown" | "playing" | "ended";
+export type MatchPhase = "waiting" | "countdown" | "playing" | "ended" | "round_end";
 
 export interface MatchState {
     id: string;
@@ -26,6 +27,9 @@ export interface MatchState {
     tick: number;
     countdownLeft: number;
     fighters: Map<string, Fighter>;
+    round: number;
+    roundWins: Record<string, number>;
+    elapsedTicks: number;
 }
 
 export interface HitEvent {
@@ -44,6 +48,12 @@ export interface EliminationEvent {
     playerId:string;
     by:string[];
     placement:number;
+}
+
+export interface RoundEndEvent {
+    round:number;
+    winnerId:string | null;
+    roundWins:Record<string, number>;
 }
 
 export type EndReason = "last_alive" | "all_eliminated"| "timeout";
@@ -72,6 +82,7 @@ export interface MatchResult {
 export interface TickEvents {
     hits: DamageEvent[];
     eliminations: EliminationEvent[];
+    roundEnd: RoundEndEvent | null;
     result: MatchResult | null;
 }
 

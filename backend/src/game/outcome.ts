@@ -1,4 +1,4 @@
-import { MATCH_DURATION_TICKS } from "./constants.js";
+import { ROUND_DURATION_TICKS } from "./constants.js";
 import { TICK_RATE } from "../shared/constants.js";
 import type { EndReason, Fighter, MatchResult, MatchState, ParticipantResult } from "./types.js";
 
@@ -11,7 +11,7 @@ export function checkMatchEnd(match: MatchState): EndReason | null {
         return "all_eliminated";
     if (aliveBefore === 1)
         return "last_alive";
-    if (match.tick >= MATCH_DURATION_TICKS)
+    if (match.tick >= ROUND_DURATION_TICKS)
         return "timeout";
     return null;
 }
@@ -71,7 +71,7 @@ export function buildMatchResult(match: MatchState, reason: EndReason): MatchRes
         isDraw: isDraw,
         winnerPlayerId: winP,
         winnerUserId: winU,
-        durationSeconds: Math.round(match.tick / TICK_RATE),
+        durationSeconds: Math.round(match.elapsedTicks / TICK_RATE),
         participants: participants,
     };
 }
