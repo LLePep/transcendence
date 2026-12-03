@@ -2,12 +2,33 @@ import type { FC } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { Swords, ArrowLeft, Construction } from 'lucide-react';
+import { GameScene, ARENA_WIDTH, ARENA_HEIGHT} from '../game/GameScene';
+import { useEffect, useRef} from 'react';
+import * as Phaser from 'phaser';
+import { socket } from '../game/network';
 
 export const Play: FC = () => {
   const { t } = useTranslation();
+  const containerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const game = new Phaser.Game({
+      type: Phaser.AUTO,
+      parent: containerRef.current!,
+      width: ARENA_WIDTH,
+      height: ARENA_HEIGHT,
+      backgroundColor: "#00000000",
+      scene: [GameScene],
+    });
 
+    return () => {
+      socket.removeAllListeners();
+      socket.disconnect();
+      game.destroy(true);
+    };
+  }, []);
   return (
     <div className="flex-1 flex flex-col items-center justify-center py-12 text-center">
+    <div ref={containerRef} style={{width: ARENA_WIDTH, height: ARENA_HEIGHT}} className="border-2 border-cyan-500" />
       <div className="relative p-8 sm:p-12 max-w-lg w-full bg-slate-900/60 border border-slate-800 rounded-2xl shadow-2xl backdrop-blur-xl">
         <div className="mx-auto w-16 h-16 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400 mb-6 shadow-lg shadow-cyan-500/10">
           <Swords className="w-8 h-8" aria-hidden="true" />
