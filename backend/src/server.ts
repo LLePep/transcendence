@@ -5,6 +5,7 @@ import { createApp } from './app.js';
 import { prisma } from './db.js';
 import { TICK_RATE, ARENA_WIDTH, ARENA_HEIGHT } from './shared/constants.js';
 import { stepEntity, type EntityState, type MoveInputLike } from './shared/movement.js';
+import { sanitizeInput } from './game/input.js';
 
 const PORT = Number(process.env.BACKEND_PORT || process.env.PORT) || 3000;
 
@@ -50,15 +51,6 @@ io.on('connection', (socket) => {
     console.log(`[Socket.IO] ${socket.id} disconnected (${reason})`);
   });
 });
-
-/** Never trust the client: anything other than -1/0/1 becomes 0. */
-function sanitizeInput(data: unknown): MoveInputLike {
-  const d = (typeof data === 'object' && data !== null ? data : {}) as Record<string, unknown>;
-  return { moveX: toAxis(d.moveX), moveY: toAxis(d.moveY) };
-}
-function toAxis(value: unknown): -1 | 0 | 1 {
-  return value === -1 || value === 1 ? value : 0;
-}
 
 // --- Game Loop: TICK_RATE ticks per second ---
 const dt = 1 / TICK_RATE;
