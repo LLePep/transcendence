@@ -5,6 +5,9 @@ import { createApp } from './app.js';
 import { prisma } from './db.js';
 import { TICK_RATE, ARENA_WIDTH, ARENA_HEIGHT } from './shared/constants.js';
 import { stepEntity, type EntityState, type MoveInputLike } from './shared/movement.js';
+import { socketAuthMiddleware, getSocketUser } from './realtime/socketAuth.js';
+import { handlePresenceConnect, handlePresenceDisconnect } from './realtime/presence.js';
+import { reconnectSocketToMatch } from './realtime/rooms.js';
 
 const PORT = Number(process.env.BACKEND_PORT || process.env.PORT) || 3000;
 
@@ -28,8 +31,27 @@ interface Player extends EntityState {
 const playersById = new Map<string, Player>();
 let joinCount = 0;
 
+// Reject unauthenticated WebSocket connections before they reach io.on('connection')
+io.use(socketAuthMiddleware);
+
 io.on('connection', (socket) => {
-  // Spawn position in spiral so players don't overlap
+  const user = getSocketUser(socket);
+
+  // Register listeners synchronously before async presence/room setup
+  socket.on('input', (data: unknown) => {
+    const player = playersById.get(socket.id);
+    if (player) player.input = sanitizeInput(data);
+  });
+
+  socket.on('disconnect', (reason) => {
+    playersById.delete(socket.id);
+    void handlePresenceDisconnect(io, socket).catch((err) => {
+      console.error('[Presence] Disconnect cleanup error:', err);
+    });
+    console.log(`[Socket.IO] ${user?.username ?? socket.id} disconnected (${reason})`);
+  });
+
+  // Spawn position in spiral so players don't overlap (temporary prototype loop)
   const angle = joinCount++ * 2.399963;
   playersById.set(socket.id, {
     x: ARENA_WIDTH / 2 + Math.cos(angle) * 80,
@@ -38,17 +60,19 @@ io.on('connection', (socket) => {
     vy: 0,
     input: { moveX: 0, moveY: 0 },
   });
-  console.log(`[Socket.IO] ${socket.id} connected (${playersById.size} player(s))`);
+  console.log(`[Socket.IO] ${user?.username ?? socket.id} connected (${playersById.size} player(s))`);
 
-  socket.on('input', (data: unknown) => {
-    const player = playersById.get(socket.id);
-    if (player) player.input = sanitizeInput(data);
-  });
-
-  socket.on('disconnect', (reason) => {
-    playersById.delete(socket.id);
-    console.log(`[Socket.IO] ${socket.id} disconnected (${reason})`);
-  });
+  void (async () => {
+    try {
+      await handlePresenceConnect(io, socket);
+      const rejoinedMatchId = await reconnectSocketToMatch(io, socket);
+      if (rejoinedMatchId) {
+        socket.emit('match:rejoined', { matchId: rejoinedMatchId });
+      }
+    } catch (err) {
+      console.error('[Socket.IO] Connection setup error:', err);
+    }
+  })();
 });
 
 /** Never trust the client: anything other than -1/0/1 becomes 0. */
@@ -77,6 +101,12 @@ async function main() {
     await prisma.$connect();
     console.log('[Database] Connected to PostgreSQL via Prisma ORM.');
 
+    // Reset any stale online/in-game statuses left by an unexpected restart
+    await prisma.user.updateMany({
+      where: { status: { not: 'OFFLINE' } },
+      data: { status: 'OFFLINE' },
+    });
+
     httpServer.listen(PORT, '0.0.0.0', () => {
       console.log(`[Server] Backend listening on port ${PORT}`);
     });
@@ -92,6 +122,12 @@ main();
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.on(signal, async () => {
     console.log(`[Server] ${signal} received, shutting down gracefully...`);
+    await prisma.user
+      .updateMany({
+        where: { status: { not: 'OFFLINE' } },
+        data: { status: 'OFFLINE' },
+      })
+      .catch(() => {});
     await prisma.$disconnect();
     io.close(() => process.exit(0));
   });
