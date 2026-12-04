@@ -75,6 +75,8 @@ export function forfeit(match: MatchState, playerId: string): EliminationEvent |
     const leaver = match.fighters.get(playerId);
     if (!leaver)
         return null;
+    if (match.phase === "ended")
+        return null;
     leaver.forfeited = true;
     if (!leaver.alive)
         return null;
