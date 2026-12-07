@@ -1,11 +1,36 @@
 import type {Server, Socket} from 'socket.io';
+import {verifyToken} from '../utils/jwt.js';
+
+/**
+ * Same checks as authenticateToken but for chat sockets
+ * The front sends the token with io('/chat', { auth: { token } })
+ */
+function authenticateSocket(socket: Socket, next: (err?: Error) => void): void {
+    const token = socket.handshake.auth?.token;
+    if (typeof token !== 'string') {
+        next(new Error('unauthorized'));
+        return;
+    }
+
+    const payload = verifyToken(token);
+    if (!payload) {
+        next(new Error('unauthorized'));
+        return;
+    }
+
+    socket.data.userId = payload.userId;
+    next();
+}
 
 // Creates the /chat namespace
 export const registerChat = (io: Server): void => {
     const chat = io.of('/chat');
 
+    chat.use(authenticateSocket);
+
     chat.on('connection', (socket: Socket): void => {
-        console.log(`[Chat] connected socket ${socket.id}`);
+        const userId: string = socket.data.userId;
+        console.log(`[Chat] connected socket ${socket.id} (user ${userId})`);
 
         socket.on('disconnect', (reason: string): void => {
             console.log(`[Chat] disconnected socket ${socket.id}, reason: ${reason}`);
