@@ -1,15 +1,121 @@
-import { useState, useEffect } from 'react';
-import type { FC } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import type { FC, MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { Trophy, ArrowLeft, Crown, Medal } from 'lucide-react';
+import { Trophy, ArrowLeft, Crown, Medal, Check, AlertCircle, X, Info } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 import { getLeaderboard } from '../services/leaderboardService';
+import { friendsService } from '../services/friendsService';
+import { presenceService } from '../services/presenceService';
+import { usePlayerRelationships } from '../hooks/usePlayerRelationships';
+import {
+  ActionFeedbackToast,
+  PlayerContextMenu,
+  RelationshipBadge,
+  type ContextMenuPosition,
+  type ContextMenuTarget,
+} from '../components/common/PlayerContextMenu';
+import { translateApiError } from '../utils/authError';
 import type { LeaderboardEntry } from '../types/leaderboard';
 
 export const Leaderboard: FC = () => {
   const { t } = useTranslation();
+  const { isAuthenticated } = useAuth();
+  const { getRelationship, refresh: refreshRelationships } = usePlayerRelationships();
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [menuTarget, setMenuTarget] = useState<ContextMenuTarget | null>(null);
+  const [menuPos, setMenuPos] = useState<ContextMenuPosition | null>(null);
+  const [isActionBusy, setIsActionBusy] = useState(false);
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(
+    null
+  );
+
+  const closeMenu = useCallback(() => {
+    setMenuTarget(null);
+    setMenuPos(null);
+  }, []);
+
+  const clearFeedback = useCallback(() => {
+    setFeedback(null);
+  }, []);
+
+  const handleRowContextMenu = (e: MouseEvent, player: LeaderboardEntry) => {
+    e.preventDefault();
+    setMenuTarget({ id: player.id, username: player.username });
+    setMenuPos({ x: e.clientX, y: e.clientY });
+  };
+
+  const handleAddFriend = async (target: ContextMenuTarget) => {
+    setIsActionBusy(true);
+    setFeedback(null);
+    try {
+      const res = await friendsService.sendFriendRequest(target.username);
+      setFeedback({
+        type: 'success',
+        text: res.mutualAccepted
+          ? t('friends.mutualAcceptedSuccess', { username: target.username })
+          : t('friends.requestSentSuccess', { username: target.username }),
+      });
+      await refreshRelationships();
+    } catch (err) {
+      setFeedback({ type: 'error', text: translateApiError(err, t, 'friends.actionError') });
+    } finally {
+      setIsActionBusy(false);
+      closeMenu();
+    }
+  };
+
+  const handleAcceptRequest = async (requestId: string) => {
+    setIsActionBusy(true);
+    setFeedback(null);
+    try {
+      await friendsService.acceptFriendRequest(requestId);
+      setFeedback({ type: 'success', text: t('friends.requestAcceptedSuccess') });
+      await refreshRelationships();
+    } catch (err) {
+      setFeedback({ type: 'error', text: translateApiError(err, t, 'friends.actionError') });
+    } finally {
+      setIsActionBusy(false);
+      closeMenu();
+    }
+  };
+
+  const handleBlock = async (target: ContextMenuTarget) => {
+    setIsActionBusy(true);
+    setFeedback(null);
+    try {
+      await friendsService.blockUser({ targetUserId: target.id });
+      setFeedback({
+        type: 'success',
+        text: t('friends.userBlockedSuccess', { username: target.username }),
+      });
+      await refreshRelationships();
+    } catch (err) {
+      setFeedback({ type: 'error', text: translateApiError(err, t, 'friends.actionError') });
+    } finally {
+      setIsActionBusy(false);
+      closeMenu();
+    }
+  };
+
+  const handleUnblock = async (target: ContextMenuTarget) => {
+    setIsActionBusy(true);
+    setFeedback(null);
+    try {
+      await friendsService.unblockUser(target.id);
+      setFeedback({
+        type: 'success',
+        text: t('friends.userUnblockedSuccess', { username: target.username }),
+      });
+      await refreshRelationships();
+    } catch (err) {
+      setFeedback({ type: 'error', text: translateApiError(err, t, 'friends.actionError') });
+    } finally {
+      setIsActionBusy(false);
+      closeMenu();
+    }
+  };
 
   useEffect(() => {
     let isMounted = true;
@@ -23,6 +129,17 @@ export const Leaderboard: FC = () => {
       isMounted = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    return presenceService.onPresenceUpdate(({ userId, status }) => {
+      setLeaderboard((prev) =>
+        prev.map((player) =>
+          player.id === userId ? { ...player, isOnline: status !== 'OFFLINE' } : player
+        )
+      );
+    });
+  }, [isAuthenticated]);
 
   const getRankBadge = (rank: number) => {
     switch (rank) {
@@ -80,6 +197,39 @@ export const Leaderboard: FC = () => {
         </Link>
       </div>
 
+      {/* Context Menu Hint & Action Feedback */}
+      <div className="mb-4 flex items-center gap-2 text-xs text-slate-400">
+        <Info className="w-4 h-4 text-cyan-400 shrink-0" aria-hidden="true" />
+        <span>{t('leaderboard.contextHint')}</span>
+      </div>
+
+      {feedback && (
+        <div
+          className={`mb-5 p-4 rounded-xl border flex items-center justify-between text-sm ${
+            feedback.type === 'success'
+              ? 'bg-emerald-950/40 border-emerald-800/60 text-emerald-300'
+              : 'bg-red-950/40 border-red-800/60 text-red-300'
+          }`}
+        >
+          <div className="flex items-center gap-2.5">
+            {feedback.type === 'success' ? (
+              <Check className="w-4 h-4 shrink-0 text-emerald-400" />
+            ) : (
+              <AlertCircle className="w-4 h-4 shrink-0 text-red-400" />
+            )}
+            <span>{feedback.text}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setFeedback(null)}
+            aria-label={t('common.close')}
+            className="p-1 hover:opacity-80 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
       {/* Leaderboard Table / Cards */}
       <div className="rounded-2xl bg-slate-900/60 border border-slate-800 shadow-xl backdrop-blur-sm overflow-hidden">
         {isLoading ? (
@@ -107,7 +257,8 @@ export const Leaderboard: FC = () => {
                 {leaderboard.map((player) => (
                   <tr
                     key={player.id}
-                    className="hover:bg-slate-800/30 transition-colors"
+                    onContextMenu={(e) => handleRowContextMenu(e, player)}
+                    className="hover:bg-slate-800/30 transition-colors cursor-context-menu"
                   >
                     <td className="py-4 px-6">
                       <div className="flex items-center">
@@ -131,9 +282,14 @@ export const Leaderboard: FC = () => {
                             />
                           )}
                         </div>
-                        <span className="font-semibold text-white">
-                          {player.username}
-                        </span>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-semibold text-white">
+                            {player.username}
+                          </span>
+                          {isAuthenticated && (
+                            <RelationshipBadge status={getRelationship(player.id).status} />
+                          )}
+                        </div>
                       </div>
                     </td>
                     <td className="py-4 px-6 text-end font-bold text-cyan-400">
@@ -155,6 +311,21 @@ export const Leaderboard: FC = () => {
           </div>
         )}
       </div>
+
+      <PlayerContextMenu
+        target={menuTarget}
+        position={menuPos}
+        relationship={menuTarget ? getRelationship(menuTarget.id) : { status: 'none' }}
+        isAuthenticated={isAuthenticated}
+        isBusy={isActionBusy}
+        onClose={closeMenu}
+        onAddFriend={(target) => void handleAddFriend(target)}
+        onAcceptRequest={(requestId) => void handleAcceptRequest(requestId)}
+        onBlock={(target) => void handleBlock(target)}
+        onUnblock={(target) => void handleUnblock(target)}
+      />
+
+      <ActionFeedbackToast feedback={feedback} onClose={clearFeedback} />
     </div>
   );
 };

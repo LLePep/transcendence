@@ -15,51 +15,159 @@ import {
   Trophy,
   Clock,
   Send,
+  Eye,
+  Ban,
+  ShieldOff,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { friendsService } from '../services/friendsService';
-import type { Friend, FriendRequestsResponse } from '../types/friends';
+import { presenceService } from '../services/presenceService';
+import { ApiError } from '../services/apiClient';
+import { translateApiError } from '../utils/authError';
+import type { UserStatus } from '../types/auth';
+import type { BlockedUser, Friend, FriendRequestsResponse } from '../types/friends';
+
+interface FriendAvatarProps {
+  username: string;
+  avatarUrl: string | null;
+  sizeClass: string;
+  textClass: string;
+  borderClass: string;
+}
+
+const FriendAvatar: FC<FriendAvatarProps> = ({
+  username,
+  avatarUrl,
+  sizeClass,
+  textClass,
+  borderClass,
+}) => {
+  const [hasError, setHasError] = useState(false);
+
+  return (
+    <div
+      className={`${sizeClass} bg-slate-900 border ${borderClass} flex items-center justify-center overflow-hidden shrink-0`}
+    >
+      {avatarUrl && !hasError ? (
+        <img
+          src={avatarUrl}
+          alt={username}
+          onError={() => setHasError(true)}
+          className="w-full h-full object-cover"
+        />
+      ) : (
+        <span className={`${textClass} font-bold text-cyan-400`}>
+          {username.charAt(0).toUpperCase()}
+        </span>
+      )}
+    </div>
+  );
+};
 
 export const Friends: FC = () => {
   const { t } = useTranslation();
-  const { isAuthenticated, isLoading: isAuthLoading } = useAuth();
+  const { isAuthenticated, isLoading: isAuthLoading, refreshUser } = useAuth();
 
   const [friends, setFriends] = useState<Friend[]>([]);
   const [requests, setRequests] = useState<FriendRequestsResponse>({
     incoming: [],
     outgoing: [],
   });
+  const [blockedUsers, setBlockedUsers] = useState<BlockedUser[]>([]);
   const [isLoadingData, setIsLoadingData] = useState(true);
   const [showAddForm, setShowAddForm] = useState(false);
   const [targetUsername, setTargetUsername] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  const loadFriendsData = useCallback(async () => {
-    setIsLoadingData(true);
+  const handleApiError = useCallback(
+    (err: unknown, fallbackKey: string) => {
+      if (err instanceof ApiError && err.status === 401) {
+        void refreshUser();
+      }
+      setMessage({ type: 'error', text: translateApiError(err, t, fallbackKey) });
+    },
+    [refreshUser, t]
+  );
+
+  const refreshFriendsData = useCallback(async () => {
     try {
-      const [friendsList, requestsData] = await Promise.all([
+      const [friendsList, requestsData, blockedList] = await Promise.all([
         friendsService.getFriends(),
         friendsService.getFriendRequests(),
+        friendsService.getBlockedUsers(),
       ]);
       setFriends(friendsList);
       setRequests(requestsData);
+      setBlockedUsers(blockedList);
     } catch (err) {
-      const text = err instanceof Error ? err.message : t('friends.loadError');
-      setMessage({ type: 'error', text });
-    } finally {
-      setIsLoadingData(false);
+      handleApiError(err, 'friends.loadError');
     }
-  }, [t]);
+  }, [handleApiError]);
 
   useEffect(() => {
-    if (isAuthenticated) {
-      void loadFriendsData();
-    } else if (!isAuthLoading) {
-      setIsLoadingData(false);
+    if (!isAuthenticated) {
+      return;
     }
-  }, [isAuthenticated, isAuthLoading, loadFriendsData]);
+
+    let isMounted = true;
+    Promise.all([
+      friendsService.getFriends(),
+      friendsService.getFriendRequests(),
+      friendsService.getBlockedUsers(),
+    ])
+      .then(([friendsList, requestsData, blockedList]) => {
+        if (!isMounted) return;
+        setFriends(friendsList);
+        setRequests(requestsData);
+        setBlockedUsers(blockedList);
+      })
+      .catch((err) => {
+        if (!isMounted) return;
+        handleApiError(err, 'friends.loadError');
+      })
+      .finally(() => {
+        if (isMounted) {
+          setIsLoadingData(false);
+        }
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [isAuthenticated, handleApiError]);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const unsubPresence = presenceService.onPresenceUpdate(({ userId, status }) => {
+      setFriends((prev) =>
+        prev.map((friend) =>
+          friend.id === userId ? { ...friend, status } : friend
+        )
+      );
+      setRequests((prev) => ({
+        incoming: prev.incoming.map((req) =>
+          req.user.id === userId
+            ? { ...req, user: { ...req.user, status } }
+            : req
+        ),
+        outgoing: prev.outgoing.map((req) =>
+          req.user.id === userId
+            ? { ...req, user: { ...req.user, status } }
+            : req
+        ),
+      }));
+    });
+    const unsubRefresh = presenceService.onNotificationsRefresh(() => {
+      void refreshFriendsData();
+    });
+    return () => {
+      unsubPresence();
+      unsubRefresh();
+    };
+  }, [isAuthenticated, refreshFriendsData]);
 
   if (isAuthLoading) {
     return (
@@ -125,12 +233,13 @@ export const Friends: FC = () => {
       setShowAddForm(false);
       setMessage({
         type: 'success',
-        text: res.message || t('friends.requestSentSuccess', { username: trimmed }),
+        text: res.mutualAccepted
+          ? t('friends.mutualAcceptedSuccess', { username: trimmed })
+          : t('friends.requestSentSuccess', { username: trimmed }),
       });
-      await loadFriendsData();
+      await refreshFriendsData();
     } catch (err) {
-      const text = err instanceof Error ? err.message : t('friends.loadError');
-      setMessage({ type: 'error', text });
+      handleApiError(err, 'friends.actionError');
     } finally {
       setIsSending(false);
     }
@@ -142,10 +251,9 @@ export const Friends: FC = () => {
     try {
       await friendsService.acceptFriendRequest(requestId);
       setMessage({ type: 'success', text: t('friends.requestAcceptedSuccess') });
-      await loadFriendsData();
+      await refreshFriendsData();
     } catch (err) {
-      const text = err instanceof Error ? err.message : t('friends.loadError');
-      setMessage({ type: 'error', text });
+      handleApiError(err, 'friends.actionError');
     } finally {
       setBusyId(null);
     }
@@ -157,21 +265,59 @@ export const Friends: FC = () => {
   ) => {
     setMessage(null);
     setBusyId(id);
+    setConfirmRemoveId(null);
     try {
       await friendsService.declineOrRemoveFriend(id);
       setMessage({ type: 'success', text: t(`friends.${successKey}`) });
-      await loadFriendsData();
+      await refreshFriendsData();
     } catch (err) {
-      const text = err instanceof Error ? err.message : t('friends.loadError');
-      setMessage({ type: 'error', text });
+      handleApiError(err, 'friends.actionError');
     } finally {
       setBusyId(null);
     }
   };
 
-  const renderStatusDot = (status: Friend['status']) => {
+  const handleBlockUser = async (targetUserId: string, username: string) => {
+    setMessage(null);
+    setBusyId(targetUserId);
+    setConfirmRemoveId(null);
+    try {
+      await friendsService.blockUser({ targetUserId });
+      setMessage({
+        type: 'success',
+        text: t('friends.userBlockedSuccess', { username }),
+      });
+      await refreshFriendsData();
+    } catch (err) {
+      handleApiError(err, 'friends.actionError');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleUnblockUser = async (targetUserId: string, username: string) => {
+    setMessage(null);
+    setBusyId(targetUserId);
+    try {
+      await friendsService.unblockUser(targetUserId);
+      setMessage({
+        type: 'success',
+        text: t('friends.userUnblockedSuccess', { username }),
+      });
+      await refreshFriendsData();
+    } catch (err) {
+      handleApiError(err, 'friends.actionError');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const renderStatusDot = (status: UserStatus) => {
     if (status === 'ONLINE') {
       return 'bg-emerald-400 shadow-[0_0_8px_#34d399]';
+    }
+    if (status === 'IN_LOBBY') {
+      return 'bg-cyan-400 shadow-[0_0_8px_#22d3ee]';
     }
     if (status === 'IN_GAME') {
       return 'bg-amber-400 shadow-[0_0_8px_#fbbf24]';
@@ -179,8 +325,9 @@ export const Friends: FC = () => {
     return 'bg-slate-500';
   };
 
-  const renderStatusLabel = (status: Friend['status']) => {
+  const renderStatusLabel = (status: UserStatus) => {
     if (status === 'ONLINE') return t('common.online');
+    if (status === 'IN_LOBBY') return t('common.inLobby');
     if (status === 'IN_GAME') return t('common.inGame');
     return t('common.offline');
   };
@@ -238,6 +385,7 @@ export const Friends: FC = () => {
           <button
             type="button"
             onClick={() => setMessage(null)}
+            aria-label={t('common.close')}
             className="p-1 hover:opacity-80 cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -256,6 +404,7 @@ export const Friends: FC = () => {
             <button
               type="button"
               onClick={() => setShowAddForm(false)}
+              aria-label={t('common.close')}
               className="p-1 text-slate-400 hover:text-white cursor-pointer"
             >
               <X className="w-4 h-4" />
@@ -330,26 +479,23 @@ export const Friends: FC = () => {
                 {friends.map((friend) => (
                   <div
                     key={friend.friendshipId}
-                    className="flex items-center justify-between gap-3 p-4 rounded-xl bg-slate-950/60 border border-slate-800 hover:border-slate-700 transition-colors"
+                    className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl bg-slate-950/60 border border-slate-800 hover:border-slate-700 transition-colors"
                   >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-11 h-11 rounded-xl bg-slate-900 border border-cyan-500/30 flex items-center justify-center overflow-hidden shrink-0">
-                        {friend.avatarUrl ? (
-                          <img
-                            src={friend.avatarUrl}
-                            alt={friend.username}
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          <span className="text-lg font-black text-cyan-400">
-                            {friend.username.charAt(0).toUpperCase()}
-                          </span>
-                        )}
-                      </div>
+                    <Link
+                      to={`/profile/${friend.id}`}
+                      className="flex items-center gap-3 min-w-0 group"
+                    >
+                      <FriendAvatar
+                        username={friend.username}
+                        avatarUrl={friend.avatarUrl}
+                        sizeClass="w-11 h-11 rounded-xl"
+                        textClass="text-lg font-black"
+                        borderClass="border-cyan-500/30 group-hover:border-cyan-400 transition-colors"
+                      />
 
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <span className="font-bold text-white text-sm truncate">
+                          <span className="font-bold text-white group-hover:text-cyan-300 transition-colors text-sm truncate">
                             {friend.username}
                           </span>
                           <span
@@ -357,7 +503,7 @@ export const Friends: FC = () => {
                             title={renderStatusLabel(friend.status)}
                           />
                         </div>
-                        <div className="flex items-center gap-2 text-xs text-slate-400 mt-0.5">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-400 mt-0.5">
                           <span>{renderStatusLabel(friend.status)}</span>
                           {friend.stats && (
                             <>
@@ -366,28 +512,75 @@ export const Friends: FC = () => {
                                 <Trophy className="w-3 h-3" />
                                 {friend.stats.rating} {t('friends.eloLabel')}
                               </span>
+                              <span>•</span>
+                              <span>
+                                {friend.stats.wins} {t('friends.winsLabel')}
+                              </span>
                             </>
                           )}
                         </div>
                       </div>
-                    </div>
+                    </Link>
 
-                    <button
-                      type="button"
-                      disabled={busyId === friend.friendshipId}
-                      onClick={() =>
-                        void handleDeclineOrRemove(friend.friendshipId, 'friendRemovedSuccess')
-                      }
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-red-950/60 border border-slate-700 hover:border-red-800/60 text-slate-300 hover:text-red-300 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 shrink-0"
-                      title={t('friends.removeFriend')}
-                    >
-                      {busyId === friend.friendshipId ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      ) : (
-                        <UserMinus className="w-3.5 h-3.5" />
-                      )}
-                      <span>{t('friends.removeFriend')}</span>
-                    </button>
+                    {confirmRemoveId === friend.friendshipId ? (
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          disabled={busyId === friend.friendshipId}
+                          onClick={() =>
+                            void handleDeclineOrRemove(friend.friendshipId, 'friendRemovedSuccess')
+                          }
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/30 border border-red-500/50 text-red-300 text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          {busyId === friend.friendshipId ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Check className="w-3.5 h-3.5" />
+                          )}
+                          <span>{t('friends.confirmRemove')}</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyId === friend.friendshipId}
+                          onClick={() => setConfirmRemoveId(null)}
+                          className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          {t('friends.cancelRemove')}
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                        <Link
+                          to={`/profile/${friend.id}`}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-cyan-300 text-xs font-semibold transition-colors"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>{t('friends.viewProfile')}</span>
+                        </Link>
+                        <button
+                          type="button"
+                          disabled={busyId === friend.friendshipId || busyId === friend.id}
+                          onClick={() => void handleBlockUser(friend.id, friend.username)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-red-950/60 border border-slate-700 hover:border-red-800/60 text-slate-300 hover:text-red-300 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+                        >
+                          <Ban className="w-3.5 h-3.5" />
+                          <span>{t('friends.blockPlayer')}</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyId === friend.friendshipId}
+                          onClick={() => setConfirmRemoveId(friend.friendshipId)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-red-950/60 border border-slate-700 hover:border-red-800/60 text-slate-300 hover:text-red-300 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+                        >
+                          {busyId === friend.friendshipId ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <UserMinus className="w-3.5 h-3.5" />
+                          )}
+                          <span>{t('friends.removeFriend')}</span>
+                        </button>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -414,34 +607,37 @@ export const Friends: FC = () => {
                     {requests.incoming.map((req) => (
                       <div
                         key={req.requestId}
-                        className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-950/60 border border-slate-800"
+                        className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-slate-950/60 border border-slate-800"
                       >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <div className="w-9 h-9 rounded-lg bg-slate-900 border border-slate-700 flex items-center justify-center overflow-hidden shrink-0">
-                            {req.user.avatarUrl ? (
-                              <img
-                                src={req.user.avatarUrl}
-                                alt={req.user.username}
-                                className="w-full h-full object-cover"
-                              />
-                            ) : (
-                              <span className="text-sm font-bold text-cyan-400">
-                                {req.user.username.charAt(0).toUpperCase()}
-                              </span>
-                            )}
-                          </div>
-                          <span className="text-sm font-semibold text-white truncate">
+                        <Link
+                          to={`/profile/${req.user.id}`}
+                          className="flex items-center gap-2.5 min-w-0 group"
+                        >
+                          <FriendAvatar
+                            username={req.user.username}
+                            avatarUrl={req.user.avatarUrl}
+                            sizeClass="w-9 h-9 rounded-lg"
+                            textClass="text-sm"
+                            borderClass="border-slate-700 group-hover:border-cyan-400 transition-colors"
+                          />
+                          <span className="text-sm font-semibold text-white group-hover:text-cyan-300 transition-colors truncate">
                             {req.user.username}
                           </span>
-                        </div>
+                        </Link>
 
-                        <div className="flex items-center gap-1.5 shrink-0">
+                        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                          <Link
+                            to={`/profile/${req.user.id}`}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-cyan-300 text-xs font-semibold transition-colors"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>{t('friends.viewProfile')}</span>
+                          </Link>
                           <button
                             type="button"
                             disabled={busyId === req.requestId}
                             onClick={() => void handleAccept(req.requestId)}
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs cursor-pointer disabled:opacity-50"
-                            title={t('friends.accept')}
                           >
                             {busyId === req.requestId ? (
                               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -456,10 +652,19 @@ export const Friends: FC = () => {
                             onClick={() =>
                               void handleDeclineOrRemove(req.requestId, 'requestDeclinedSuccess')
                             }
-                            className="p-1.5 rounded-lg bg-slate-800 hover:bg-red-950/60 text-slate-300 hover:text-red-300 cursor-pointer disabled:opacity-50"
-                            title={t('friends.decline')}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-red-950/60 text-slate-300 hover:text-red-300 text-xs font-medium cursor-pointer disabled:opacity-50"
                           >
                             <X className="w-3.5 h-3.5" />
+                            <span>{t('friends.decline')}</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busyId === req.user.id}
+                            onClick={() => void handleBlockUser(req.user.id, req.user.username)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-red-950/60 text-slate-300 hover:text-red-300 text-xs font-medium cursor-pointer disabled:opacity-50"
+                          >
+                            <Ban className="w-3.5 h-3.5" />
+                            <span>{t('friends.blockPlayer')}</span>
                           </button>
                         </div>
                       </div>
@@ -485,47 +690,114 @@ export const Friends: FC = () => {
                     {requests.outgoing.map((req) => (
                       <div
                         key={req.requestId}
-                        className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-950/60 border border-slate-800"
+                        className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-slate-950/60 border border-slate-800"
                       >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <div className="w-9 h-9 rounded-lg bg-slate-900 border border-slate-700 flex items-center justify-center overflow-hidden shrink-0">
-                            {req.user.avatarUrl ? (
-                              <img
-                                src={req.user.avatarUrl}
-                                alt={req.user.username}
-                                className="w-full h-full object-cover"
-                              />
-                            ) : (
-                              <span className="text-sm font-bold text-cyan-400">
-                                {req.user.username.charAt(0).toUpperCase()}
-                              </span>
-                            )}
-                          </div>
+                        <Link
+                          to={`/profile/${req.user.id}`}
+                          className="flex items-center gap-2.5 min-w-0 group"
+                        >
+                          <FriendAvatar
+                            username={req.user.username}
+                            avatarUrl={req.user.avatarUrl}
+                            sizeClass="w-9 h-9 rounded-lg"
+                            textClass="text-sm"
+                            borderClass="border-slate-700 group-hover:border-cyan-400 transition-colors"
+                          />
                           <div className="min-w-0">
-                            <p className="text-sm font-semibold text-white truncate">
+                            <p className="text-sm font-semibold text-white group-hover:text-cyan-300 transition-colors truncate">
                               {req.user.username}
                             </p>
                             <p className="text-[11px] text-amber-400/80">
                               {t('friends.pendingStatus')}
                             </p>
                           </div>
-                        </div>
+                        </Link>
 
-                        <button
-                          type="button"
-                          disabled={busyId === req.requestId}
-                          onClick={() =>
-                            void handleDeclineOrRemove(req.requestId, 'requestCancelledSuccess')
-                          }
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium cursor-pointer disabled:opacity-50 shrink-0"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                          <span>{t('friends.cancelRequest')}</span>
-                        </button>
+                        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                          <Link
+                            to={`/profile/${req.user.id}`}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-cyan-300 text-xs font-semibold transition-colors"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>{t('friends.viewProfile')}</span>
+                          </Link>
+                          <button
+                            type="button"
+                            disabled={busyId === req.requestId}
+                            onClick={() =>
+                              void handleDeclineOrRemove(req.requestId, 'requestCancelledSuccess')
+                            }
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium cursor-pointer disabled:opacity-50 shrink-0"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                            <span>{t('friends.cancelRequest')}</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busyId === req.user.id}
+                            onClick={() => void handleBlockUser(req.user.id, req.user.username)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-red-950/60 text-slate-300 hover:text-red-300 text-xs font-medium cursor-pointer disabled:opacity-50"
+                          >
+                            <Ban className="w-3.5 h-3.5" />
+                            <span>{t('friends.blockPlayer')}</span>
+                          </button>
+                        </div>
                       </div>
                     ))}
                   </div>
                 )}
+              </div>
+            </div>
+          )}
+
+          {/* Blocked Players */}
+          {blockedUsers.length > 0 && (
+            <div className="p-6 rounded-2xl bg-slate-900/80 border border-red-900/30 backdrop-blur-xl shadow-xl">
+              <h2 className="text-base font-bold text-white flex items-center gap-2 mb-4">
+                <Ban className="w-4 h-4 text-red-400" />
+                <span>{t('friends.blockedListTitle')}</span>
+                <span className="ml-1 px-2 py-0.5 rounded-full bg-slate-800 text-xs text-red-400">
+                  {blockedUsers.length}
+                </span>
+              </h2>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {blockedUsers.map((blockedUser) => (
+                  <div
+                    key={blockedUser.blockId}
+                    className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-950/60 border border-slate-800"
+                  >
+                    <Link
+                      to={`/profile/${blockedUser.id}`}
+                      className="flex items-center gap-2.5 min-w-0 group"
+                    >
+                      <FriendAvatar
+                        username={blockedUser.username}
+                        avatarUrl={blockedUser.avatarUrl}
+                        sizeClass="w-9 h-9 rounded-lg"
+                        textClass="text-sm"
+                        borderClass="border-red-900/50"
+                      />
+                      <span className="text-sm font-semibold text-slate-300 group-hover:text-white truncate transition-colors">
+                        {blockedUser.username}
+                      </span>
+                    </Link>
+
+                    <button
+                      type="button"
+                      disabled={busyId === blockedUser.id}
+                      onClick={() => void handleUnblockUser(blockedUser.id, blockedUser.username)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-300 text-xs font-semibold cursor-pointer disabled:opacity-50 shrink-0"
+                    >
+                      {busyId === blockedUser.id ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <ShieldOff className="w-3.5 h-3.5" />
+                      )}
+                      <span>{t('friends.unblockPlayer')}</span>
+                    </button>
+                  </div>
+                ))}
               </div>
             </div>
           )}
