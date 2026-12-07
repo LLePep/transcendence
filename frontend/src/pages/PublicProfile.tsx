@@ -19,6 +19,7 @@ import {
   Swords,
   Trophy,
   UserCheck,
+  UserMinus,
   UserPlus,
   UserX,
   X,
@@ -231,6 +232,21 @@ export const PublicProfile: FC = () => {
     }
   };
 
+  const handleRemoveFriend = async () => {
+    if (!relationship.friendshipId) return;
+    setIsActionBusy(true);
+    setActionMessage(null);
+    try {
+      await friendsService.declineOrRemoveFriend(relationship.friendshipId);
+      setActionMessage({ type: 'success', text: t('friends.friendRemovedSuccess') });
+      await refreshRelationships();
+    } catch (err) {
+      setActionMessage({ type: 'error', text: translateApiError(err, t, 'friends.actionError') });
+    } finally {
+      setIsActionBusy(false);
+    }
+  };
+
   const handleBlock = async () => {
     setIsActionBusy(true);
     setActionMessage(null);
@@ -391,6 +407,18 @@ export const PublicProfile: FC = () => {
                         <Clock className="w-3.5 h-3.5" />
                         <span>{t('publicProfile.requestSent')}</span>
                       </span>
+                    )}
+
+                    {relationship.status === 'friend' && relationship.friendshipId && (
+                      <button
+                        type="button"
+                        disabled={isActionBusy}
+                        onClick={() => void handleRemoveFriend()}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-red-950/60 border border-slate-700 hover:border-red-800/60 text-slate-300 hover:text-red-300 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        <UserMinus className="w-3.5 h-3.5" />
+                        <span>{t('publicProfile.removeFriend')}</span>
+                      </button>
                     )}
 
                     {isBlocked ? (

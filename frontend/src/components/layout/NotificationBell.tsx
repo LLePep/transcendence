@@ -27,6 +27,7 @@ export const NotificationBell: FC = () => {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [toastRequest, setToastRequest] = useState<FriendRequestItem | null>(null);
+  const [failedAvatars, setFailedAvatars] = useState<Record<string, boolean>>({});
 
   const buttonRef = useRef<HTMLButtonElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -268,10 +269,15 @@ export const NotificationBell: FC = () => {
                         onClick={() => setIsOpen(false)}
                         className="w-9 h-9 rounded-lg bg-slate-950 border border-slate-700 flex items-center justify-center overflow-hidden shrink-0"
                       >
-                        {req.user.avatarUrl ? (
+                        {req.user.avatarUrl && !failedAvatars[req.user.avatarUrl] ? (
                           <img
                             src={req.user.avatarUrl}
                             alt={req.user.username}
+                            onError={() =>
+                              setFailedAvatars((prev) =>
+                                req.user.avatarUrl ? { ...prev, [req.user.avatarUrl]: true } : prev
+                              )
+                            }
                             className="w-full h-full object-cover"
                           />
                         ) : (

@@ -283,7 +283,7 @@ friendsRouter.post('/request', authenticateToken, async (req: AuthenticatedReque
     }
 
     // Check for any BLOCKED relationship in either direction first
-    const blockedRelation = await prisma.friendship.findFirst({
+    const blockedRelations = await prisma.friendship.findMany({
       where: {
         status: 'BLOCKED',
         OR: [
@@ -293,8 +293,10 @@ friendsRouter.post('/request', authenticateToken, async (req: AuthenticatedReque
       },
     });
 
-    if (blockedRelation) {
-      const isBlockedBySelf = blockedRelation.requesterId === currentUserId;
+    if (blockedRelations.length > 0) {
+      const isBlockedBySelf = blockedRelations.some(
+        (rel) => rel.requesterId === currentUserId
+      );
       res.status(400).json({
         error: isBlockedBySelf
           ? 'You have blocked this player.'

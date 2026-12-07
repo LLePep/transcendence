@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import type { FC, MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { Trophy, ArrowLeft, Crown, Medal, Check, AlertCircle, X, Info } from 'lucide-react';
+import { Trophy, ArrowLeft, Crown, Medal, Info, MoreVertical } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { getLeaderboard } from '../services/leaderboardService';
 import { friendsService } from '../services/friendsService';
@@ -46,6 +46,17 @@ export const Leaderboard: FC = () => {
     setMenuPos({ x: e.clientX, y: e.clientY });
   };
 
+  const handleOpenButtonMenu = (e: MouseEvent<HTMLButtonElement>, player: LeaderboardEntry) => {
+    e.stopPropagation();
+    if (menuTarget?.id === player.id) {
+      closeMenu();
+      return;
+    }
+    const rect = e.currentTarget.getBoundingClientRect();
+    setMenuTarget({ id: player.id, username: player.username });
+    setMenuPos({ x: rect.left, y: rect.bottom + 4 });
+  };
+
   const handleAddFriend = async (target: ContextMenuTarget) => {
     setIsActionBusy(true);
     setFeedback(null);
@@ -72,6 +83,21 @@ export const Leaderboard: FC = () => {
     try {
       await friendsService.acceptFriendRequest(requestId);
       setFeedback({ type: 'success', text: t('friends.requestAcceptedSuccess') });
+      await refreshRelationships();
+    } catch (err) {
+      setFeedback({ type: 'error', text: translateApiError(err, t, 'friends.actionError') });
+    } finally {
+      setIsActionBusy(false);
+      closeMenu();
+    }
+  };
+
+  const handleRemoveFriend = async (friendshipId: string) => {
+    setIsActionBusy(true);
+    setFeedback(null);
+    try {
+      await friendsService.declineOrRemoveFriend(friendshipId);
+      setFeedback({ type: 'success', text: t('friends.friendRemovedSuccess') });
       await refreshRelationships();
     } catch (err) {
       setFeedback({ type: 'error', text: translateApiError(err, t, 'friends.actionError') });
@@ -197,38 +223,11 @@ export const Leaderboard: FC = () => {
         </Link>
       </div>
 
-      {/* Context Menu Hint & Action Feedback */}
+      {/* Context Menu Hint */}
       <div className="mb-4 flex items-center gap-2 text-xs text-slate-400">
         <Info className="w-4 h-4 text-cyan-400 shrink-0" aria-hidden="true" />
         <span>{t('leaderboard.contextHint')}</span>
       </div>
-
-      {feedback && (
-        <div
-          className={`mb-5 p-4 rounded-xl border flex items-center justify-between text-sm ${
-            feedback.type === 'success'
-              ? 'bg-emerald-950/40 border-emerald-800/60 text-emerald-300'
-              : 'bg-red-950/40 border-red-800/60 text-red-300'
-          }`}
-        >
-          <div className="flex items-center gap-2.5">
-            {feedback.type === 'success' ? (
-              <Check className="w-4 h-4 shrink-0 text-emerald-400" />
-            ) : (
-              <AlertCircle className="w-4 h-4 shrink-0 text-red-400" />
-            )}
-            <span>{feedback.text}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setFeedback(null)}
-            aria-label={t('common.close')}
-            className="p-1 hover:opacity-80 cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
 
       {/* Leaderboard Table / Cards */}
       <div className="rounded-2xl bg-slate-900/60 border border-slate-800 shadow-xl backdrop-blur-sm overflow-hidden">
@@ -251,61 +250,81 @@ export const Leaderboard: FC = () => {
                   <th className="py-4 px-6 text-end">Victoires</th>
                   <th className="py-4 px-6 text-end">Défaites</th>
                   <th className="py-4 px-6 text-end">Taux</th>
+                  <th className="py-4 px-4 text-end w-12" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/60 text-sm">
-                {leaderboard.map((player) => (
-                  <tr
-                    key={player.id}
-                    onContextMenu={(e) => handleRowContextMenu(e, player)}
-                    className="hover:bg-slate-800/30 transition-colors cursor-context-menu"
-                  >
-                    <td className="py-4 px-6">
-                      <div className="flex items-center">
-                        {getRankBadge(player.rank)}
-                      </div>
-                    </td>
-                    <td className="py-4 px-6">
-                      <div className="flex items-center gap-3">
-                        <div className="relative">
-                          <img
-                            src={player.avatarUrl}
-                            alt=""
-                            className="w-10 h-10 rounded-full object-cover border border-slate-700"
-                            loading="lazy"
-                          />
-                          {player.isOnline && (
-                            <span
-                              className="absolute bottom-0 end-0 w-2.5 h-2.5 rounded-full ring-2 ring-slate-950 bg-emerald-400"
-                              title={t('common.online')}
-                              aria-hidden="true"
+                {leaderboard.map((player) => {
+                  const relationship = getRelationship(player.id);
+                  const profilePath =
+                    relationship.status === 'self' ? '/profile' : `/profile/${player.id}`;
+                  return (
+                    <tr
+                      key={player.id}
+                      onContextMenu={(e) => handleRowContextMenu(e, player)}
+                      className="hover:bg-slate-800/30 transition-colors cursor-context-menu"
+                    >
+                      <td className="py-4 px-6">
+                        <div className="flex items-center">
+                          {getRankBadge(player.rank)}
+                        </div>
+                      </td>
+                      <td className="py-4 px-6">
+                        <div className="flex items-center gap-3">
+                          <Link to={profilePath} className="relative shrink-0">
+                            <img
+                              src={player.avatarUrl}
+                              alt=""
+                              className="w-10 h-10 rounded-full object-cover border border-slate-700 hover:border-cyan-400 transition-colors"
+                              loading="lazy"
                             />
-                          )}
+                            {player.isOnline && (
+                              <span
+                                className="absolute bottom-0 end-0 w-2.5 h-2.5 rounded-full ring-2 ring-slate-950 bg-emerald-400"
+                                title={t('common.online')}
+                                aria-hidden="true"
+                              />
+                            )}
+                          </Link>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <Link
+                              to={profilePath}
+                              className="font-semibold text-white hover:text-cyan-300 transition-colors"
+                            >
+                              {player.username}
+                            </Link>
+                            {isAuthenticated && (
+                              <RelationshipBadge status={relationship.status} />
+                            )}
+                          </div>
                         </div>
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-semibold text-white">
-                            {player.username}
-                          </span>
-                          {isAuthenticated && (
-                            <RelationshipBadge status={getRelationship(player.id).status} />
-                          )}
-                        </div>
-                      </div>
-                    </td>
-                    <td className="py-4 px-6 text-end font-bold text-cyan-400">
-                      {player.elo}
-                    </td>
-                    <td className="py-4 px-6 text-end text-emerald-400 font-medium">
-                      {player.wins}
-                    </td>
-                    <td className="py-4 px-6 text-end text-rose-400 font-medium">
-                      {player.losses}
-                    </td>
-                    <td className="py-4 px-6 text-end text-slate-300 font-medium">
-                      {player.winRate}%
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                      <td className="py-4 px-6 text-end font-bold text-cyan-400">
+                        {player.elo}
+                      </td>
+                      <td className="py-4 px-6 text-end text-emerald-400 font-medium">
+                        {player.wins}
+                      </td>
+                      <td className="py-4 px-6 text-end text-rose-400 font-medium">
+                        {player.losses}
+                      </td>
+                      <td className="py-4 px-6 text-end text-slate-300 font-medium">
+                        {player.winRate}%
+                      </td>
+                      <td className="py-4 px-4 text-end">
+                        <button
+                          type="button"
+                          onMouseDown={(e) => e.stopPropagation()}
+                          onClick={(e) => handleOpenButtonMenu(e, player)}
+                          aria-label={t('playerMenu.openMenu')}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+                        >
+                          <MoreVertical className="w-4 h-4" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -321,6 +340,7 @@ export const Leaderboard: FC = () => {
         onClose={closeMenu}
         onAddFriend={(target) => void handleAddFriend(target)}
         onAcceptRequest={(requestId) => void handleAcceptRequest(requestId)}
+        onRemoveFriend={(friendshipId) => void handleRemoveFriend(friendshipId)}
         onBlock={(target) => void handleBlock(target)}
         onUnblock={(target) => void handleUnblock(target)}
       />

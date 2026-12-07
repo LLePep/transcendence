@@ -42,7 +42,8 @@ const FriendAvatar: FC<FriendAvatarProps> = ({
   textClass,
   borderClass,
 }) => {
-  const [hasError, setHasError] = useState(false);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const hasError = Boolean(avatarUrl && failedUrl === avatarUrl);
 
   return (
     <div
@@ -52,7 +53,7 @@ const FriendAvatar: FC<FriendAvatarProps> = ({
         <img
           src={avatarUrl}
           alt={username}
-          onError={() => setHasError(true)}
+          onError={() => setFailedUrl(avatarUrl)}
           className="w-full h-full object-cover"
         />
       ) : (
@@ -79,7 +80,10 @@ export const Friends: FC = () => {
   const [targetUsername, setTargetUsername] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
+  const [confirmAction, setConfirmAction] = useState<{
+    id: string;
+    type: 'remove' | 'block';
+  } | null>(null);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const handleApiError = useCallback(
@@ -265,7 +269,7 @@ export const Friends: FC = () => {
   ) => {
     setMessage(null);
     setBusyId(id);
-    setConfirmRemoveId(null);
+    setConfirmAction(null);
     try {
       await friendsService.declineOrRemoveFriend(id);
       setMessage({ type: 'success', text: t(`friends.${successKey}`) });
@@ -280,7 +284,7 @@ export const Friends: FC = () => {
   const handleBlockUser = async (targetUserId: string, username: string) => {
     setMessage(null);
     setBusyId(targetUserId);
-    setConfirmRemoveId(null);
+    setConfirmAction(null);
     try {
       await friendsService.blockUser({ targetUserId });
       setMessage({
@@ -522,27 +526,36 @@ export const Friends: FC = () => {
                       </div>
                     </Link>
 
-                    {confirmRemoveId === friend.friendshipId ? (
+                    {confirmAction?.id === friend.friendshipId ? (
                       <div className="flex items-center gap-1.5 shrink-0">
                         <button
                           type="button"
-                          disabled={busyId === friend.friendshipId}
+                          disabled={busyId === friend.friendshipId || busyId === friend.id}
                           onClick={() =>
-                            void handleDeclineOrRemove(friend.friendshipId, 'friendRemovedSuccess')
+                            confirmAction.type === 'block'
+                              ? void handleBlockUser(friend.id, friend.username)
+                              : void handleDeclineOrRemove(
+                                  friend.friendshipId,
+                                  'friendRemovedSuccess'
+                                )
                           }
                           className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/30 border border-red-500/50 text-red-300 text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
                         >
-                          {busyId === friend.friendshipId ? (
+                          {busyId === friend.friendshipId || busyId === friend.id ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
                           ) : (
                             <Check className="w-3.5 h-3.5" />
                           )}
-                          <span>{t('friends.confirmRemove')}</span>
+                          <span>
+                            {confirmAction.type === 'block'
+                              ? t('friends.confirmBlock')
+                              : t('friends.confirmRemove')}
+                          </span>
                         </button>
                         <button
                           type="button"
-                          disabled={busyId === friend.friendshipId}
-                          onClick={() => setConfirmRemoveId(null)}
+                          disabled={busyId === friend.friendshipId || busyId === friend.id}
+                          onClick={() => setConfirmAction(null)}
                           className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
                         >
                           {t('friends.cancelRemove')}
@@ -560,7 +573,9 @@ export const Friends: FC = () => {
                         <button
                           type="button"
                           disabled={busyId === friend.friendshipId || busyId === friend.id}
-                          onClick={() => void handleBlockUser(friend.id, friend.username)}
+                          onClick={() =>
+                            setConfirmAction({ id: friend.friendshipId, type: 'block' })
+                          }
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-red-950/60 border border-slate-700 hover:border-red-800/60 text-slate-300 hover:text-red-300 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 shrink-0"
                         >
                           <Ban className="w-3.5 h-3.5" />
@@ -569,7 +584,9 @@ export const Friends: FC = () => {
                         <button
                           type="button"
                           disabled={busyId === friend.friendshipId}
-                          onClick={() => setConfirmRemoveId(friend.friendshipId)}
+                          onClick={() =>
+                            setConfirmAction({ id: friend.friendshipId, type: 'remove' })
+                          }
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-red-950/60 border border-slate-700 hover:border-red-800/60 text-slate-300 hover:text-red-300 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 shrink-0"
                         >
                           {busyId === friend.friendshipId ? (

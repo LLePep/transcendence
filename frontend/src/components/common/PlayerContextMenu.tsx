@@ -13,6 +13,7 @@ import {
   LogIn,
   ShieldOff,
   UserCheck,
+  UserMinus,
   UserPlus,
   X,
 } from 'lucide-react';
@@ -40,6 +41,7 @@ interface PlayerContextMenuProps {
   onClose: () => void;
   onAddFriend: (target: ContextMenuTarget) => void;
   onAcceptRequest: (requestId: string, target: ContextMenuTarget) => void;
+  onRemoveFriend?: (friendshipId: string, target: ContextMenuTarget) => void;
   onBlock: (target: ContextMenuTarget) => void;
   onUnblock: (target: ContextMenuTarget) => void;
 }
@@ -53,6 +55,7 @@ export const PlayerContextMenu: FC<PlayerContextMenuProps> = ({
   onClose,
   onAddFriend,
   onAcceptRequest,
+  onRemoveFriend,
   onBlock,
   onUnblock,
 }) => {
@@ -87,11 +90,11 @@ export const PlayerContextMenu: FC<PlayerContextMenuProps> = ({
     };
   }, [target, position, onClose]);
 
-  if (!target || !position) return null;
+  if (!target || !position || typeof document === 'undefined') return null;
 
   // Clamp coordinates so the menu remains visible inside the viewport
   const menuWidth = 230;
-  const menuHeight = 220;
+  const menuHeight = 250;
   const clampedX =
     typeof window !== 'undefined'
       ? Math.min(position.x, Math.max(8, window.innerWidth - menuWidth - 8))
@@ -101,7 +104,7 @@ export const PlayerContextMenu: FC<PlayerContextMenuProps> = ({
       ? Math.min(position.y, Math.max(8, window.innerHeight - menuHeight - 8))
       : position.y;
 
-  return (
+  return createPortal(
     <div
       ref={menuRef}
       role="menu"
@@ -173,10 +176,24 @@ export const PlayerContextMenu: FC<PlayerContextMenuProps> = ({
             )}
 
             {relationship.status === 'friend' && (
-              <div className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-cyan-400/90 text-xs font-semibold">
-                <UserCheck className="w-4 h-4 shrink-0" />
-                <span>{t('playerMenu.alreadyFriend')}</span>
-              </div>
+              <>
+                <div className="w-full flex items-center gap-2.5 px-3.5 py-2 text-cyan-400/90 text-xs font-semibold">
+                  <UserCheck className="w-4 h-4 shrink-0" />
+                  <span>{t('playerMenu.alreadyFriend')}</span>
+                </div>
+                {relationship.friendshipId && onRemoveFriend && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={isBusy}
+                    onClick={() => onRemoveFriend(relationship.friendshipId!, target)}
+                    className="w-full flex items-center gap-2.5 px-3.5 py-2 text-slate-300 hover:bg-slate-800/80 hover:text-amber-300 transition-colors cursor-pointer disabled:opacity-50 text-start"
+                  >
+                    <UserMinus className="w-4 h-4 shrink-0" />
+                    <span>{t('playerMenu.removeFriend')}</span>
+                  </button>
+                )}
+              </>
             )}
 
             <div className="my-1 border-t border-slate-800" />
@@ -207,7 +224,8 @@ export const PlayerContextMenu: FC<PlayerContextMenuProps> = ({
           </>
         )
       )}
-    </div>
+    </div>,
+    document.body
   );
 };
 
