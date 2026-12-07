@@ -1,16 +1,26 @@
 import { randomUUID } from "node:crypto";
 import type { Server, Socket } from "socket.io";
-import { MATCH_MAX_PLAYERS, MATCH_MIN_PLAYERS } from "./constants.js";
-import { createMatch, forfeit, requestAttack, setInput } from "./match.js";
+import { COUNTDOWN_TICKS, MATCH_MAX_PLAYERS, MATCH_MIN_PLAYERS, ROUNDS_TO_WIN } from "./constants.js";
+import { createMatch, forfeit, requestAttack, setInput, snapshotState, stepMatch } from "./match.js";
+import { onMatchEnd } from "./onMatchEnd.js";
 import { sanitizeInput } from "./input.js";
-import type { MatchState, PlayerSeat } from "./types.js";
+import type { MatchResult, MatchState, PlayerSeat } from "./types.js";
 
 export class MatchManager {
     private queue: Socket[] = [];
     private matches = new Map<string, MatchState>();   // matchId → partie
     private playerMatch = new Map<string, string>();   // socket.id → matchId
 
-    constructor(private io: Server) {}
+    constructor(private io: Server, private onEnd: (result: MatchResult) => Promise<void> = onMatchEnd) {}
+
+    private endMatch(match: MatchState): void {
+        const room = "match:" + match.id;
+        this.io.in(room).socketsLeave(room);
+        for (const fighter of match.fighters.keys()) {
+            this.playerMatch.delete(fighter);
+        }
+        this.matches.delete(match.id);
+    }
 
     queueSize(): number {
         return this.queue.length;
@@ -39,12 +49,17 @@ export class MatchManager {
         if (socket.data.user && this.isBusy(socket.data.user.userId))
             return;
         this.queue.push(socket);
+        socket.emit("queue:joined", { size: this.queue.length });
         if (this.queue.length < MATCH_MIN_PLAYERS)
             return;
         this.startMatchFor(this.queue.splice(0, MATCH_MAX_PLAYERS));
     }
     leaveQueue(socketId: string): void {
+        const socket = this.queue.find((s) => s.id === socketId);
+        if (!socket)
+            return;
         this.queue = this.queue.filter((s) => s.id !== socketId);
+        socket.emit("queue:left", { size: this.queue.length });
     }
     startMatchFor(sockets: Socket[]): string {
         const newId = randomUUID();
@@ -58,9 +73,15 @@ export class MatchManager {
                 username: username,
             });
         }
-        this.matches.set(newId, createMatch(newId, seats));
+        const match = createMatch(newId, seats);
+        this.matches.set(newId, match);
+        const players = [];
+        for (const f of match.fighters.values()) {
+            players.push({ id: f.id, username: f.username, x: f.x, y: f.y });
+        }
         for (const socket of sockets) {
             socket.join("match:" + newId); //WARNING Hardcoded word check for LUT later
+            socket.emit("match:start", { matchId: newId, you: socket.id, players, countdownTicks: COUNTDOWN_TICKS, roundsToWin: ROUNDS_TO_WIN });
             this.playerMatch.set(socket.id, newId);
         }
         return newId;
@@ -79,12 +100,39 @@ export class MatchManager {
     }
     handleDisconnect(socketId: string): void {
         this.leaveQueue(socketId);
+        const match = this.matchOf(socketId);
+        if (!match)
+            return;
+        const room = "match:" + match.id;
+        if (match.round === 1 && (match.phase === "waiting" || match.phase === "countdown")) {
+            this.io.to(room).emit("match:cancelled", { reason: "player_left" });
+            this.endMatch(match);
+            return;
+        }
+        const event = forfeit(match, socketId);
+        if (event) {
+            this.io.to(room).emit("player:eliminated", event);
+        }
+        this.playerMatch.delete(socketId);
+    }
+    tick(): void {
         for (const match of this.matches.values()) {
-            for (const fighter of match.fighters.values()) {
-                if (fighter.id === socketId) {
-                    forfeit(match, socketId);
-                    this.playerMatch.delete(socketId);
-                }
+            const room = "match:" + match.id;
+            const events = stepMatch(match);
+            for (const hit of events.hits) {
+                this.io.to(room).emit("player:hit", hit);
+            }
+            for (const elim of events.eliminations) {
+                this.io.to(room).emit("player:eliminated", elim);
+            }
+            if (events.roundEnd) {
+                this.io.to(room).emit("round:end", events.roundEnd);
+            }
+            this.io.to(room).emit("state", snapshotState(match));
+            if (events.result) {
+                this.io.to(room).emit("match:end", { result: events.result });
+                void this.onEnd(events.result).catch(console.error);
+                this.endMatch(match);
             }
         }
     }

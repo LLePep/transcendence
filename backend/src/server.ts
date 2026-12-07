@@ -3,9 +3,9 @@ import { createServer } from 'node:http';
 import { Server } from 'socket.io';
 import { createApp } from './app.js';
 import { prisma } from './db.js';
-import { TICK_RATE, ARENA_WIDTH, ARENA_HEIGHT } from './shared/constants.js';
-import { stepEntity, type EntityState, type MoveInputLike } from './shared/movement.js';
-import { sanitizeInput } from './game/input.js';
+import { TICK_RATE } from './shared/constants.js';
+import { MatchManager } from './game/manager.js';
+import { registerGameHandlers } from './game/handlers.js';
 
 const PORT = Number(process.env.BACKEND_PORT || process.env.PORT) || 3000;
 
@@ -22,46 +22,12 @@ const io = new Server(httpServer, {
   path: '/socket.io/'
 });
 
-// --- Authoritative Game State (kept from main game loop) ---
-interface Player extends EntityState {
-  input: MoveInputLike;
-}
-const playersById = new Map<string, Player>();
-let joinCount = 0;
-
-io.on('connection', (socket) => {
-  // Spawn position in spiral so players don't overlap
-  const angle = joinCount++ * 2.399963;
-  playersById.set(socket.id, {
-    x: ARENA_WIDTH / 2 + Math.cos(angle) * 80,
-    y: ARENA_HEIGHT / 2 + Math.sin(angle) * 80,
-    vx: 0,
-    vy: 0,
-    input: { moveX: 0, moveY: 0 },
-  });
-  console.log(`[Socket.IO] ${socket.id} connected (${playersById.size} player(s))`);
-
-  socket.on('input', (data: unknown) => {
-    const player = playersById.get(socket.id);
-    if (player) player.input = sanitizeInput(data);
-  });
-
-  socket.on('disconnect', (reason) => {
-    playersById.delete(socket.id);
-    console.log(`[Socket.IO] ${socket.id} disconnected (${reason})`);
-  });
-});
+// --- Game: queue, matches and the authoritative tick loop ---
+const manager = new MatchManager(io);
+io.on('connection', (socket) => registerGameHandlers(socket, manager));
 
 // --- Game Loop: TICK_RATE ticks per second ---
-const dt = 1 / TICK_RATE;
-setInterval(() => {
-  const state: Record<string, { x: number; y: number }> = {};
-  for (const [id, player] of playersById) {
-    stepEntity(player, player.input, dt);
-    state[id] = { x: player.x, y: player.y };
-  }
-  io.emit('state', state);
-}, 1000 / TICK_RATE);
+setInterval(() => manager.tick(), 1000 / TICK_RATE);
 
 // --- Startup & Database Connection ---
 async function main() {
