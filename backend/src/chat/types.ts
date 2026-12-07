@@ -1,0 +1,26 @@
+// Client -> server:
+//   chat:send -> SendResult
+//
+// Server -> client:
+//   chat:message  (ChatMessageDto)
+
+// Public info of a player
+export interface ChatUser {
+    id: string;
+    username: string;
+    avatarUrl: string;
+}
+
+export interface ChatMessageDto {
+    id: string;
+    text: string;
+    createdAt: string;
+    sender: ChatUser;
+}
+
+// chat.errors.<ChatErrorCode> in front
+export type ChatErrorCode = 'not_text' | 'empty' | 'too_long' | 'internal';
+
+export type SendResult =
+    | { ok: false; error: ChatErrorCode }
+    | { ok: true }; // message sent
