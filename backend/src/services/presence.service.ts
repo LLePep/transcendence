@@ -46,19 +46,28 @@ export async function broadcastPresenceToFriends(
  */
 async function markUserOnline(userId: string, isFirstSocket: boolean): Promise<void> {
   try {
+    if (!userSockets.has(userId)) return;
+
     const existing = await prisma.user.findUnique({
       where: { id: userId },
       select: { status: true },
     });
-    if (!existing) return;
+    if (!existing || !userSockets.has(userId)) return;
 
     if (existing.status === 'OFFLINE') {
       await prisma.user.update({
         where: { id: userId },
         data: { status: 'ONLINE' },
       });
+      if (!userSockets.has(userId)) {
+        // User disconnected or logged out while DB update was in flight
+        if (!disconnectTimers.has(userId)) {
+          await setUserOfflineInDb(userId);
+        }
+        return;
+      }
       await broadcastPresenceToFriends(userId, 'ONLINE');
-    } else if (isFirstSocket) {
+    } else if (isFirstSocket && userSockets.has(userId)) {
       // Login / /users/me may set ONLINE before the socket connects; still notify friends live.
       await broadcastPresenceToFriends(userId, existing.status);
     }
@@ -72,18 +81,22 @@ async function markUserOnline(userId: string, isFirstSocket: boolean): Promise<v
  */
 async function setUserOfflineInDb(userId: string): Promise<void> {
   try {
+    if (userSockets.has(userId)) return;
+
     const existing = await prisma.user.findUnique({
       where: { id: userId },
       select: { status: true },
     });
-    if (!existing) return;
+    if (!existing || userSockets.has(userId)) return;
 
     if (existing.status !== 'OFFLINE') {
       await prisma.user.update({
         where: { id: userId },
         data: { status: 'OFFLINE' },
       });
-      await broadcastPresenceToFriends(userId, 'OFFLINE');
+      if (!userSockets.has(userId)) {
+        await broadcastPresenceToFriends(userId, 'OFFLINE');
+      }
     }
   } catch (error) {
     console.error('[Presence] Failed to mark user offline:', error);
@@ -170,6 +183,8 @@ export function initPresence(io: Server): void {
   });
 
   presenceNs.on('connection', async (socket) => {
+    if (socket.disconnected) return;
+
     const userId = socket.data.userId as string;
 
     const pendingTimer = disconnectTimers.get(userId);
@@ -185,13 +200,11 @@ export function initPresence(io: Server): void {
       userSockets.set(userId, sockets);
     }
     sockets.add(socket.id);
-    await socket.join(`user:${userId}`);
 
-    await markUserOnline(userId, isFirstSocket);
-
+    // Register disconnect before any await so fast disconnects cannot leak userSockets entries.
     socket.on('disconnect', () => {
       const active = userSockets.get(userId);
-      if (!active) return;
+      if (!active || !active.has(socket.id)) return;
 
       active.delete(socket.id);
       if (active.size > 0) {
@@ -211,5 +224,12 @@ export function initPresence(io: Server): void {
 
       disconnectTimers.set(userId, timer);
     });
+
+    await socket.join(`user:${userId}`);
+    if (socket.disconnected || !userSockets.get(userId)?.has(socket.id)) {
+      return;
+    }
+
+    await markUserOnline(userId, isFirstSocket);
   });
 }

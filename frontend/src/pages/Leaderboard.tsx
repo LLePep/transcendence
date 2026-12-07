@@ -1,21 +1,18 @@
-import { useState, useEffect, useCallback } from 'react';
-import type { FC, MouseEvent } from 'react';
+import { useState, useEffect } from 'react';
+import type { FC } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { Trophy, ArrowLeft, Crown, Medal, Info, MoreVertical } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { getLeaderboard } from '../services/leaderboardService';
-import { friendsService } from '../services/friendsService';
 import { presenceService } from '../services/presenceService';
 import { usePlayerRelationships } from '../hooks/usePlayerRelationships';
+import { usePlayerContextMenu } from '../hooks/usePlayerContextMenu';
 import {
   ActionFeedbackToast,
   PlayerContextMenu,
   RelationshipBadge,
-  type ContextMenuPosition,
-  type ContextMenuTarget,
 } from '../components/common/PlayerContextMenu';
-import { translateApiError } from '../utils/authError';
 import type { LeaderboardEntry } from '../types/leaderboard';
 
 export const Leaderboard: FC = () => {
@@ -24,124 +21,22 @@ export const Leaderboard: FC = () => {
   const { getRelationship, refresh: refreshRelationships } = usePlayerRelationships();
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [menuTarget, setMenuTarget] = useState<ContextMenuTarget | null>(null);
-  const [menuPos, setMenuPos] = useState<ContextMenuPosition | null>(null);
-  const [isActionBusy, setIsActionBusy] = useState(false);
-  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(
-    null
-  );
 
-  const closeMenu = useCallback(() => {
-    setMenuTarget(null);
-    setMenuPos(null);
-  }, []);
-
-  const clearFeedback = useCallback(() => {
-    setFeedback(null);
-  }, []);
-
-  const handleRowContextMenu = (e: MouseEvent, player: LeaderboardEntry) => {
-    e.preventDefault();
-    setMenuTarget({ id: player.id, username: player.username });
-    setMenuPos({ x: e.clientX, y: e.clientY });
-  };
-
-  const handleOpenButtonMenu = (e: MouseEvent<HTMLButtonElement>, player: LeaderboardEntry) => {
-    e.stopPropagation();
-    if (menuTarget?.id === player.id) {
-      closeMenu();
-      return;
-    }
-    const rect = e.currentTarget.getBoundingClientRect();
-    setMenuTarget({ id: player.id, username: player.username });
-    setMenuPos({ x: rect.left, y: rect.bottom + 4 });
-  };
-
-  const handleAddFriend = async (target: ContextMenuTarget) => {
-    setIsActionBusy(true);
-    setFeedback(null);
-    try {
-      const res = await friendsService.sendFriendRequest(target.username);
-      setFeedback({
-        type: 'success',
-        text: res.mutualAccepted
-          ? t('friends.mutualAcceptedSuccess', { username: target.username })
-          : t('friends.requestSentSuccess', { username: target.username }),
-      });
-      await refreshRelationships();
-    } catch (err) {
-      setFeedback({ type: 'error', text: translateApiError(err, t, 'friends.actionError') });
-    } finally {
-      setIsActionBusy(false);
-      closeMenu();
-    }
-  };
-
-  const handleAcceptRequest = async (requestId: string) => {
-    setIsActionBusy(true);
-    setFeedback(null);
-    try {
-      await friendsService.acceptFriendRequest(requestId);
-      setFeedback({ type: 'success', text: t('friends.requestAcceptedSuccess') });
-      await refreshRelationships();
-    } catch (err) {
-      setFeedback({ type: 'error', text: translateApiError(err, t, 'friends.actionError') });
-    } finally {
-      setIsActionBusy(false);
-      closeMenu();
-    }
-  };
-
-  const handleRemoveFriend = async (friendshipId: string) => {
-    setIsActionBusy(true);
-    setFeedback(null);
-    try {
-      await friendsService.declineOrRemoveFriend(friendshipId);
-      setFeedback({ type: 'success', text: t('friends.friendRemovedSuccess') });
-      await refreshRelationships();
-    } catch (err) {
-      setFeedback({ type: 'error', text: translateApiError(err, t, 'friends.actionError') });
-    } finally {
-      setIsActionBusy(false);
-      closeMenu();
-    }
-  };
-
-  const handleBlock = async (target: ContextMenuTarget) => {
-    setIsActionBusy(true);
-    setFeedback(null);
-    try {
-      await friendsService.blockUser({ targetUserId: target.id });
-      setFeedback({
-        type: 'success',
-        text: t('friends.userBlockedSuccess', { username: target.username }),
-      });
-      await refreshRelationships();
-    } catch (err) {
-      setFeedback({ type: 'error', text: translateApiError(err, t, 'friends.actionError') });
-    } finally {
-      setIsActionBusy(false);
-      closeMenu();
-    }
-  };
-
-  const handleUnblock = async (target: ContextMenuTarget) => {
-    setIsActionBusy(true);
-    setFeedback(null);
-    try {
-      await friendsService.unblockUser(target.id);
-      setFeedback({
-        type: 'success',
-        text: t('friends.userUnblockedSuccess', { username: target.username }),
-      });
-      await refreshRelationships();
-    } catch (err) {
-      setFeedback({ type: 'error', text: translateApiError(err, t, 'friends.actionError') });
-    } finally {
-      setIsActionBusy(false);
-      closeMenu();
-    }
-  };
+  const {
+    menuTarget,
+    menuPos,
+    isActionBusy,
+    feedback,
+    closeMenu,
+    clearFeedback,
+    openContextMenu,
+    openButtonMenu,
+    handleAddFriend,
+    handleAcceptRequest,
+    handleRemoveFriend,
+    handleBlock,
+    handleUnblock,
+  } = usePlayerContextMenu({ refreshRelationships });
 
   useEffect(() => {
     let isMounted = true;
@@ -261,7 +156,9 @@ export const Leaderboard: FC = () => {
                   return (
                     <tr
                       key={player.id}
-                      onContextMenu={(e) => handleRowContextMenu(e, player)}
+                      onContextMenu={(e) =>
+                        openContextMenu(e, { id: player.id, username: player.username })
+                      }
                       className="hover:bg-slate-800/30 transition-colors cursor-context-menu"
                     >
                       <td className="py-4 px-6">
@@ -315,7 +212,9 @@ export const Leaderboard: FC = () => {
                         <button
                           type="button"
                           onMouseDown={(e) => e.stopPropagation()}
-                          onClick={(e) => handleOpenButtonMenu(e, player)}
+                          onClick={(e) =>
+                            openButtonMenu(e, { id: player.id, username: player.username })
+                          }
                           aria-label={t('playerMenu.openMenu')}
                           className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
                         >

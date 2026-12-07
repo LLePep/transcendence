@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import type { FC, MouseEvent } from 'react';
+import type { FC } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Trophy, Users, Swords, Crown, Medal, ArrowUpRight, MoreVertical } from 'lucide-react';
@@ -7,16 +7,13 @@ import { useAuth } from '../../context/AuthContext';
 import { getLeaderboardPreview } from '../../services/leaderboardService';
 import { getOnlinePlayersPreview } from '../../services/socialService';
 import { presenceService } from '../../services/presenceService';
-import { friendsService } from '../../services/friendsService';
 import { usePlayerRelationships } from '../../hooks/usePlayerRelationships';
+import { usePlayerContextMenu } from '../../hooks/usePlayerContextMenu';
 import {
   ActionFeedbackToast,
   PlayerContextMenu,
   RelationshipBadge,
-  type ContextMenuPosition,
-  type ContextMenuTarget,
 } from '../common/PlayerContextMenu';
-import { translateApiError } from '../../utils/authError';
 import type { LeaderboardEntry } from '../../types/leaderboard';
 import type { OnlinePlayer, PlayerStatus } from '../../types/social';
 
@@ -27,132 +24,31 @@ export const SocialPreviewSection: FC = () => {
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [players, setPlayers] = useState<OnlinePlayer[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [menuTarget, setMenuTarget] = useState<ContextMenuTarget | null>(null);
-  const [menuPos, setMenuPos] = useState<ContextMenuPosition | null>(null);
-  const [isActionBusy, setIsActionBusy] = useState(false);
-  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(
-    null
-  );
 
-  const closeMenu = useCallback(() => {
-    setMenuTarget(null);
-    setMenuPos(null);
-  }, []);
+  const refreshOnlinePlayers = useCallback(async () => {
+    if (!isAuthenticated) return;
+    const playersData = await getOnlinePlayersPreview();
+    setPlayers(playersData);
+  }, [isAuthenticated]);
 
-  const clearFeedback = useCallback(() => {
-    setFeedback(null);
-  }, []);
-
-  const openContextMenu = (e: MouseEvent, target: ContextMenuTarget) => {
-    e.preventDefault();
-    setMenuTarget(target);
-    setMenuPos({ x: e.clientX, y: e.clientY });
-  };
-
-  const openButtonMenu = (e: MouseEvent<HTMLButtonElement>, target: ContextMenuTarget) => {
-    e.stopPropagation();
-    if (menuTarget?.id === target.id) {
-      closeMenu();
-      return;
-    }
-    const rect = e.currentTarget.getBoundingClientRect();
-    setMenuTarget(target);
-    setMenuPos({ x: rect.left, y: rect.bottom + 4 });
-  };
-
-  const handleAddFriend = async (target: ContextMenuTarget) => {
-    setIsActionBusy(true);
-    setFeedback(null);
-    try {
-      const res = await friendsService.sendFriendRequest(target.username);
-      setFeedback({
-        type: 'success',
-        text: res.mutualAccepted
-          ? t('friends.mutualAcceptedSuccess', { username: target.username })
-          : t('friends.requestSentSuccess', { username: target.username }),
-      });
-      await refreshRelationships();
-    } catch (err) {
-      setFeedback({ type: 'error', text: translateApiError(err, t, 'friends.actionError') });
-    } finally {
-      setIsActionBusy(false);
-      closeMenu();
-    }
-  };
-
-  const handleAcceptRequest = async (requestId: string) => {
-    setIsActionBusy(true);
-    setFeedback(null);
-    try {
-      await friendsService.acceptFriendRequest(requestId);
-      setFeedback({ type: 'success', text: t('friends.requestAcceptedSuccess') });
-      await refreshRelationships();
-    } catch (err) {
-      setFeedback({ type: 'error', text: translateApiError(err, t, 'friends.actionError') });
-    } finally {
-      setIsActionBusy(false);
-      closeMenu();
-    }
-  };
-
-  const handleRemoveFriend = async (friendshipId: string) => {
-    setIsActionBusy(true);
-    setFeedback(null);
-    try {
-      await friendsService.declineOrRemoveFriend(friendshipId);
-      setFeedback({ type: 'success', text: t('friends.friendRemovedSuccess') });
-      await refreshRelationships();
-      if (isAuthenticated) {
-        const playersData = await getOnlinePlayersPreview();
-        setPlayers(playersData);
-      }
-    } catch (err) {
-      setFeedback({ type: 'error', text: translateApiError(err, t, 'friends.actionError') });
-    } finally {
-      setIsActionBusy(false);
-      closeMenu();
-    }
-  };
-
-  const handleBlock = async (target: ContextMenuTarget) => {
-    setIsActionBusy(true);
-    setFeedback(null);
-    try {
-      await friendsService.blockUser({ targetUserId: target.id });
-      setFeedback({
-        type: 'success',
-        text: t('friends.userBlockedSuccess', { username: target.username }),
-      });
-      await refreshRelationships();
-      if (isAuthenticated) {
-        const playersData = await getOnlinePlayersPreview();
-        setPlayers(playersData);
-      }
-    } catch (err) {
-      setFeedback({ type: 'error', text: translateApiError(err, t, 'friends.actionError') });
-    } finally {
-      setIsActionBusy(false);
-      closeMenu();
-    }
-  };
-
-  const handleUnblock = async (target: ContextMenuTarget) => {
-    setIsActionBusy(true);
-    setFeedback(null);
-    try {
-      await friendsService.unblockUser(target.id);
-      setFeedback({
-        type: 'success',
-        text: t('friends.userUnblockedSuccess', { username: target.username }),
-      });
-      await refreshRelationships();
-    } catch (err) {
-      setFeedback({ type: 'error', text: translateApiError(err, t, 'friends.actionError') });
-    } finally {
-      setIsActionBusy(false);
-      closeMenu();
-    }
-  };
+  const {
+    menuTarget,
+    menuPos,
+    isActionBusy,
+    feedback,
+    closeMenu,
+    clearFeedback,
+    openContextMenu,
+    openButtonMenu,
+    handleAddFriend,
+    handleAcceptRequest,
+    handleRemoveFriend,
+    handleBlock,
+    handleUnblock,
+  } = usePlayerContextMenu({
+    refreshRelationships,
+    onRelationshipMutated: refreshOnlinePlayers,
+  });
 
   useEffect(() => {
     let isMounted = true;
@@ -174,15 +70,22 @@ export const SocialPreviewSection: FC = () => {
   useEffect(() => {
     if (!isAuthenticated) return;
     let isMounted = true;
-    const refreshOnlinePlayers = () => {
+    const syncOnlinePlayers = () => {
       void getOnlinePlayersPreview().then((playersData) => {
         if (isMounted) {
           setPlayers(playersData);
         }
       });
     };
-    const unsubPresence = presenceService.onPresenceUpdate(refreshOnlinePlayers);
-    const unsubRefresh = presenceService.onNotificationsRefresh(refreshOnlinePlayers);
+    const unsubPresence = presenceService.onPresenceUpdate(({ userId, status }) => {
+      setLeaderboard((prev) =>
+        prev.map((entry) =>
+          entry.id === userId ? { ...entry, isOnline: status !== 'OFFLINE' } : entry
+        )
+      );
+      syncOnlinePlayers();
+    });
+    const unsubRefresh = presenceService.onNotificationsRefresh(syncOnlinePlayers);
     return () => {
       isMounted = false;
       unsubPresence();
