@@ -17,6 +17,7 @@ import {
   X,
   LogIn,
   UserPlus,
+  Users,
   Loader2,
   AlertCircle,
 } from 'lucide-react';
@@ -239,24 +240,34 @@ export const Profile: FC = () => {
                 </div>
               </div>
 
-              {/* Status Badge */}
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-800/80 border border-slate-700 text-xs font-semibold self-center sm:self-start">
-                <span
-                  className={`w-2 h-2 rounded-full ${
-                    user.status === 'ONLINE'
-                      ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]'
+              {/* Status Badge & Friends Link */}
+              <div className="flex flex-wrap items-center justify-center sm:justify-end gap-2.5 self-center sm:self-start">
+                <Link
+                  to="/friends"
+                  className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-300 text-xs font-bold transition-colors"
+                >
+                  <Users className="w-3.5 h-3.5" />
+                  <span>{t('profile.friendsButton')}</span>
+                </Link>
+
+                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-800/80 border border-slate-700 text-xs font-semibold">
+                  <span
+                    className={`w-2 h-2 rounded-full ${
+                      user.status === 'ONLINE'
+                        ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]'
+                        : user.status === 'IN_GAME'
+                        ? 'bg-amber-400 shadow-[0_0_8px_#fbbf24]'
+                        : 'bg-slate-500'
+                    }`}
+                  />
+                  <span className="text-slate-200">
+                    {user.status === 'ONLINE'
+                      ? t('common.online')
                       : user.status === 'IN_GAME'
-                      ? 'bg-amber-400 shadow-[0_0_8px_#fbbf24]'
-                      : 'bg-slate-500'
-                  }`}
-                />
-                <span className="text-slate-200">
-                  {user.status === 'ONLINE'
-                    ? t('common.online')
-                    : user.status === 'IN_GAME'
-                    ? t('common.inGame')
-                    : t('common.offline')}
-                </span>
+                      ? t('common.inGame')
+                      : t('common.offline')}
+                  </span>
+                </div>
               </div>
             </div>
 
