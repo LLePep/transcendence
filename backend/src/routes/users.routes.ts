@@ -10,7 +10,11 @@ import { comparePassword } from '../utils/password.js';
 import { isRateLimited, recordAttempt, clearAttempts } from '../utils/rateLimit.js';
 import { verifyTwoFactorAttempt } from '../utils/twoFactor.js';
 import { getUserMatchHistory, getUserAchievements } from '../services/matchStats.service.js';
-import { broadcastPresenceToFriends } from '../services/presence.service.js';
+import {
+  broadcastPresenceToFriends,
+  emitToUser,
+  markUserOfflineImmediately,
+} from '../services/presence.service.js';
 
 export const usersRouter = Router();
 
@@ -472,6 +476,19 @@ usersRouter.delete('/me', authenticateToken, async (req: AuthenticatedRequest, r
       clearAttempts(pwLockKey);
     }
 
+    const relatedFriendships = await prisma.friendship.findMany({
+      where: {
+        status: { in: ['ACCEPTED', 'PENDING'] },
+        OR: [{ requesterId: userId }, { addresseeId: userId }],
+      },
+      select: {
+        requesterId: true,
+        addresseeId: true,
+      },
+    });
+
+    await markUserOfflineImmediately(userId);
+
     await prisma.$transaction(async (tx) => {
       await tx.matchParticipant.updateMany({
         where: { userId },
@@ -479,6 +496,11 @@ usersRouter.delete('/me', authenticateToken, async (req: AuthenticatedRequest, r
       });
       await tx.user.deleteMany({ where: { id: userId } });
     });
+
+    for (const rel of relatedFriendships) {
+      const otherUserId = rel.requesterId === userId ? rel.addresseeId : rel.requesterId;
+      emitToUser(otherUserId, 'notifications:refresh', { reason: 'account_deleted' });
+    }
 
     // Remove custom uploaded avatar if present
     if (user.avatarUrl && user.avatarUrl.startsWith('/uploads/avatars/')) {

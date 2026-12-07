@@ -20,8 +20,8 @@ const io = new Server(httpServer, {
     credentials: true
   },
   path: '/socket.io/',
-  pingInterval: 5000,
-  pingTimeout: 5000,
+  pingInterval: 15000,
+  pingTimeout: 10000,
 });
 
 initPresence(io);

@@ -44,7 +44,7 @@ export async function broadcastPresenceToFriends(
 /**
  * Set a user's status to ONLINE in DB (unless already IN_GAME) and notify friends.
  */
-async function markUserOnline(userId: string): Promise<void> {
+async function markUserOnline(userId: string, isFirstSocket: boolean): Promise<void> {
   try {
     const existing = await prisma.user.findUnique({
       where: { id: userId },
@@ -58,6 +58,9 @@ async function markUserOnline(userId: string): Promise<void> {
         data: { status: 'ONLINE' },
       });
       await broadcastPresenceToFriends(userId, 'ONLINE');
+    } else if (isFirstSocket) {
+      // Login / /users/me may set ONLINE before the socket connects; still notify friends live.
+      await broadcastPresenceToFriends(userId, existing.status);
     }
   } catch (error) {
     console.error('[Presence] Failed to mark user online:', error);
@@ -176,6 +179,7 @@ export function initPresence(io: Server): void {
     }
 
     let sockets = userSockets.get(userId);
+    const isFirstSocket = !sockets || sockets.size === 0;
     if (!sockets) {
       sockets = new Set<string>();
       userSockets.set(userId, sockets);
@@ -183,7 +187,7 @@ export function initPresence(io: Server): void {
     sockets.add(socket.id);
     await socket.join(`user:${userId}`);
 
-    await markUserOnline(userId);
+    await markUserOnline(userId, isFirstSocket);
 
     socket.on('disconnect', () => {
       const active = userSockets.get(userId);
