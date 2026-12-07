@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import { createServer } from 'node:http';
 import { Server } from 'socket.io';
+import { registerChat } from './chat/chat.socket.js';
 import { createApp } from './app.js';
 import { prisma } from './db.js';
 import { TICK_RATE, ARENA_WIDTH, ARENA_HEIGHT } from './shared/constants.js';
@@ -20,6 +21,9 @@ const io = new Server(httpServer, {
   },
   path: '/socket.io/'
 });
+
+// Chat lives in its own namespace /chat
+registerChat(io);
 
 // --- Authoritative Game State (kept from main game loop) ---
 interface Player extends EntityState {
