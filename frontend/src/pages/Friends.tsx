@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { friendsService } from '../services/friendsService';
+import { translateApiError } from '../utils/authError';
 import type { Friend, FriendRequestsResponse } from '../types/friends';
 
 export const Friends: FC = () => {
@@ -46,8 +47,7 @@ export const Friends: FC = () => {
       setFriends(friendsList);
       setRequests(requestsData);
     } catch (err) {
-      const text = err instanceof Error ? err.message : t('friends.loadError');
-      setMessage({ type: 'error', text });
+      setMessage({ type: 'error', text: translateApiError(err, t, 'friends.loadError') });
     } finally {
       setIsLoadingData(false);
     }
@@ -125,12 +125,14 @@ export const Friends: FC = () => {
       setShowAddForm(false);
       setMessage({
         type: 'success',
-        text: res.message || t('friends.requestSentSuccess', { username: trimmed }),
+        text:
+          res.code === 'FRIEND_MUTUAL_ACCEPTED'
+            ? t('friends.mutualAcceptedSuccess')
+            : t('friends.requestSentSuccess', { username: trimmed }),
       });
       await loadFriendsData();
     } catch (err) {
-      const text = err instanceof Error ? err.message : t('friends.loadError');
-      setMessage({ type: 'error', text });
+      setMessage({ type: 'error', text: translateApiError(err, t, 'friends.sendFailed') });
     } finally {
       setIsSending(false);
     }
@@ -144,8 +146,7 @@ export const Friends: FC = () => {
       setMessage({ type: 'success', text: t('friends.requestAcceptedSuccess') });
       await loadFriendsData();
     } catch (err) {
-      const text = err instanceof Error ? err.message : t('friends.loadError');
-      setMessage({ type: 'error', text });
+      setMessage({ type: 'error', text: translateApiError(err, t, 'friends.actionFailed') });
     } finally {
       setBusyId(null);
     }
@@ -162,8 +163,7 @@ export const Friends: FC = () => {
       setMessage({ type: 'success', text: t(`friends.${successKey}`) });
       await loadFriendsData();
     } catch (err) {
-      const text = err instanceof Error ? err.message : t('friends.loadError');
-      setMessage({ type: 'error', text });
+      setMessage({ type: 'error', text: translateApiError(err, t, 'friends.actionFailed') });
     } finally {
       setBusyId(null);
     }

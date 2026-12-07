@@ -213,7 +213,7 @@ export const SocialPreviewSection: FC = () => {
                   to="/login"
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-cyan-400 text-xs font-semibold transition-colors"
                 >
-                  {t('auth.login.title')}
+                  {t('auth.submitLogin')}
                 </Link>
               </div>
             ) : players.length === 0 ? (

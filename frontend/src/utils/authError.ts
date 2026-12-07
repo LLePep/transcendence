@@ -43,6 +43,25 @@ const CODE_TO_KEY: Record<string, string> = {
   USERNAME_CONFLICT: 'auth.errors.usernameConflict',
   AUTH_ACCOUNT_DELETED: 'auth.errors.sessionExpired',
   AUTH_TOKEN_INVALID: 'auth.errors.sessionExpired',
+  AUTH_NO_TOKEN: 'auth.errors.sessionExpired',
+  AUTH_INVALID_FORMAT: 'auth.errors.sessionExpired',
+  USER_NOT_FOUND: 'auth.errors.userNotFound',
+  PLAYER_NOT_FOUND: 'friends.errors.playerNotFound',
+  INTERNAL_SERVER_ERROR: 'common.error',
+  BAD_REQUEST: 'common.error',
+  STATS_FETCH_FAILED: 'common.error',
+  AVATAR_FILE_REQUIRED: 'profile.errors.avatarRequired',
+  AVATAR_FILE_TOO_LARGE: 'profile.errors.avatarTooLarge',
+  AVATAR_INVALID_FORMAT: 'profile.errors.avatarInvalidFormat',
+  AVATAR_UPLOAD_FAILED: 'profile.avatarUploadFailed',
+  FRIEND_USERNAME_REQUIRED: 'friends.usernameRequired',
+  FRIEND_SELF_REQUEST: 'friends.errors.selfRequest',
+  FRIEND_ALREADY_FRIENDS: 'friends.errors.alreadyFriends',
+  FRIEND_REQUEST_ALREADY_SENT: 'friends.errors.requestAlreadySent',
+  FRIEND_REQUEST_UNABLE: 'friends.errors.requestUnable',
+  FRIEND_REQUEST_NOT_FOUND: 'friends.errors.requestNotFound',
+  FRIEND_REQUEST_ALREADY_ACCEPTED: 'friends.errors.requestAlreadyAccepted',
+  FRIENDSHIP_NOT_FOUND: 'friends.errors.friendshipNotFound',
 };
 
 export function translateApiError(
@@ -67,6 +86,10 @@ export function translateApiError(
     if (/at least 6 characters/i.test(msg)) return t('auth.errors.passwordMin');
     if (/cannot exceed 72 characters/i.test(msg)) return t('auth.errors.passwordTooLong');
     if (/6 digits/i.test(msg)) return t('auth.errors.twoFactorCodeFormat');
+    if (/Bio cannot exceed 160 characters/i.test(msg)) return t('profile.errors.bioMax');
+    if (/Target username is required/i.test(msg)) return t('friends.usernameRequired');
+    if (/Invalid file format/i.test(msg)) return t('profile.errors.avatarInvalidFormat');
+    if (/File too large/i.test(msg)) return t('profile.errors.avatarTooLarge');
   }
   return t(fallbackKey);
 }

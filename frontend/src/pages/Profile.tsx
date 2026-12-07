@@ -22,6 +22,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { translateApiError } from '../utils/authError';
 
 export const Profile: FC = () => {
   const { t } = useTranslation();
@@ -115,10 +116,12 @@ export const Profile: FC = () => {
     setIsUploadingAvatar(true);
     try {
       await uploadAvatar(file);
-      setMessage({ type: 'success', text: 'Avatar mis à jour avec succès !' });
+      setMessage({ type: 'success', text: t('profile.avatarUpdated') });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Échec de l\'upload de l\'avatar';
-      setMessage({ type: 'error', text: msg });
+      setMessage({
+        type: 'error',
+        text: translateApiError(err, t, 'profile.avatarUploadFailed'),
+      });
     } finally {
       setIsUploadingAvatar(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -137,10 +140,12 @@ export const Profile: FC = () => {
     try {
       await updateProfile({ bio: bioText });
       setIsEditingBio(false);
-      setMessage({ type: 'success', text: 'Bio enregistrée !' });
+      setMessage({ type: 'success', text: t('profile.bioSaved') });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Échec de mise à jour';
-      setMessage({ type: 'error', text: msg });
+      setMessage({
+        type: 'error',
+        text: translateApiError(err, t, 'profile.bioSaveFailed'),
+      });
     } finally {
       setIsSavingBio(false);
     }
@@ -234,7 +239,9 @@ export const Profile: FC = () => {
                   <span className="inline-flex items-center gap-1">
                     <Calendar className="w-3.5 h-3.5" />
                     <span>
-                      Membre depuis {new Date(user.createdAt).toLocaleDateString()}
+                      {t('profile.memberSince', {
+                        date: new Date(user.createdAt).toLocaleDateString(),
+                      })}
                     </span>
                   </span>
                 </div>
@@ -308,7 +315,7 @@ export const Profile: FC = () => {
               ) : (
                 <div className="flex items-start gap-2 group">
                   <p className="text-xs sm:text-sm text-slate-300 italic">
-                    {user.bio ? `« ${user.bio} »` : 'Aucune bio pour le moment.'}
+                    {user.bio ? `« ${user.bio} »` : t('profile.noBio')}
                   </p>
                   <button
                     type="button"
@@ -355,7 +362,7 @@ export const Profile: FC = () => {
               <Flame className="w-4 h-4 text-purple-400" />
             </div>
             <div className="text-2xl sm:text-3xl font-black text-white">
-              Niv. {stats.level}
+              {t('profile.levelShort', { level: stats.level })}
             </div>
             <div className="text-[11px] text-purple-300/80 mt-1">
               {stats.xp} {t('profile.xp')}
@@ -374,7 +381,11 @@ export const Profile: FC = () => {
               {winRate}%
             </div>
             <div className="text-[11px] text-cyan-300/80 mt-1">
-              {stats.wins}V / {stats.losses}D / {stats.draws}N
+              {t('profile.recordSummary', {
+                wins: stats.wins,
+                losses: stats.losses,
+                draws: stats.draws,
+              })}
             </div>
           </div>
 
@@ -410,7 +421,7 @@ export const Profile: FC = () => {
               {t('profile.highestScore')}
             </span>
             <div className="text-xl sm:text-2xl font-bold text-white">
-              {stats.highestScore} pts
+              {stats.highestScore} {t('common.pointsShort')}
             </div>
           </div>
         </div>

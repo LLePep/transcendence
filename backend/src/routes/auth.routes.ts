@@ -486,7 +486,7 @@ authRouter.post('/register', async (req: Request, res: Response): Promise<void> 
       return;
     }
     console.error('[Auth Error] /register:', error);
-    res.status(500).json({ error: 'An internal server error occurred.' });
+    res.status(500).json({ error: 'An internal server error occurred.', code: 'INTERNAL_SERVER_ERROR' });
   }
 });
 
@@ -638,7 +638,7 @@ authRouter.post('/login', async (req: Request, res: Response): Promise<void> => 
       return;
     }
     console.error('[Auth Error] /login:', error);
-    res.status(500).json({ error: 'An internal server error occurred.' });
+    res.status(500).json({ error: 'An internal server error occurred.', code: 'INTERNAL_SERVER_ERROR' });
   }
 });
 
@@ -779,7 +779,7 @@ authRouter.post('/verify-email', async (req: Request, res: Response): Promise<vo
       return;
     }
     console.error('[Auth Error] /verify-email:', error);
-    res.status(500).json({ error: 'An internal server error occurred.' });
+    res.status(500).json({ error: 'An internal server error occurred.', code: 'INTERNAL_SERVER_ERROR' });
   }
 });
 
@@ -832,7 +832,7 @@ authRouter.post('/resend-verification', async (req: Request, res: Response): Pro
     res.status(200).json({ message: RESEND_VERIFICATION_MESSAGE });
   } catch (error) {
     console.error('[Auth Error] /resend-verification:', error);
-    res.status(500).json({ error: 'An internal server error occurred.' });
+    res.status(500).json({ error: 'An internal server error occurred.', code: 'INTERNAL_SERVER_ERROR' });
   }
 });
 
@@ -1010,7 +1010,7 @@ authRouter.post('/2fa/verify', async (req: Request, res: Response): Promise<void
     });
   } catch (error) {
     console.error('[Auth Error] /2fa/verify:', error);
-    res.status(500).json({ error: 'An internal server error occurred.' });
+    res.status(500).json({ error: 'An internal server error occurred.', code: 'INTERNAL_SERVER_ERROR' });
   } finally {
     if (acquiredHash) {
       inFlightTempTokens.delete(acquiredHash);
@@ -1052,7 +1052,7 @@ authRouter.post('/2fa/resend-email', async (req: Request, res: Response): Promis
     res.status(200).json({ message: 'A new 2FA code has been sent to your email.' });
   } catch (error) {
     console.error('[Auth Error] /2fa/resend-email:', error);
-    res.status(500).json({ error: 'An internal server error occurred.' });
+    res.status(500).json({ error: 'An internal server error occurred.', code: 'INTERNAL_SERVER_ERROR' });
   }
 });
 
@@ -1074,7 +1074,7 @@ authRouter.post('/2fa/totp/setup', authenticateToken, async (req: AuthenticatedR
 
     const user = await prisma.user.findUnique({ where: { id: userId } });
     if (!user) {
-      res.status(404).json({ error: 'User not found.' });
+      res.status(404).json({ error: 'User not found.', code: 'USER_NOT_FOUND' });
       return;
     }
 
@@ -1110,7 +1110,7 @@ authRouter.post('/2fa/totp/setup', authenticateToken, async (req: AuthenticatedR
     res.status(200).json({ qrCodeUrl, secret });
   } catch (error) {
     console.error('[Auth Error] /2fa/totp/setup:', error);
-    res.status(500).json({ error: 'An internal server error occurred.' });
+    res.status(500).json({ error: 'An internal server error occurred.', code: 'INTERNAL_SERVER_ERROR' });
   }
 });
 
@@ -1128,7 +1128,7 @@ authRouter.post('/2fa/totp/enable', authenticateToken, async (req: Authenticated
 
     const user = await prisma.user.findUnique({ where: { id: req.user!.userId } });
     if (!user) {
-      res.status(404).json({ error: 'User not found.' });
+      res.status(404).json({ error: 'User not found.', code: 'USER_NOT_FOUND' });
       return;
     }
 
@@ -1199,7 +1199,7 @@ authRouter.post('/2fa/totp/enable', authenticateToken, async (req: Authenticated
     res.status(200).json({ message: 'Google Authenticator 2FA enabled.', twoFactorMethod: 'TOTP' });
   } catch (error) {
     console.error('[Auth Error] /2fa/totp/enable:', error);
-    res.status(500).json({ error: 'An internal server error occurred.' });
+    res.status(500).json({ error: 'An internal server error occurred.', code: 'INTERNAL_SERVER_ERROR' });
   }
 });
 
@@ -1217,7 +1217,7 @@ authRouter.post('/2fa/email/enable', authenticateToken, async (req: Authenticate
 
     const user = await prisma.user.findUnique({ where: { id: req.user!.userId } });
     if (!user) {
-      res.status(404).json({ error: 'User not found.' });
+      res.status(404).json({ error: 'User not found.', code: 'USER_NOT_FOUND' });
       return;
     }
 
@@ -1255,7 +1255,7 @@ authRouter.post('/2fa/email/enable', authenticateToken, async (req: Authenticate
     res.status(200).json({ message: 'Email 2FA enabled.', twoFactorMethod: 'EMAIL' });
   } catch (error) {
     console.error('[Auth Error] /2fa/email/enable:', error);
-    res.status(500).json({ error: 'An internal server error occurred.' });
+    res.status(500).json({ error: 'An internal server error occurred.', code: 'INTERNAL_SERVER_ERROR' });
   }
 });
 
@@ -1286,7 +1286,7 @@ authRouter.post('/2fa/send-action-code', authenticateToken, async (req: Authenti
     res.status(200).json({ message: 'A verification code has been sent to your email address.' });
   } catch (error) {
     console.error('[Auth Error] /2fa/send-action-code:', error);
-    res.status(500).json({ error: 'An internal server error occurred.' });
+    res.status(500).json({ error: 'An internal server error occurred.', code: 'INTERNAL_SERVER_ERROR' });
   }
 });
 
@@ -1298,7 +1298,7 @@ authRouter.post('/2fa/disable', authenticateToken, async (req: AuthenticatedRequ
   try {
     const user = await prisma.user.findUnique({ where: { id: req.user!.userId } });
     if (!user) {
-      res.status(404).json({ error: 'User not found.' });
+      res.status(404).json({ error: 'User not found.', code: 'USER_NOT_FOUND' });
       return;
     }
 
@@ -1336,7 +1336,7 @@ authRouter.post('/2fa/disable', authenticateToken, async (req: AuthenticatedRequ
     res.status(200).json({ message: 'Two-factor authentication disabled.', twoFactorMethod: 'NONE' });
   } catch (error) {
     console.error('[Auth Error] /2fa/disable:', error);
-    res.status(500).json({ error: 'An internal server error occurred.' });
+    res.status(500).json({ error: 'An internal server error occurred.', code: 'INTERNAL_SERVER_ERROR' });
   }
 });
 
@@ -1434,7 +1434,7 @@ authRouter.post('/forgot-password', async (req: Request, res: Response): Promise
     });
   } catch (error) {
     console.error('[Auth Error] /forgot-password:', error);
-    res.status(500).json({ error: 'An internal server error occurred.' });
+    res.status(500).json({ error: 'An internal server error occurred.', code: 'INTERNAL_SERVER_ERROR' });
   }
 });
 
@@ -1509,7 +1509,7 @@ authRouter.post('/reset-password', async (req: Request, res: Response): Promise<
     });
   } catch (error) {
     console.error('[Auth Error] /reset-password:', error);
-    res.status(500).json({ error: 'An internal server error occurred.' });
+    res.status(500).json({ error: 'An internal server error occurred.', code: 'INTERNAL_SERVER_ERROR' });
   }
 });
 
@@ -1528,7 +1528,7 @@ authRouter.post('/logout', authenticateToken, async (req: AuthenticatedRequest, 
     res.status(200).json({ message: 'Logged out successfully.' });
   } catch (error) {
     console.error('[Auth Error] /logout:', error);
-    res.status(500).json({ error: 'An internal server error occurred.' });
+    res.status(500).json({ error: 'An internal server error occurred.', code: 'INTERNAL_SERVER_ERROR' });
   }
 });
 

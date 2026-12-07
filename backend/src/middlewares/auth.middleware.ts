@@ -66,7 +66,7 @@ export async function authenticateToken(
     }
   } catch (error) {
     console.error('[AuthMiddleware] User existence check failed:', error);
-    res.status(500).json({ error: 'Authentication verification failed.' });
+    res.status(500).json({ error: 'Authentication verification failed.', code: 'INTERNAL_SERVER_ERROR' });
     return;
   }
 

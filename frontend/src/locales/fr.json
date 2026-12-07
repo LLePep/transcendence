@@ -13,9 +13,11 @@
     "elo": "ELO",
     "rank": "Rang",
     "points": "PTS",
+    "pointsShort": "pts",
     "wins": "Victoires",
     "losses": "Défaites",
     "winRate": "Taux de victoire",
+    "winRateShort": "Taux",
     "status": "Statut",
     "placeholderBadge": "Module en cours de développement",
     "backHome": "Retour à l'accueil",
@@ -116,6 +118,9 @@
     "rightsText": "Chaque joueur conserve un contrôle absolu sur son profil et ses données personnelles. Vous pouvez modifier votre pseudonyme, votre bio, votre avatar et supprimer vos données directement depuis votre espace profil joueur.",
     "cguTitle": "Fair-play & Esprit sportif dans l'Arène",
     "cguText": "En rejoignant les combats de Battle Royale, vous vous engagez à respecter vos adversaires : aucune triche (aimbot, speedhack, injection de paquets), aucun abus de bug volontaire et aucune attitude anti-jeu ne sont tolérés.",
+    "chatTitle": "Communication & Chat",
+    "chatText": "Les canaux de discussion publics et privés doivent rester bienveillants. Les insultes, le harcèlement, le spam ou la diffusion de contenus illicites entraînent un blocage immédiat du compte.",
+    "goToProfile": "Accéder à mon profil joueur",
     "liabilityTitle": "Limitation de responsabilité",
     "liabilityText": "Cette plateforme est fournie en l'état à des fins d'évaluation scolaire. Bien que nous nous efforcions d'assurer une stabilité optimale, aucune garantie de service continu ou sans interruption n'est assurée."
   },
@@ -303,7 +308,8 @@
       "googleUnverifiedEmail": "Votre adresse email Google doit être vérifiée.",
       "googleGeneric": "Échec de l'authentification Google.",
       "usernameConflict": "Impossible d'attribuer un nom d'utilisateur unique. Veuillez réessayer.",
-      "sessionExpired": "Votre session a expiré ou votre compte n'existe plus. Veuillez vous reconnecter."
+      "sessionExpired": "Votre session a expiré ou votre compte n'existe plus. Veuillez vous reconnecter.",
+      "userNotFound": "Utilisateur introuvable."
     }
   },
   "settings": {
@@ -384,7 +390,24 @@
     "highestScore": "Meilleur Score",
     "kills": "Kills",
     "deaths": "Morts",
-    "friendsButton": "Mes amis"
+    "friendsButton": "Mes amis",
+    "memberSince": "Membre depuis {{date}}",
+    "noBio": "Aucune bio pour le moment.",
+    "avatarUpdated": "Avatar mis à jour avec succès !",
+    "avatarUploadFailed": "Échec de l'envoi de l'avatar.",
+    "bioSaved": "Bio enregistrée !",
+    "bioSaveFailed": "Échec de la mise à jour de la bio.",
+    "levelShort": "Niv. {{level}}",
+    "recordSummary": "{{wins}}V / {{losses}}D / {{draws}}N",
+    "errors": {
+      "avatarRequired": "Veuillez sélectionner une image à envoyer.",
+      "avatarTooLarge": "L'image est trop volumineuse (3 Mo maximum).",
+      "avatarInvalidFormat": "Format de fichier invalide. Seules les images JPEG, PNG, WEBP et GIF sont autorisées.",
+      "bioMax": "La bio ne peut pas dépasser 160 caractères."
+    }
+  },
+  "leaderboard": {
+    "player": "Joueur"
   },
   "friends": {
     "title": "Mes Amis",
@@ -406,15 +429,28 @@
     "cancelRequest": "Annuler",
     "pendingStatus": "En attente",
     "requestSentSuccess": "Demande d'ami envoyée à {{username}} !",
+    "mutualAcceptedSuccess": "Demande mutuelle détectée ! Vous êtes désormais amis.",
     "requestAcceptedSuccess": "Demande d'ami acceptée !",
     "requestDeclinedSuccess": "Demande refusée.",
     "requestCancelledSuccess": "Demande annulée.",
     "friendRemovedSuccess": "Ami retiré de votre liste.",
     "usernameRequired": "Veuillez saisir un nom d'utilisateur.",
     "loadError": "Impossible de charger la liste d'amis.",
+    "sendFailed": "Impossible d'envoyer la demande d'ami.",
+    "actionFailed": "L'action a échoué.",
     "notConnectedTitle": "Non connecté",
     "notConnectedText": "Connectez-vous pour accéder à votre liste d'amis.",
     "eloLabel": "ELO",
-    "winsLabel": "Victoires"
+    "winsLabel": "Victoires",
+    "errors": {
+      "playerNotFound": "Joueur introuvable.",
+      "selfRequest": "Vous ne pouvez pas vous ajouter vous-même en ami.",
+      "alreadyFriends": "Vous êtes déjà ami avec ce joueur.",
+      "requestAlreadySent": "Vous avez déjà envoyé une demande d'ami à ce joueur.",
+      "requestUnable": "Impossible d'envoyer une demande d'ami à ce joueur.",
+      "requestNotFound": "Demande d'ami introuvable ou non autorisée.",
+      "requestAlreadyAccepted": "Cette demande d'ami a déjà été acceptée.",
+      "friendshipNotFound": "Amitié ou demande introuvable."
+    }
   }
 }

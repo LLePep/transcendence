@@ -55,7 +55,7 @@ export const createApp = (): Application => {
       });
     } catch (error) {
       console.error('[Stats Error]', error);
-      res.status(500).json({ error: 'Failed to retrieve stats.' });
+      res.status(500).json({ error: 'Failed to retrieve stats.', code: 'STATS_FETCH_FAILED' });
     }
   });
 
@@ -69,9 +69,17 @@ export const createApp = (): Application => {
   app.use('/api/friends', friendsRouter);
 
   // Centralized error handler (catches Multer upload errors cleanly as JSON)
-  app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
+  app.use((err: Error & { code?: string }, _req: Request, res: Response, _next: NextFunction) => {
     console.error('[Express Error]', err);
-    res.status(400).json({ error: err.message || 'Bad request.' });
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      res.status(400).json({ error: err.message, code: 'AVATAR_FILE_TOO_LARGE' });
+      return;
+    }
+    if (err.message.includes('Invalid file format')) {
+      res.status(400).json({ error: err.message, code: 'AVATAR_INVALID_FORMAT' });
+      return;
+    }
+    res.status(400).json({ error: err.message || 'Bad request.', code: 'BAD_REQUEST' });
   });
 
   return app;

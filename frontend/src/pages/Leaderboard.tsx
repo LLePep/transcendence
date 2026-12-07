@@ -95,12 +95,12 @@ export const Leaderboard: FC = () => {
             <table className="w-full text-start">
               <thead>
                 <tr className="border-b border-slate-800 text-slate-400 text-xs uppercase font-semibold">
-                  <th className="py-4 px-6 text-start">Rang</th>
-                  <th className="py-4 px-6 text-start">Joueur</th>
-                  <th className="py-4 px-6 text-end">ELO</th>
-                  <th className="py-4 px-6 text-end">Victoires</th>
-                  <th className="py-4 px-6 text-end">Défaites</th>
-                  <th className="py-4 px-6 text-end">Taux</th>
+                  <th className="py-4 px-6 text-start">{t('common.rank')}</th>
+                  <th className="py-4 px-6 text-start">{t('leaderboard.player')}</th>
+                  <th className="py-4 px-6 text-end">{t('common.elo')}</th>
+                  <th className="py-4 px-6 text-end">{t('common.wins')}</th>
+                  <th className="py-4 px-6 text-end">{t('common.losses')}</th>
+                  <th className="py-4 px-6 text-end">{t('common.winRateShort')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/60 text-sm">

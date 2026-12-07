@@ -171,7 +171,7 @@ export const Legal: FC = () => {
                 to="/profile"
                 className="inline-flex items-center gap-2 text-xs font-semibold text-cyan-400 hover:text-cyan-300 transition-colors"
               >
-                <span>Accéder à mon profil joueur</span>
+                <span>{t('legal.goToProfile')}</span>
                 <ArrowLeft className="w-3.5 h-3.5 rotate-180" aria-hidden="true" />
               </Link>
             </div>
@@ -195,10 +195,10 @@ export const Legal: FC = () => {
           <section className="p-6 rounded-2xl bg-slate-900/60 border border-slate-800 shadow-lg backdrop-blur-sm space-y-3">
             <div className="flex items-center gap-3 text-purple-400">
               <MessageSquare className="w-5 h-5" aria-hidden="true" />
-              <h2 className="text-lg font-bold text-white">Communication & Chat</h2>
+              <h2 className="text-lg font-bold text-white">{t('legal.chatTitle')}</h2>
             </div>
             <p className="text-slate-300 text-sm leading-relaxed">
-              Les canaux de discussion publics et privés doivent rester bienveillants. Les insultes, le harcèlement, le spam ou la diffusion de contenus illicites entraînent un blocage immédiat du compte.
+              {t('legal.chatText')}
             </p>
           </section>
 

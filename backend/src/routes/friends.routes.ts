@@ -74,7 +74,7 @@ friendsRouter.get('/', authenticateToken, async (req: AuthenticatedRequest, res:
     res.status(200).json(friends);
   } catch (error) {
     console.error('[Friends Error] GET /:', error);
-    res.status(500).json({ error: 'An internal server error occurred.' });
+    res.status(500).json({ error: 'An internal server error occurred.', code: 'INTERNAL_SERVER_ERROR' });
   }
 });
 
@@ -157,7 +157,7 @@ friendsRouter.get('/online', authenticateToken, async (req: AuthenticatedRequest
     res.status(200).json(onlineFriends);
   } catch (error) {
     console.error('[Friends Error] GET /online:', error);
-    res.status(500).json({ error: 'An internal server error occurred.' });
+    res.status(500).json({ error: 'An internal server error occurred.', code: 'INTERNAL_SERVER_ERROR' });
   }
 });
 
@@ -219,7 +219,7 @@ friendsRouter.get('/requests', authenticateToken, async (req: AuthenticatedReque
     });
   } catch (error) {
     console.error('[Friends Error] GET /requests:', error);
-    res.status(500).json({ error: 'An internal server error occurred.' });
+    res.status(500).json({ error: 'An internal server error occurred.', code: 'INTERNAL_SERVER_ERROR' });
   }
 });
 
@@ -232,7 +232,8 @@ friendsRouter.post('/request', authenticateToken, async (req: AuthenticatedReque
     const parseResult = sendRequestSchema.safeParse(req.body);
     if (!parseResult.success) {
       res.status(400).json({
-        error: parseResult.error.errors[0].message
+        error: parseResult.error.errors[0].message,
+        code: 'FRIEND_USERNAME_REQUIRED',
       });
       return;
     }
@@ -248,13 +249,13 @@ friendsRouter.post('/request', authenticateToken, async (req: AuthenticatedReque
     });
 
     if (!targetUser) {
-      res.status(404).json({ error: 'Player not found.' });
+      res.status(404).json({ error: 'Player not found.', code: 'PLAYER_NOT_FOUND' });
       return;
     }
 
     // Prevent adding yourself
     if (targetUser.id === currentUserId) {
-      res.status(400).json({ error: 'You cannot send a friend request to yourself.' });
+      res.status(400).json({ error: 'You cannot send a friend request to yourself.', code: 'FRIEND_SELF_REQUEST' });
       return;
     }
 
@@ -270,12 +271,12 @@ friendsRouter.post('/request', authenticateToken, async (req: AuthenticatedReque
 
     if (existing) {
       if (existing.status === 'ACCEPTED') {
-        res.status(400).json({ error: 'You are already friends with this player.' });
+        res.status(400).json({ error: 'You are already friends with this player.', code: 'FRIEND_ALREADY_FRIENDS' });
         return;
       }
       if (existing.status === 'PENDING') {
         if (existing.requesterId === currentUserId) {
-          res.status(400).json({ error: 'You have already sent a friend request to this player.' });
+          res.status(400).json({ error: 'You have already sent a friend request to this player.', code: 'FRIEND_REQUEST_ALREADY_SENT' });
           return;
         } else {
           // If the other player already sent a request to me, automatically accept it
@@ -285,13 +286,14 @@ friendsRouter.post('/request', authenticateToken, async (req: AuthenticatedReque
           });
           res.status(200).json({
             message: 'Mutual friend request detected! You are now friends.',
+            code: 'FRIEND_MUTUAL_ACCEPTED',
             friendship: updated
           });
           return;
         }
       }
       if (existing.status === 'BLOCKED') {
-        res.status(400).json({ error: 'Unable to send friend request.' });
+        res.status(400).json({ error: 'Unable to send friend request.', code: 'FRIEND_REQUEST_UNABLE' });
         return;
       }
     }
@@ -307,15 +309,16 @@ friendsRouter.post('/request', authenticateToken, async (req: AuthenticatedReque
 
     res.status(201).json({
       message: 'Friend request sent successfully!',
+      code: 'FRIEND_REQUEST_SENT',
       friendship: newFriendship
     });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
-      res.status(404).json({ error: 'Player no longer exists.' });
+      res.status(404).json({ error: 'Player no longer exists.', code: 'PLAYER_NOT_FOUND' });
       return;
     }
     console.error('[Friends Error] POST /request:', error);
-    res.status(500).json({ error: 'An internal server error occurred.' });
+    res.status(500).json({ error: 'An internal server error occurred.', code: 'INTERNAL_SERVER_ERROR' });
   }
 });
 
@@ -333,12 +336,12 @@ friendsRouter.post('/:id/accept', authenticateToken, async (req: AuthenticatedRe
     });
 
     if (!friendship || friendship.addresseeId !== currentUserId) {
-      res.status(404).json({ error: 'Friend request not found or unauthorized.' });
+      res.status(404).json({ error: 'Friend request not found or unauthorized.', code: 'FRIEND_REQUEST_NOT_FOUND' });
       return;
     }
 
     if (friendship.status === 'ACCEPTED') {
-      res.status(400).json({ error: 'This friend request has already been accepted.' });
+      res.status(400).json({ error: 'This friend request has already been accepted.', code: 'FRIEND_REQUEST_ALREADY_ACCEPTED' });
       return;
     }
 
@@ -349,11 +352,12 @@ friendsRouter.post('/:id/accept', authenticateToken, async (req: AuthenticatedRe
 
     res.status(200).json({
       message: 'Friend request accepted!',
+      code: 'FRIEND_REQUEST_ACCEPTED',
       friendship: updated
     });
   } catch (error) {
     console.error('[Friends Error] POST /:id/accept:', error);
-    res.status(500).json({ error: 'An internal server error occurred.' });
+    res.status(500).json({ error: 'An internal server error occurred.', code: 'INTERNAL_SERVER_ERROR' });
   }
 });
 
@@ -374,7 +378,7 @@ friendsRouter.post('/:id/decline', authenticateToken, async (req: AuthenticatedR
       !friendship ||
       (friendship.requesterId !== currentUserId && friendship.addresseeId !== currentUserId)
     ) {
-      res.status(404).json({ error: 'Friendship or request not found.' });
+      res.status(404).json({ error: 'Friendship or request not found.', code: 'FRIENDSHIP_NOT_FOUND' });
       return;
     }
 
@@ -383,10 +387,11 @@ friendsRouter.post('/:id/decline', authenticateToken, async (req: AuthenticatedR
     });
 
     res.status(200).json({
-      message: 'Friend request declined or removed.'
+      message: 'Friend request declined or removed.',
+      code: 'FRIEND_REMOVED',
     });
   } catch (error) {
     console.error('[Friends Error] POST /:id/decline:', error);
-    res.status(500).json({ error: 'An internal server error occurred.' });
+    res.status(500).json({ error: 'An internal server error occurred.', code: 'INTERNAL_SERVER_ERROR' });
   }
 });

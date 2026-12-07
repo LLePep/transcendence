@@ -25,8 +25,8 @@ export const friendsService = {
    */
   async sendFriendRequest(
     targetUsername: string
-  ): Promise<{ message: string; friendship: Record<string, unknown> }> {
-    return apiClient<{ message: string; friendship: Record<string, unknown> }>(
+  ): Promise<{ message: string; code?: string; friendship: Record<string, unknown> }> {
+    return apiClient<{ message: string; code?: string; friendship: Record<string, unknown> }>(
       '/api/friends/request',
       {
         method: 'POST',
@@ -40,8 +40,8 @@ export const friendsService = {
    */
   async acceptFriendRequest(
     requestId: string
-  ): Promise<{ message: string; friendship: Record<string, unknown> }> {
-    return apiClient<{ message: string; friendship: Record<string, unknown> }>(
+  ): Promise<{ message: string; code?: string; friendship: Record<string, unknown> }> {
+    return apiClient<{ message: string; code?: string; friendship: Record<string, unknown> }>(
       `/api/friends/${requestId}/accept`,
       {
         method: 'POST',
@@ -54,8 +54,8 @@ export const friendsService = {
    */
   async declineOrRemoveFriend(
     id: string
-  ): Promise<{ message: string }> {
-    return apiClient<{ message: string }>(`/api/friends/${id}/decline`, {
+  ): Promise<{ message: string; code?: string }> {
+    return apiClient<{ message: string; code?: string }>(`/api/friends/${id}/decline`, {
       method: 'POST',
     });
   },
