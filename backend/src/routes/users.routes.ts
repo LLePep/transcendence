@@ -10,6 +10,7 @@ import { comparePassword } from '../utils/password.js';
 import { isRateLimited, recordAttempt, clearAttempts } from '../utils/rateLimit.js';
 import { verifyTwoFactorAttempt } from '../utils/twoFactor.js';
 import { getUserMatchHistory, getUserAchievements } from '../services/matchStats.service.js';
+import { broadcastPresenceToFriends } from '../services/presence.service.js';
 
 export const usersRouter = Router();
 
@@ -97,6 +98,7 @@ usersRouter.get('/me', authenticateToken, async (req: AuthenticatedRequest, res:
         data: { status: 'ONLINE' },
       });
       user.status = 'ONLINE';
+      await broadcastPresenceToFriends(user.id, 'ONLINE');
     }
 
     const { passwordHash, ...safeUser } = user;
@@ -320,7 +322,7 @@ usersRouter.get('/:id/history', async (req: Request, res: Response): Promise<voi
     const id = String(req.params.id);
     const exists = await prisma.user.findUnique({ where: { id }, select: { id: true } });
     if (!exists) {
-      res.status(404).json({ error: 'Player not found.' });
+      res.status(404).json({ error: 'Player not found.', code: 'PLAYER_NOT_FOUND' });
       return;
     }
 
@@ -329,7 +331,7 @@ usersRouter.get('/:id/history', async (req: Request, res: Response): Promise<voi
     res.status(200).json(history);
   } catch (error) {
     console.error('[Users Error] GET /:id/history:', error);
-    res.status(500).json({ error: 'An internal server error occurred.' });
+    res.status(500).json({ error: 'An internal server error occurred.', code: 'INTERNAL_SERVER_ERROR' });
   }
 });
 
@@ -342,7 +344,7 @@ usersRouter.get('/:id/achievements', async (req: Request, res: Response): Promis
     const id = String(req.params.id);
     const exists = await prisma.user.findUnique({ where: { id }, select: { id: true } });
     if (!exists) {
-      res.status(404).json({ error: 'Player not found.' });
+      res.status(404).json({ error: 'Player not found.', code: 'PLAYER_NOT_FOUND' });
       return;
     }
 
@@ -350,7 +352,7 @@ usersRouter.get('/:id/achievements', async (req: Request, res: Response): Promis
     res.status(200).json(achievements);
   } catch (error) {
     console.error('[Users Error] GET /:id/achievements:', error);
-    res.status(500).json({ error: 'An internal server error occurred.' });
+    res.status(500).json({ error: 'An internal server error occurred.', code: 'INTERNAL_SERVER_ERROR' });
   }
 });
 
@@ -376,14 +378,14 @@ usersRouter.get('/:id', async (req: AuthenticatedRequest, res: Response): Promis
     });
 
     if (!user) {
-      res.status(404).json({ error: 'Player not found.' });
+      res.status(404).json({ error: 'Player not found.', code: 'PLAYER_NOT_FOUND' });
       return;
     }
 
     res.status(200).json(user);
   } catch (error) {
     console.error('[Users Error] GET /:id:', error);
-    res.status(500).json({ error: 'An internal server error occurred.' });
+    res.status(500).json({ error: 'An internal server error occurred.', code: 'INTERNAL_SERVER_ERROR' });
   }
 });
 
