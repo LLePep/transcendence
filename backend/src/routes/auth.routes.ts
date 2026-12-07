@@ -9,6 +9,7 @@ import { hashPassword, comparePassword } from '../utils/password.js';
 import { generateToken, generateTemp2faToken, verifyTemp2faToken } from '../utils/jwt.js';
 import { authenticateToken, AuthenticatedRequest } from '../middlewares/auth.middleware.js';
 import { sendVerificationEmail, sendPasswordResetEmail } from '../services/mail.service.js';
+import { markUserOfflineImmediately } from '../services/presence.service.js';
 import {
   hashCode as hashVerificationCode,
   codesMatch,
@@ -1520,10 +1521,7 @@ authRouter.post('/reset-password', async (req: Request, res: Response): Promise<
 authRouter.post('/logout', authenticateToken, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     if (req.user?.userId) {
-      await prisma.user.updateMany({
-        where: { id: req.user.userId },
-        data: { status: 'OFFLINE' }
-      });
+      await markUserOfflineImmediately(req.user.userId);
     }
     res.status(200).json({ message: 'Logged out successfully.' });
   } catch (error) {
