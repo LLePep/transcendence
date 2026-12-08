@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Server, Socket } from "socket.io";
-import { COUNTDOWN_TICKS, MATCH_MAX_PLAYERS, MATCH_MIN_PLAYERS, ROUNDS_TO_WIN } from "./constants.js";
+import { COUNTDOWN_TICKS, MATCH_MAX_PLAYERS, MATCH_MIN_PLAYERS, RECONNECT_GRACE_TICKS, ROUNDS_TO_WIN } from "./constants.js";
 import { createMatch, forfeit, requestAttack, setInput, snapshotState, stepMatch } from "./match.js";
 import { onMatchEnd } from "./onMatchEnd.js";
 import { sanitizeInput } from "./input.js";
@@ -9,7 +9,9 @@ import type { MatchResult, MatchState, PlayerSeat } from "./types.js";
 export class MatchManager {
     private queue: Socket[] = [];
     private matches = new Map<string, MatchState>();   // matchId → partie
-    private playerMatch = new Map<string, string>();   // socket.id → matchId
+    private playerMatch = new Map<string, string>();   // playerId → matchId
+    private players = new Map<string, string>();       // socket.id → playerId
+    private grace = new Map<string, number>();         // playerId → ticks left
 
     constructor(private io: Server, private onEnd: (result: MatchResult) => Promise<void> = onMatchEnd) {}
 
@@ -18,6 +20,11 @@ export class MatchManager {
         this.io.in(room).socketsLeave(room);
         for (const fighter of match.fighters.keys()) {
             this.playerMatch.delete(fighter);
+            this.grace.delete(fighter);
+        }
+        for (const [socketId, playerId] of this.players) {
+            if (match.fighters.has(playerId))
+                this.players.delete(socketId);
         }
         this.matches.delete(match.id);
     }
@@ -26,7 +33,10 @@ export class MatchManager {
         return this.queue.length;
     }
     matchOf(socketId: string): MatchState | undefined {
-        const matchId = this.playerMatch.get(socketId);
+        const playerId = this.players.get(socketId);
+        if (!playerId)
+            return undefined;
+        const matchId = this.playerMatch.get(playerId);
         if (!matchId)
             return undefined;
         return this.matches.get(matchId);
@@ -34,17 +44,12 @@ export class MatchManager {
     isBusy(userId: string): boolean {
         if (this.queue.some((s) => s.data.user?.userId === userId))
             return true;
-        for (const [socketId, matchId] of this.playerMatch) {
-            const fighter = this.matches.get(matchId)?.fighters.get(socketId);
-            if (fighter?.userId === userId)
-                return true;
-        }
-        return false;
+        return this.playerMatch.has(userId);
     }
     joinQueue(socket: Socket): void {
         if (this.queue.some((s) => s.id === socket.id))
             return;
-        if (this.playerMatch.has(socket.id))
+        if (this.players.has(socket.id))
             return;
         if (socket.data.user && this.isBusy(socket.data.user.userId))
             return;
@@ -68,7 +73,7 @@ export class MatchManager {
             const user = socket.data.user;
             const username = user?.username ?? "guest-" + socket.id.slice(0, 4); //WARNING Hardcoded word check for LUT later
             seats.push({
-                id: socket.id,
+                id: user?.userId ?? socket.id,
                 userId: user?.userId ?? null,
                 username: username,
             });
@@ -79,10 +84,13 @@ export class MatchManager {
         for (const f of match.fighters.values()) {
             players.push({ id: f.id, username: f.username, x: f.x, y: f.y });
         }
-        for (const socket of sockets) {
+        for (let i = 0; i < sockets.length; i++) {
+            const socket = sockets[i];
+            const playerId = seats[i].id;
             socket.join("match:" + newId); //WARNING Hardcoded word check for LUT later
-            socket.emit("match:start", { matchId: newId, you: socket.id, players, countdownTicks: COUNTDOWN_TICKS, roundsToWin: ROUNDS_TO_WIN });
-            this.playerMatch.set(socket.id, newId);
+            socket.emit("match:start", { matchId: newId, you: playerId, players, countdownTicks: COUNTDOWN_TICKS, roundsToWin: ROUNDS_TO_WIN });
+            this.players.set(socket.id, playerId);
+            this.playerMatch.set(playerId, newId);
         }
         return newId;
     }
@@ -90,32 +98,71 @@ export class MatchManager {
         const match = this.matchOf(socketId);
         if (!match)
             return;
-        setInput(match, socketId, sanitizeInput(data));
+        setInput(match, this.players.get(socketId)!, sanitizeInput(data));
     }
     handleAttack(socketId: string): void {
         const match = this.matchOf(socketId);
         if (!match)
             return;
-        requestAttack(match, socketId);
+        requestAttack(match, this.players.get(socketId)!);
     }
     handleDisconnect(socketId: string): void {
         this.leaveQueue(socketId);
         const match = this.matchOf(socketId);
         if (!match)
             return;
+        const playerId = this.players.get(socketId)!;
         const room = "match:" + match.id;
         if (match.round === 1 && (match.phase === "waiting" || match.phase === "countdown")) {
             this.io.to(room).emit("match:cancelled", { reason: "player_left" });
             this.endMatch(match);
             return;
         }
-        const event = forfeit(match, socketId);
+        this.players.delete(socketId);
+        if (match.fighters.get(playerId)?.userId) {
+            setInput(match, playerId, { moveX: 0, moveY: 0 });
+            this.grace.set(playerId, RECONNECT_GRACE_TICKS);
+            this.io.to(room).emit("player:disconnected", { playerId, graceTicks: RECONNECT_GRACE_TICKS });
+            return;
+        }
+        const event = forfeit(match, playerId);
         if (event) {
             this.io.to(room).emit("player:eliminated", event);
         }
-        this.playerMatch.delete(socketId);
+        this.playerMatch.delete(playerId);
+    }
+    handleReconnect(socket: Socket): boolean {
+        const userId = socket.data.user?.userId;
+        if (!userId || !this.grace.has(userId))
+            return false;
+        const match = this.matches.get(this.playerMatch.get(userId)!)!;
+        const room = "match:" + match.id;
+        this.grace.delete(userId);
+        this.players.set(socket.id, userId);
+        socket.join(room);
+        this.io.to(room).emit("player:reconnected", { playerId: userId });
+        const players = [];
+        for (const f of match.fighters.values()) {
+            players.push({ id: f.id, username: f.username, x: f.x, y: f.y });
+        }
+        const countdownTicks = match.phase === "countdown" ? match.countdownLeft : 0;
+        socket.emit("match:start", { matchId: match.id, you: userId, players, countdownTicks, roundsToWin: ROUNDS_TO_WIN });
+        return true;
     }
     tick(): void {
+        for (const [playerId, left] of this.grace) {
+            if (left > 1) {
+                this.grace.set(playerId, left - 1);
+                continue;
+            }
+            this.grace.delete(playerId);
+            const match = this.matches.get(this.playerMatch.get(playerId)!)!;
+            const event = forfeit(match, playerId);
+            if (event) {
+                this.io.to("match:" + match.id).emit("player:eliminated", event);
+            }
+            this.playerMatch.delete(playerId);
+        }
         for (const match of this.matches.values()) {
             const room = "match:" + match.id;
             const events = stepMatch(match);

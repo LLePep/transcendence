@@ -14,3 +14,5 @@ export const SPAWN_POINTS = [
 * reexport local const to shared const
 * as of 01/12
 * */
+
+export const RECONNECT_GRACE_TICKS = 300;
