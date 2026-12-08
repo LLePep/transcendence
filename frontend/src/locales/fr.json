@@ -366,6 +366,7 @@
   },
   "profile": {
     "myProfile": "Mon Profil",
+    "memberSince": "Membre depuis {{date}}",
     "careerStats": "Statistiques de Carrière",
     "editBio": "Modifier la bio",
     "saveBio": "Enregistrer",

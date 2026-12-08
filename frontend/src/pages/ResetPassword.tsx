@@ -99,11 +99,16 @@ export const ResetPassword: FC = () => {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">
+            <label
+              htmlFor="reset-password-new"
+              className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2"
+            >
               {t('auth.resetPasswordLabel')}
             </label>
             <input
+              id="reset-password-new"
               type="password"
+              autoComplete="new-password"
               required
               minLength={6}
               maxLength={72}
@@ -116,11 +121,16 @@ export const ResetPassword: FC = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">
+            <label
+              htmlFor="reset-password-confirm"
+              className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2"
+            >
               {t('auth.resetPasswordConfirmLabel')}
             </label>
             <input
+              id="reset-password-confirm"
               type="password"
+              autoComplete="new-password"
               required
               minLength={6}
               maxLength={72}

@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import { Trophy, ArrowLeft, Crown, Medal } from 'lucide-react';
 import { getLeaderboard } from '../services/leaderboardService';
 import type { LeaderboardEntry } from '../types/leaderboard';
+import { handleAvatarError } from '../utils/avatar';
 
 export const Leaderboard: FC = () => {
   const { t } = useTranslation();
@@ -73,7 +74,7 @@ export const Leaderboard: FC = () => {
 
         <Link
           to="/"
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-750 border border-slate-700 text-slate-300 hover:text-white font-medium text-sm transition-all self-start sm:self-auto"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white font-medium text-sm transition-all self-start sm:self-auto"
         >
           <ArrowLeft className="w-4 h-4" aria-hidden="true" />
           <span>{t('common.backHome')}</span>
@@ -120,6 +121,7 @@ export const Leaderboard: FC = () => {
                           <img
                             src={player.avatarUrl}
                             alt=""
+                            onError={handleAvatarError}
                             className="w-10 h-10 rounded-full object-cover border border-slate-700"
                             loading="lazy"
                           />

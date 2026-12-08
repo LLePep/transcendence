@@ -21,9 +21,10 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { handleAvatarError } from '../utils/avatar';
 
 export const Profile: FC = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { user, isAuthenticated, isLoading, updateProfile, uploadAvatar } = useAuth();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -184,6 +185,7 @@ export const Profile: FC = () => {
                 <img
                   src={user.avatarUrl}
                   alt={user.username}
+                  onError={handleAvatarError}
                   className="w-full h-full object-cover"
                 />
               ) : (
@@ -211,7 +213,7 @@ export const Profile: FC = () => {
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif,image/svg+xml"
+              accept="image/jpeg,image/png,image/webp,image/gif"
               onChange={handleAvatarChange}
               className="hidden"
             />
@@ -233,7 +235,9 @@ export const Profile: FC = () => {
                   <span className="inline-flex items-center gap-1">
                     <Calendar className="w-3.5 h-3.5" />
                     <span>
-                      Membre depuis {new Date(user.createdAt).toLocaleDateString()}
+                      {t('profile.memberSince', {
+                        date: new Date(user.createdAt).toLocaleDateString(i18n.language),
+                      })}
                     </span>
                   </span>
                 </div>

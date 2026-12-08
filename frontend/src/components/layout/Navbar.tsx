@@ -19,6 +19,7 @@ import {
 import { LanguageSwitcher } from '../common/LanguageSwitcher';
 import { useAuth } from '../../context/AuthContext';
 import type { NavItem } from '../../types/navigation';
+import { handleAvatarError } from '../../utils/avatar';
 
 export const Navbar: FC = () => {
   const { t } = useTranslation();
@@ -29,13 +30,23 @@ export const Navbar: FC = () => {
   const profileMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
+    const handlePointerOutside = (e: PointerEvent) => {
       if (profileMenuRef.current && !profileMenuRef.current.contains(e.target as Node)) {
         setProfileMenuOpen(false);
       }
     };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setProfileMenuOpen(false);
+        setMobileMenuOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', handlePointerOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, []);
 
   const handleLogout = () => {
@@ -146,6 +157,7 @@ export const Navbar: FC = () => {
                       <img
                         src={user.avatarUrl}
                         alt={user.username}
+                        onError={handleAvatarError}
                         className="w-full h-full object-cover"
                       />
                     ) : (
@@ -164,7 +176,7 @@ export const Navbar: FC = () => {
                 </button>
 
                 {profileMenuOpen && (
-                  <div className="absolute right-0 mt-2 w-52 rounded-xl bg-slate-900 border border-slate-800 shadow-2xl py-1.5 z-50 backdrop-blur-xl">
+                  <div className="absolute end-0 mt-2 w-52 rounded-xl bg-slate-900 border border-slate-800 shadow-2xl py-1.5 z-50 backdrop-blur-xl">
                     <Link
                       to="/profile"
                       onClick={() => setProfileMenuOpen(false)}
@@ -285,6 +297,7 @@ export const Navbar: FC = () => {
                       <img
                         src={user.avatarUrl}
                         alt={user.username}
+                        onError={handleAvatarError}
                         className="w-full h-full object-cover"
                       />
                     ) : (
