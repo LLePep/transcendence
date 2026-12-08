@@ -1,5 +1,6 @@
 // Client -> server:
 //   chat:send -> SendResult
+//   chat:history -> HistoryResult
 //
 // Server -> client:
 //   chat:message  (ChatMessageDto)
@@ -24,3 +25,7 @@ export type ChatErrorCode = 'not_text' | 'empty' | 'too_long' | 'internal';
 export type SendResult =
     | { ok: false; error: ChatErrorCode }
     | { ok: true }; // message sent
+
+export type HistoryResult =
+    | { ok: false; error: ChatErrorCode }
+    | { ok: true; messages: ChatMessageDto[] };

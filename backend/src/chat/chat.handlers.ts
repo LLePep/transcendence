@@ -1,8 +1,8 @@
 import type {Namespace} from 'socket.io';
-import {saveMessage} from '../services/chat.service.js';
+import {getGlobalHistory, saveMessage} from '../services/chat.service.js';
 import {sendPayloadSchema} from './chat.schema.js';
 import {validateMessageText} from './validate.js';
-import type {SendResult} from './types.js';
+import type {HistoryResult, SendResult} from './types.js';
 
 // --- chat:send ---
 
@@ -21,4 +21,11 @@ export async function handleSend(chat: Namespace, userId: string, payload: unkno
     chat.emit('chat:message', message);
 
     return {ok: true};
+}
+
+// --- chat:history ---
+
+export async function handleHistory(): Promise<HistoryResult> {
+    const messages = await getGlobalHistory();
+    return {ok: true, messages};
 }

@@ -1,7 +1,7 @@
 import type {Server, Socket} from 'socket.io';
 import {verifyToken} from '../utils/jwt.js';
-import {handleSend} from './chat.handlers.js';
-import type {SendResult} from './types.js';
+import {handleHistory, handleSend} from './chat.handlers.js';
+import type {HistoryResult, SendResult} from './types.js';
 
 /**
  * Same checks as authenticateToken but for chat sockets
@@ -24,7 +24,7 @@ function authenticateSocket(socket: Socket, next: (err?: Error) => void): void {
     next();
 }
 
-function reply(ack: unknown, result: SendResult): void {
+function reply(ack: unknown, result: SendResult | HistoryResult): void {
     if (typeof ack === 'function') {
         ack(result);
     }
@@ -42,6 +42,12 @@ export const registerChat = (io: Server): void => {
 
         socket.on('chat:send', async (payload: unknown, ack: unknown) => {
             const result = await handleSend(chat, userId, payload);
+            reply(ack, result);
+        });
+
+        // no payload, the first argument is the ack
+        socket.on('chat:history', async (ack: unknown) => {
+            const result = await handleHistory();
             reply(ack, result);
         });
 
