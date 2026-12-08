@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Server, Socket } from "socket.io";
-import { COUNTDOWN_TICKS, MATCH_MAX_PLAYERS, MATCH_MIN_PLAYERS, RECONNECT_GRACE_TICKS, ROUNDS_TO_WIN } from "./constants.js";
+import { COUNTDOWN_TICKS, MATCH_MAX_PLAYERS, MATCH_MIN_PLAYERS, RECONNECT_GRACE_TICKS } from "./constants.js";
 import { createMatch, forfeit, requestAttack, setInput, snapshotState, stepMatch } from "./match.js";
 import { onMatchEnd } from "./onMatchEnd.js";
 import { sanitizeInput } from "./input.js";
@@ -88,7 +88,7 @@ export class MatchManager {
             const socket = sockets[i];
             const playerId = seats[i].id;
             socket.join("match:" + newId); //WARNING Hardcoded word check for LUT later
-            socket.emit("match:start", { matchId: newId, you: playerId, players, countdownTicks: COUNTDOWN_TICKS, roundsToWin: ROUNDS_TO_WIN });
+            socket.emit("match:start", { matchId: newId, you: playerId, players, countdownTicks: COUNTDOWN_TICKS, roundsToWin: match.roundsToWin });
             this.players.set(socket.id, playerId);
             this.playerMatch.set(playerId, newId);
         }
@@ -146,7 +146,7 @@ export class MatchManager {
             players.push({ id: f.id, username: f.username, x: f.x, y: f.y });
         }
         const countdownTicks = match.phase === "countdown" ? match.countdownLeft : 0;
-        socket.emit("match:start", { matchId: match.id, you: userId, players, countdownTicks, roundsToWin: ROUNDS_TO_WIN });
+        socket.emit("match:start", { matchId: match.id, you: userId, players, countdownTicks, roundsToWin: match.roundsToWin });
         return true;
     }
     tick(): void {
