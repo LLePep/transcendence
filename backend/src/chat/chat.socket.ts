@@ -1,5 +1,7 @@
 import type {Server, Socket} from 'socket.io';
 import {verifyToken} from '../utils/jwt.js';
+import {handleSend} from './chat.handlers.js';
+import type {SendResult} from './types.js';
 
 /**
  * Same checks as authenticateToken but for chat sockets
@@ -22,6 +24,12 @@ function authenticateSocket(socket: Socket, next: (err?: Error) => void): void {
     next();
 }
 
+function reply(ack: unknown, result: SendResult): void {
+    if (typeof ack === 'function') {
+        ack(result);
+    }
+}
+
 // Creates the /chat namespace
 export const registerChat = (io: Server): void => {
     const chat = io.of('/chat');
@@ -31,6 +39,11 @@ export const registerChat = (io: Server): void => {
     chat.on('connection', (socket: Socket): void => {
         const userId: string = socket.data.userId;
         console.log(`[Chat] connected socket ${socket.id} (user ${userId})`);
+
+        socket.on('chat:send', async (payload: unknown, ack: unknown) => {
+            const result = await handleSend(chat, userId, payload);
+            reply(ack, result);
+        });
 
         socket.on('disconnect', (reason: string): void => {
             console.log(`[Chat] disconnected socket ${socket.id}, reason: ${reason}`);
