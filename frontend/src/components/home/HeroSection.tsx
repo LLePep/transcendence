@@ -7,7 +7,7 @@ import { getPlatformStats } from '../../services/statsService';
 import type { PlatformStats } from '../../types/stats';
 
 export const HeroSection: FC = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [stats, setStats] = useState<PlatformStats | null>(null);
 
   useEffect(() => {
@@ -37,7 +37,7 @@ export const HeroSection: FC = () => {
       <div className="max-w-4xl mx-auto space-y-6">
         {/* Seasonal Badge */}
         <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900/90 border border-cyan-500/30 text-cyan-400 text-xs sm:text-sm font-semibold tracking-wide shadow-md shadow-cyan-500/10 backdrop-blur-md">
-          <Sparkles className="w-4 h-4 animate-pulse" aria-hidden="true" />
+          <Sparkles className="w-4 h-4 animate-pulse motion-reduce:animate-none" aria-hidden="true" />
           <span>{t('home.hero.badge')}</span>
         </div>
 
@@ -59,7 +59,7 @@ export const HeroSection: FC = () => {
         <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
           <Link
             to="/play"
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-8 py-4 rounded-xl font-bold text-base text-slate-950 bg-gradient-to-r from-cyan-400 via-sky-300 to-cyan-400 hover:from-cyan-300 hover:to-sky-200 transition-all shadow-xl shadow-cyan-500/25 hover:shadow-cyan-500/40 hover:scale-105 active:scale-95 focus:outline-none focus:ring-4 focus:ring-cyan-500/40 cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-8 py-4 rounded-xl font-bold text-base text-slate-950 bg-gradient-to-r from-cyan-400 via-sky-300 to-cyan-400 hover:from-cyan-300 hover:to-sky-200 transition-all shadow-xl shadow-cyan-500/25 hover:shadow-cyan-500/40 hover:scale-105 active:scale-95 focus:outline-none focus-visible:ring-4 focus-visible:ring-cyan-500/40 cursor-pointer"
           >
             <Play className="w-5 h-5 fill-current" aria-hidden="true" />
             <span>{t('home.hero.playButton')}</span>
@@ -67,7 +67,7 @@ export const HeroSection: FC = () => {
 
           <Link
             to="/leaderboard"
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-4 rounded-xl font-semibold text-base text-slate-200 bg-slate-900/80 hover:bg-slate-800 border border-slate-700/80 hover:border-slate-600 transition-all hover:scale-105 active:scale-95 focus:outline-none focus:ring-2 focus:ring-slate-400 cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-4 rounded-xl font-semibold text-base text-slate-200 bg-slate-900/80 hover:bg-slate-800 border border-slate-700/80 hover:border-slate-600 transition-all hover:scale-105 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 cursor-pointer"
           >
             <Trophy className="w-5 h-5 text-amber-400" aria-hidden="true" />
             <span>{t('home.hero.leaderboardButton')}</span>
@@ -81,7 +81,7 @@ export const HeroSection: FC = () => {
               <div className="flex items-center justify-center gap-2 text-cyan-400 mb-1">
                 <Users className="w-4 h-4" aria-hidden="true" />
                 <span className="text-xl font-extrabold text-white">
-                  {stats.activePlayersCount.toLocaleString()}
+                  {stats.activePlayersCount.toLocaleString(i18n.language)}
                 </span>
               </div>
               <p className="text-xs text-slate-400">{t('home.hero.statsActivePlayers')}</p>
@@ -91,7 +91,7 @@ export const HeroSection: FC = () => {
               <div className="flex items-center justify-center gap-2 text-indigo-400 mb-1">
                 <Gamepad2 className="w-4 h-4" aria-hidden="true" />
                 <span className="text-xl font-extrabold text-white">
-                  {stats.matchesPlayedTotal.toLocaleString()}
+                  {stats.matchesPlayedTotal.toLocaleString(i18n.language)}
                 </span>
               </div>
               <p className="text-xs text-slate-400">{t('home.hero.statsMatchesPlayed')}</p>

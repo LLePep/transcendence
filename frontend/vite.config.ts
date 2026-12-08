@@ -8,6 +8,11 @@ export default defineConfig({
     react(),
     tailwindcss(),
   ],
+  build: {
+    // Keep in sync with frontend/.browserslistrc (Opera GX uses the Opera/Chromium engine)
+    target: ['chrome111', 'firefox128', 'opera97', 'safari16.4', 'ios16.4'],
+    cssTarget: ['chrome111', 'firefox128', 'opera97', 'safari16.4', 'ios16.4'],
+  },
   server: {
     port: 5173,
     proxy: {

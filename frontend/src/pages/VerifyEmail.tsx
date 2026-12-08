@@ -145,11 +145,16 @@ export const VerifyEmail: FC = () => {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">
+            <label
+              htmlFor="verify-email-address"
+              className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2"
+            >
               {t('auth.emailLabel')}
             </label>
             <input
+              id="verify-email-address"
               type="email"
+              autoComplete="email"
               required
               value={email}
               onChange={(e) => setEmailInput(e.target.value)}
@@ -159,12 +164,17 @@ export const VerifyEmail: FC = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">
+            <label
+              htmlFor="verify-email-code"
+              className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2"
+            >
               {t('auth.twoFactorCodeLabel')}
             </label>
             <input
+              id="verify-email-code"
               type="text"
               inputMode="numeric"
+              autoComplete="one-time-code"
               maxLength={6}
               required
               value={code}

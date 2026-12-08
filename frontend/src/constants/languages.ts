@@ -5,11 +5,10 @@ export const SUPPORTED_LANGUAGES: LanguageOption[] = [
     code: 'fr',
     nativeName: 'Français',
     dir: 'ltr',
-    flag: '🇫🇷',
   },
   // Architecture prête pour l'ajout ultérieur sans modifier les composants :
-  // { code: 'en', nativeName: 'English', dir: 'ltr', flag: '🇬🇧' },
-  // { code: 'ar', nativeName: 'العربية', dir: 'rtl', flag: '🇸🇦' },
+  // { code: 'en', nativeName: 'English', dir: 'ltr' },
+  // { code: 'ar', nativeName: 'العربية', dir: 'rtl' },
 ];
 
 export const DEFAULT_LANGUAGE = 'fr';
