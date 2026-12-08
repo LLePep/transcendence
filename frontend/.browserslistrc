@@ -1,0 +1,14 @@
+# Supported browsers for Transcendence frontend
+# Aligns with Tailwind CSS v4 (@tailwindcss/vite) and Vite 8 build targets.
+#
+# Covered desktop & mobile browsers:
+# - Google Chrome 111+
+# - Mozilla Firefox 128+
+# - Opera 97+ & Opera GX (Opera GX shares the Opera / Chromium engine)
+# - Apple Safari 16.4+ (macOS & iOS)
+
+Chrome >= 111
+Firefox >= 128
+Opera >= 97
+Safari >= 16.4
+iOS >= 16.4
