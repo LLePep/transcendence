@@ -63,7 +63,7 @@ export const Settings: FC = () => {
             to="/login"
             className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-sm transition-all"
           >
-            <LogIn className="w-4 h-4" />
+            <LogIn className="w-4 h-4 rtl:-scale-x-100" />
             <span>{t('settings.signIn')}</span>
           </Link>
         </div>
@@ -182,7 +182,7 @@ export const Settings: FC = () => {
           to="/profile"
           className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-sm font-medium transition-colors"
         >
-          <ArrowLeft className="w-4 h-4" />
+          <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
           <span>{t('settings.backProfile')}</span>
         </Link>
       </div>
@@ -271,6 +271,7 @@ export const Settings: FC = () => {
               <div className="flex flex-wrap items-center gap-3">
                 <input
                   type="text"
+                  dir="ltr"
                   inputMode="numeric"
                   maxLength={6}
                   value={disable2FACode}
@@ -403,6 +404,7 @@ export const Settings: FC = () => {
                 <div className="flex flex-wrap items-center gap-3">
                   <input
                     type="password"
+                    dir="ltr"
                     maxLength={72}
                     value={emailCurrentPassword}
                     onChange={(e) => setEmailCurrentPassword(e.target.value)}
@@ -444,7 +446,7 @@ export const Settings: FC = () => {
                     {t('settings.totpInstructionsBefore')}{' '}
                     <strong>{t('settings.totpInstructionsApp')}</strong>{' '}
                     {t('settings.totpInstructionsMiddle')}{' '}
-                    <code className="px-1.5 py-0.5 rounded bg-slate-800 text-cyan-300 text-xs">
+                    <code dir="ltr" className="inline-block px-1.5 py-0.5 rounded bg-slate-800 text-cyan-300 text-xs">
                       {totpSetup.secret}
                     </code>
                     {t('settings.totpInstructionsAfter')}
@@ -453,6 +455,7 @@ export const Settings: FC = () => {
                     {requiresPassword && (
                       <input
                         type="password"
+                        dir="ltr"
                         maxLength={72}
                         value={totpCurrentPassword}
                         onChange={(e) => setTotpCurrentPassword(e.target.value)}
@@ -462,6 +465,7 @@ export const Settings: FC = () => {
                     )}
                     <input
                       type="text"
+                      dir="ltr"
                       inputMode="numeric"
                       maxLength={6}
                       value={totpCode}
@@ -582,6 +586,7 @@ export const Settings: FC = () => {
               {user.twoFactorEnabled ? (
                 <input
                   type="text"
+                  dir="ltr"
                   inputMode="numeric"
                   maxLength={6}
                   value={delete2FACode}
@@ -593,6 +598,7 @@ export const Settings: FC = () => {
                 requiresPassword && (
                   <input
                     type="password"
+                    dir="ltr"
                     maxLength={72}
                     value={deleteCurrentPassword}
                     onChange={(e) => setDeleteCurrentPassword(e.target.value)}

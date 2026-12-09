@@ -25,7 +25,7 @@ import { useAuth } from '../context/AuthContext';
 import { translateApiError } from '../utils/authError';
 
 export const Profile: FC = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { user, isAuthenticated, isLoading, updateProfile, uploadAvatar } = useAuth();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -69,7 +69,7 @@ export const Profile: FC = () => {
               to="/login"
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-sm transition-all shadow-md"
             >
-              <LogIn className="w-4 h-4" />
+              <LogIn className="w-4 h-4 rtl:-scale-x-100" />
               <span>{t('auth.login')}</span>
             </Link>
             <Link
@@ -209,7 +209,7 @@ export const Profile: FC = () => {
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={isUploadingAvatar}
-              className="absolute -bottom-2 -right-2 p-2 rounded-xl bg-cyan-500 text-slate-950 hover:bg-cyan-400 transition-colors shadow-lg cursor-pointer disabled:opacity-50"
+              className="absolute -bottom-2 -end-2 p-2 rounded-xl bg-cyan-500 text-slate-950 hover:bg-cyan-400 transition-colors shadow-lg cursor-pointer disabled:opacity-50"
               title={t('profile.changeAvatar')}
             >
               <Camera className="w-4 h-4" />
@@ -224,7 +224,7 @@ export const Profile: FC = () => {
           </div>
 
           {/* User Details */}
-          <div className="flex-1 text-center sm:text-left space-y-3 w-full">
+          <div className="flex-1 text-center sm:text-start space-y-3 w-full">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <h1 className="text-2xl sm:text-3xl font-black text-white tracking-wide">
@@ -233,14 +233,14 @@ export const Profile: FC = () => {
                 <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3 mt-1 text-xs text-slate-400">
                   <span className="inline-flex items-center gap-1">
                     <Mail className="w-3.5 h-3.5" />
-                    <span>{user.email}</span>
+                    <span dir="ltr">{user.email}</span>
                   </span>
                   <span>•</span>
                   <span className="inline-flex items-center gap-1">
                     <Calendar className="w-3.5 h-3.5" />
                     <span>
                       {t('profile.memberSince', {
-                        date: new Date(user.createdAt).toLocaleDateString(),
+                        date: new Date(user.createdAt).toLocaleDateString(i18n.language),
                       })}
                     </span>
                   </span>

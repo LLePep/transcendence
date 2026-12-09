@@ -75,7 +75,7 @@ export const Leaderboard: FC = () => {
           to="/"
           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-750 border border-slate-700 text-slate-300 hover:text-white font-medium text-sm transition-all self-start sm:self-auto"
         >
-          <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+          <ArrowLeft className="w-4 h-4 rtl:rotate-180" aria-hidden="true" />
           <span>{t('common.backHome')}</span>
         </Link>
       </div>

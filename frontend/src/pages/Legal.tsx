@@ -6,6 +6,7 @@ import {
   ShieldCheck,
   FileText,
   ArrowLeft,
+  ArrowRight,
   Server,
   Database,
   Cookie,
@@ -53,7 +54,7 @@ export const Legal: FC = () => {
           to="/"
           className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-900 border border-slate-800 hover:border-slate-700 text-slate-300 hover:text-white text-sm font-medium transition-all shadow-md self-start sm:self-auto"
         >
-          <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+          <ArrowLeft className="w-4 h-4 rtl:rotate-180" aria-hidden="true" />
           <span>{t('common.backHome')}</span>
         </Link>
       </div>
@@ -172,7 +173,7 @@ export const Legal: FC = () => {
                 className="inline-flex items-center gap-2 text-xs font-semibold text-cyan-400 hover:text-cyan-300 transition-colors"
               >
                 <span>{t('legal.goToProfile')}</span>
-                <ArrowLeft className="w-3.5 h-3.5 rotate-180" aria-hidden="true" />
+                <ArrowRight className="w-3.5 h-3.5 rtl:rotate-180" aria-hidden="true" />
               </Link>
             </div>
           </section>

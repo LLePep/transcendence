@@ -7,7 +7,7 @@ import { getPlatformStats } from '../../services/statsService';
 import type { PlatformStats } from '../../types/stats';
 
 export const HeroSection: FC = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [stats, setStats] = useState<PlatformStats | null>(null);
 
   useEffect(() => {
@@ -26,7 +26,7 @@ export const HeroSection: FC = () => {
     <section className="relative pt-6 pb-14 text-center overflow-hidden">
       {/* Background Glow Decorations */}
       <div
-        className="absolute top-1/2 start-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-cyan-500/10 rounded-full blur-3xl -z-10 pointer-events-none"
+        className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-cyan-500/10 rounded-full blur-3xl -z-10 pointer-events-none"
         aria-hidden="true"
       />
       <div
@@ -81,7 +81,7 @@ export const HeroSection: FC = () => {
               <div className="flex items-center justify-center gap-2 text-cyan-400 mb-1">
                 <Users className="w-4 h-4" aria-hidden="true" />
                 <span className="text-xl font-extrabold text-white">
-                  {stats.activePlayersCount.toLocaleString()}
+                  {stats.activePlayersCount.toLocaleString(i18n.language)}
                 </span>
               </div>
               <p className="text-xs text-slate-400">{t('home.hero.statsActivePlayers')}</p>
@@ -91,7 +91,7 @@ export const HeroSection: FC = () => {
               <div className="flex items-center justify-center gap-2 text-indigo-400 mb-1">
                 <Gamepad2 className="w-4 h-4" aria-hidden="true" />
                 <span className="text-xl font-extrabold text-white">
-                  {stats.matchesPlayedTotal.toLocaleString()}
+                  {stats.matchesPlayedTotal.toLocaleString(i18n.language)}
                 </span>
               </div>
               <p className="text-xs text-slate-400">{t('home.hero.statsMatchesPlayed')}</p>

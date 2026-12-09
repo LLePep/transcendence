@@ -247,6 +247,7 @@ export const Login: FC = () => {
               </label>
               <input
                 type="text"
+                dir="ltr"
                 inputMode="numeric"
                 maxLength={6}
                 required
@@ -302,7 +303,7 @@ export const Login: FC = () => {
     <div className="flex-1 flex flex-col items-center justify-center py-12">
       <div className="p-8 sm:p-10 max-w-md w-full bg-slate-900/80 border border-slate-800 rounded-2xl shadow-2xl backdrop-blur-xl">
         <div className="mx-auto w-16 h-16 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400 mb-6 shadow-lg shadow-cyan-500/10">
-          <LogIn className="w-8 h-8" aria-hidden="true" />
+          <LogIn className="w-8 h-8 rtl:-scale-x-100" aria-hidden="true" />
         </div>
 
         <h1 className="text-2xl sm:text-3xl font-black text-center text-white tracking-wide mb-2">
@@ -376,6 +377,7 @@ export const Login: FC = () => {
             </div>
             <input
               type="password"
+              dir="ltr"
               required
               maxLength={72}
               value={password}
@@ -417,7 +419,7 @@ export const Login: FC = () => {
             to="/"
             className="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-300 transition-colors"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
+            <ArrowLeft className="w-3.5 h-3.5 rtl:rotate-180" />
             <span>{t('common.backHome')}</span>
           </Link>
         </div>

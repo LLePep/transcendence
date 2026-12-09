@@ -25,7 +25,7 @@ export const NotFound: FC = () => {
           to="/"
           className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-medium text-sm transition-all shadow-md focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
         >
-          <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+          <ArrowLeft className="w-4 h-4 rtl:rotate-180" aria-hidden="true" />
           <span>{t('placeholders.notFound.backHome')}</span>
         </Link>
       </div>

@@ -112,7 +112,7 @@ export const SocialPreviewSection: FC = () => {
                 className="inline-flex items-center gap-1 text-xs font-semibold text-cyan-400 hover:text-cyan-300 transition-colors"
               >
                 <span>{t('home.social.viewFullLeaderboard')}</span>
-                <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
+                <ArrowUpRight className="w-4 h-4 rtl:-scale-x-100" aria-hidden="true" />
               </Link>
             </div>
 
@@ -197,7 +197,7 @@ export const SocialPreviewSection: FC = () => {
                 className="inline-flex items-center gap-1 text-xs font-semibold text-cyan-400 hover:text-cyan-300 transition-colors"
               >
                 <span>{t('common.viewAll')}</span>
-                <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
+                <ArrowUpRight className="w-4 h-4 rtl:-scale-x-100" aria-hidden="true" />
               </Link>
             </div>
 
