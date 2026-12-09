@@ -1,6 +1,6 @@
 import type {Server, Socket} from 'socket.io';
 import {verifyToken} from '../utils/jwt.js';
-import {handleHistory, handleSend} from './chat.handlers.js';
+import {handleHistory, handleSend, userRoom} from './chat.handlers.js';
 import type {HistoryResult, SendResult} from './types.js';
 
 /**
@@ -39,6 +39,8 @@ export const registerChat = (io: Server): void => {
     chat.on('connection', (socket: Socket): void => {
         const userId: string = socket.data.userId;
         console.log(`[Chat] connected socket ${socket.id} (user ${userId})`);
+
+        socket.join(userRoom(userId));
 
         socket.on('chat:send', async (payload: unknown, ack: unknown) => {
             const result = await handleSend(chat, userId, payload);

@@ -4,12 +4,13 @@ import type {ChatMessageDto, ChatUser} from '../chat/types.js';
 
 const userFields = {id: true, username: true, avatarUrl: true};
 
-// A message row with its sender
+// A message row with its sender and recipient
 interface MessageRow {
     id: string;
     content: string;
     createdAt: Date;
     sender: ChatUser;
+    recipient: ChatUser | null;
 }
 
 function toDto(row: MessageRow): ChatMessageDto {
@@ -18,16 +19,21 @@ function toDto(row: MessageRow): ChatMessageDto {
         text: row.content,
         createdAt: row.createdAt.toISOString(),
         sender: row.sender,
+        recipient: row.recipient,
     };
 }
 
 /**
- * Saves a message in the global channel.
+ * Saves a message, recipientId = null for the global channel.
  */
-export async function saveMessage(senderId: string, text: string): Promise<ChatMessageDto> {
+export async function saveMessage(
+    senderId: string,
+    recipientId: string | null,
+    text: string
+): Promise<ChatMessageDto> {
     const row = await prisma.chatMessage.create({
-        data: {senderId, content: text},
-        include: {sender: {select: userFields}},
+        data: {senderId, recipientId, content: text},
+        include: {sender: {select: userFields}, recipient: {select: userFields}},
     });
     return toDto(row);
 }
@@ -39,7 +45,14 @@ export async function getGlobalHistory(): Promise<ChatMessageDto[]> {
         // take the latest ones, then reverse to show the oldest first
         orderBy: {createdAt: 'desc'},
         take: HISTORY_LIMIT,
-        include: {sender: {select: userFields}},
+        include: {sender: {select: userFields}, recipient: {select: userFields}},
     });
     return rows.reverse().map(toDto);
+}
+
+export async function findUserByUsername(username: string): Promise<ChatUser | null> {
+    return prisma.user.findUnique({
+        where: {username},
+        select: userFields,
+    });
 }

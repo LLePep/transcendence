@@ -1,9 +1,14 @@
 import type {Namespace} from 'socket.io';
-import {getGlobalHistory, saveMessage} from '../services/chat.service.js';
+import {findUserByUsername, getGlobalHistory, saveMessage} from '../services/chat.service.js';
 import {sendPayloadSchema} from './chat.schema.js';
 import {parseChatCommand} from './parseCommand.js';
 import {validateMessageText} from './validate.js';
 import type {ChatErrorCode, HistoryResult, SendResult} from './types.js';
+
+// Every tab of a player joins this room so we can send to all of them
+export function userRoom(userId: string): string {
+    return `user:${userId}`;
+}
 
 // --- chat:send ---
 
@@ -20,6 +25,8 @@ export async function handleSend(chat: Namespace, userId: string, payload: unkno
             return {ok: false, error: command.reason};
         case 'say':
             return sendGlobalMessage(chat, userId, command.text);
+        case 'pm':
+            return sendPrivateMessage(chat, userId, command.to, command.text);
         default:
             return {ok: false, error: 'unknown_command'};
     }
@@ -31,8 +38,36 @@ async function sendGlobalMessage(chat: Namespace, userId: string, text: string):
         return {ok: false, error: valid.reason};
     }
 
-    const message = await saveMessage(userId, valid.text);
+    const message = await saveMessage(userId, null, valid.text);
     chat.emit('chat:message', message);
+
+    return {ok: true};
+}
+
+// /pm <username> <message>
+async function sendPrivateMessage(
+    chat: Namespace,
+    userId: string,
+    username: string,
+    text: string
+): Promise<SendResult> {
+    const valid = validateMessageText(text);
+    if (!valid.ok) {
+        return {ok: false, error: valid.reason};
+    }
+
+    const target = await findUserByUsername(username);
+    if (!target) {
+        return {ok: false, error: 'user_not_found'};
+    }
+    if (target.id === userId) {
+        return {ok: false, error: 'self_target'};
+    }
+
+    const message = await saveMessage(userId, target.id, valid.text);
+
+    // only the two players get it
+    chat.to(userRoom(userId)).to(userRoom(target.id)).emit('chat:message', message);
 
     return {ok: true};
 }

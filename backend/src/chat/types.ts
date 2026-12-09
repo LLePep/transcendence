@@ -17,6 +17,7 @@ export interface ChatMessageDto {
     text: string;
     createdAt: string;
     sender: ChatUser;
+    recipient: ChatUser | null; // null = global chat
 }
 
 // chat.errors.<ChatErrorCode> in front
@@ -27,6 +28,8 @@ export type ChatErrorCode =
     | 'unknown_command'
     | 'missing_target'
     | 'missing_text'
+    | 'user_not_found'
+    | 'self_target'
     | 'internal';
 
 export type SendResult =
