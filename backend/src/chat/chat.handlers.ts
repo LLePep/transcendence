@@ -1,6 +1,6 @@
 import type {Namespace} from 'socket.io';
-import {findUserByUsername, getGlobalHistory, saveMessage} from '../services/chat.service.js';
-import {sendPayloadSchema} from './chat.schema.js';
+import {findUserByUsername, getGlobalHistory, getPrivateHistory, saveMessage} from '../services/chat.service.js';
+import {historyPayloadSchema, sendPayloadSchema} from './chat.schema.js';
 import {parseChatCommand} from './parseCommand.js';
 import {validateMessageText} from './validate.js';
 import type {ChatErrorCode, HistoryResult, SendResult} from './types.js';
@@ -74,7 +74,18 @@ async function sendPrivateMessage(
 
 // --- chat:history ---
 
-export async function handleHistory(): Promise<HistoryResult> {
-    const messages = await getGlobalHistory();
+export async function handleHistory(userId: string, payload: unknown): Promise<HistoryResult> {
+    const parsed = historyPayloadSchema.safeParse(payload);
+    if (!parsed.success) {
+        return {ok: false, error: 'internal'};
+    }
+    const otherId = parsed.data.userId;
+
+    if (otherId === null) {
+        const messages = await getGlobalHistory();
+        return {ok: true, messages};
+    }
+
+    const messages = await getPrivateHistory(userId, otherId);
     return {ok: true, messages};
 }

@@ -47,9 +47,8 @@ export const registerChat = (io: Server): void => {
             reply(ack, result);
         });
 
-        // no payload, the first argument is the ack
-        socket.on('chat:history', async (ack: unknown) => {
-            const result = await handleHistory();
+        socket.on('chat:history', async (payload: unknown, ack: unknown) => {
+            const result = await handleHistory(userId, payload);
             reply(ack, result);
         });
 

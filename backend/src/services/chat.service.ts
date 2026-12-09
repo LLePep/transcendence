@@ -50,6 +50,22 @@ export async function getGlobalHistory(): Promise<ChatMessageDto[]> {
     return rows.reverse().map(toDto);
 }
 
+// Last private messages between two players, oldest first
+export async function getPrivateHistory(userId: string, otherId: string): Promise<ChatMessageDto[]> {
+    const rows = await prisma.chatMessage.findMany({
+        where: {
+            OR: [
+                {senderId: userId, recipientId: otherId},
+                {senderId: otherId, recipientId: userId},
+            ],
+        },
+        orderBy: {createdAt: 'desc'},
+        take: HISTORY_LIMIT,
+        include: {sender: {select: userFields}, recipient: {select: userFields}},
+    });
+    return rows.reverse().map(toDto);
+}
+
 export async function findUserByUsername(username: string): Promise<ChatUser | null> {
     return prisma.user.findUnique({
         where: {username},
