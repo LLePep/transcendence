@@ -66,9 +66,10 @@ export async function getPrivateHistory(userId: string, otherId: string): Promis
     return rows.reverse().map(toDto);
 }
 
+// Finds a player by username (case insensitive)
 export async function findUserByUsername(username: string): Promise<ChatUser | null> {
-    return prisma.user.findUnique({
-        where: {username},
+    return prisma.user.findFirst({
+        where: {username: {equals: username, mode: 'insensitive'}},
         select: userFields,
     });
 }
