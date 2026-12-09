@@ -1,6 +1,7 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import frTranslation from './locales/fr.json';
+import arTranslation from './locales/ar.json';
 import {
   DEFAULT_LANGUAGE,
   STORAGE_LANG_KEY,
@@ -48,6 +49,9 @@ i18n
     resources: {
       fr: {
         translation: frTranslation,
+      },
+      ar: {
+        translation: arTranslation,
       },
     },
     lng: initialLanguage,
