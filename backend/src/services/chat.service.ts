@@ -32,13 +32,14 @@ export async function saveMessage(senderId: string, text: string): Promise<ChatM
     return toDto(row);
 }
 
-// Last HISTORY_LIMIT messages of the global channel
+// Last HISTORY_LIMIT messages of the global channel with the oldest first
 export async function getGlobalHistory(): Promise<ChatMessageDto[]> {
     const rows = await prisma.chatMessage.findMany({
         where: {recipientId: null},
-        orderBy: {createdAt: 'asc'},
+        // take the latest ones, then reverse to show the oldest first
+        orderBy: {createdAt: 'desc'},
         take: HISTORY_LIMIT,
         include: {sender: {select: userFields}},
     });
-    return rows.map(toDto);
+    return rows.reverse().map(toDto);
 }
