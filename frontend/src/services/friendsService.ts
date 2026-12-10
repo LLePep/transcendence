@@ -1,5 +1,5 @@
 import { apiClient } from './apiClient';
-import type { Friend, FriendRequestsResponse } from '../types/friends';
+import type { BlockedUser, Friend, FriendRequestsResponse } from '../types/friends';
 
 export const friendsService = {
   /**
@@ -25,8 +25,8 @@ export const friendsService = {
    */
   async sendFriendRequest(
     targetUsername: string
-  ): Promise<{ message: string; friendship: Record<string, unknown> }> {
-    return apiClient<{ message: string; friendship: Record<string, unknown> }>(
+  ): Promise<{ message: string; mutualAccepted?: boolean; friendship: Record<string, unknown> }> {
+    return apiClient<{ message: string; mutualAccepted?: boolean; friendship: Record<string, unknown> }>(
       '/api/friends/request',
       {
         method: 'POST',
@@ -56,6 +56,40 @@ export const friendsService = {
     id: string
   ): Promise<{ message: string }> {
     return apiClient<{ message: string }>(`/api/friends/${id}/decline`, {
+      method: 'POST',
+    });
+  },
+
+  /**
+   * Get all players blocked by the current user.
+   */
+  async getBlockedUsers(): Promise<BlockedUser[]> {
+    return apiClient<BlockedUser[]>('/api/friends/blocked', {
+      method: 'GET',
+    });
+  },
+
+  /**
+   * Block a player by user ID or username.
+   */
+  async blockUser(target: {
+    targetUserId?: string;
+    targetUsername?: string;
+  }): Promise<{ message: string; code?: string; blockedUser: BlockedUser }> {
+    return apiClient<{ message: string; code?: string; blockedUser: BlockedUser }>(
+      '/api/friends/block',
+      {
+        method: 'POST',
+        body: JSON.stringify(target),
+      }
+    );
+  },
+
+  /**
+   * Unblock a previously blocked player by user ID.
+   */
+  async unblockUser(userId: string): Promise<{ message: string; code?: string }> {
+    return apiClient<{ message: string; code?: string }>(`/api/friends/${userId}/unblock`, {
       method: 'POST',
     });
   },

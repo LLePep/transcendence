@@ -8,6 +8,7 @@
     "close": "Fermer",
     "viewAll": "Tout afficher",
     "online": "En ligne",
+    "inLobby": "Dans le salon",
     "inGame": "En jeu",
     "offline": "Hors ligne",
     "elo": "ELO",
@@ -30,11 +31,23 @@
     "leaderboard": "Classement",
     "chat": "Chat",
     "profile": "Profil",
+    "friends": "Mes amis",
     "settings": "Paramètres",
     "login": "Connexion",
     "register": "Inscription",
     "toggleMenu": "Menu de navigation",
     "languageSelector": "Choisir la langue"
+  },
+  "notifications": {
+    "buttonLabel": "Boîte de réception",
+    "title": "Boîte de réception",
+    "empty": "Aucune demande d'ami en attente.",
+    "friendRequestMessage": "{{username}} vous a envoyé une demande d'ami",
+    "accept": "Accepter",
+    "decline": "Refuser",
+    "viewAll": "Voir mes amis",
+    "toastAction": "Ouvrir",
+    "actionError": "Impossible de traiter cette notification."
   },
   "home": {
     "hero": {
@@ -383,6 +396,144 @@
     "kdRatio": "Ratio K/D",
     "highestScore": "Meilleur Score",
     "kills": "Kills",
-    "deaths": "Morts"
+    "deaths": "Morts",
+    "friendsButton": "Mes amis",
+    "memberSince": "Membre depuis {{date}}",
+    "noBio": "Aucune bio pour le moment.",
+    "levelShort": "Niv. {{level}}",
+    "recordSummary": "{{wins}}V / {{losses}}D / {{draws}}N",
+    "pointsShort": "pts"
+  },
+  "leaderboard": {
+    "contextHint": "Astuce : faites un clic droit sur un joueur pour l'ajouter en ami, voir son profil ou le bloquer."
+  },
+  "playerMenu": {
+    "viewProfile": "Voir le profil",
+    "addFriend": "Ajouter en ami",
+    "removeFriend": "Retirer des amis",
+    "alreadyFriend": "Déjà ami",
+    "requestPending": "Demande en attente",
+    "acceptRequest": "Accepter la demande",
+    "blockPlayer": "Bloquer le joueur",
+    "unblockPlayer": "Débloquer le joueur",
+    "openMenu": "Options du joueur",
+    "loginRequired": "Connectez-vous pour ajouter en ami ou bloquer un joueur."
+  },
+  "publicProfile": {
+    "backToFriends": "Retour aux amis",
+    "backToProfile": "Mon profil",
+    "friendBadge": "Ami",
+    "blockedBadge": "Bloqué",
+    "incomingBadge": "Demande reçue",
+    "addFriend": "Ajouter en ami",
+    "removeFriend": "Retirer des amis",
+    "requestSent": "Demande envoyée",
+    "blockPlayer": "Bloquer",
+    "unblockPlayer": "Débloquer",
+    "notFoundTitle": "Joueur introuvable",
+    "notFoundDescription": "Ce profil public n'existe pas ou n'est plus disponible.",
+    "loadError": "Impossible de charger le profil du joueur.",
+    "achievementsTitle": "Succès & Hauts Faits",
+    "unlockedLabel": "Débloqué",
+    "lockedLabel": "Verrouillé",
+    "matchHistoryTitle": "Historique des Matchs",
+    "emptyHistory": "Aucune partie jouée pour le moment.",
+    "resultWin": "Victoire",
+    "resultLoss": "Défaite",
+    "resultDraw": "Nul",
+    "placement": "#{{rank}}",
+    "killsCount": "{{count}} kill(s)",
+    "scoreCount": "{{count}} pts",
+    "against": "Contre : {{opponents}}",
+    "soloOrBots": "Arène / IA",
+    "achievements": {
+      "FIRST_GAME": {
+        "title": "Premiers Pas",
+        "description": "Terminer sa première partie dans l'arène."
+      },
+      "FIRST_WIN": {
+        "title": "Champion",
+        "description": "Remporter sa première victoire dans l'arène."
+      },
+      "FIRST_KILL": {
+        "title": "Premier Sang",
+        "description": "Éliminer son premier adversaire."
+      },
+      "FIVE_WINS": {
+        "title": "Gladiateur",
+        "description": "Obtenir 5 victoires dans l'arène."
+      },
+      "TEN_GAMES": {
+        "title": "Vétéran",
+        "description": "Jouer 10 parties dans l'arène."
+      },
+      "SHARPSHOOTER": {
+        "title": "Gros Frappeur",
+        "description": "Atteindre un score d'au moins 100 points en une partie."
+      },
+      "ARENA_MASTER": {
+        "title": "Maître de l'Arène",
+        "description": "Atteindre un score ELO d'au moins 1200."
+      }
+    }
+  },
+  "friends": {
+    "title": "Mes Amis",
+    "subtitle": "Gérez votre liste d'amis et vos demandes d'ajout.",
+    "backProfile": "Profil",
+    "addFriendButton": "Ajouter un ami",
+    "addFriendTitle": "Ajouter un joueur en ami",
+    "addFriendPlaceholder": "Entrez le pseudo du joueur...",
+    "sendRequest": "Envoyer la demande",
+    "sending": "Envoi...",
+    "friendsListTitle": "Liste d'amis",
+    "emptyFriends": "Vous n'avez pas encore d'amis.",
+    "emptyFriendsHint": "Cliquez sur « Ajouter un ami » pour envoyer votre première demande.",
+    "removeFriend": "Retirer",
+    "viewProfile": "Profil",
+    "blockPlayer": "Bloquer",
+    "unblockPlayer": "Débloquer",
+    "blockedListTitle": "Joueurs bloqués",
+    "emptyBlocked": "Aucun joueur bloqué.",
+    "userBlockedSuccess": "{{username}} a été bloqué.",
+    "userUnblockedSuccess": "{{username}} a été débloqué.",
+    "incomingRequestsTitle": "Demandes reçues",
+    "outgoingRequestsTitle": "Demandes envoyées",
+    "accept": "Accepter",
+    "decline": "Refuser",
+    "cancelRequest": "Annuler",
+    "pendingStatus": "En attente",
+    "requestSentSuccess": "Demande d'ami envoyée à {{username}} !",
+    "mutualAcceptedSuccess": "Demande mutuelle détectée ! Vous êtes désormais amis avec {{username}}.",
+    "requestAcceptedSuccess": "Demande d'ami acceptée !",
+    "requestDeclinedSuccess": "Demande refusée.",
+    "requestCancelledSuccess": "Demande annulée.",
+    "friendRemovedSuccess": "Ami retiré de votre liste.",
+    "confirmRemove": "Confirmer",
+    "cancelRemove": "Annuler",
+    "confirmBlock": "Confirmer le blocage",
+    "usernameRequired": "Veuillez saisir un nom d'utilisateur.",
+    "loadError": "Impossible de charger la liste d'amis.",
+    "actionError": "Impossible d'effectuer cette action.",
+    "notConnectedTitle": "Non connecté",
+    "notConnectedText": "Connectez-vous pour accéder à votre liste d'amis.",
+    "eloLabel": "ELO",
+    "winsLabel": "Victoires",
+    "errors": {
+      "usernameRequired": "Veuillez saisir un nom d'utilisateur.",
+      "userNotFound": "Joueur introuvable.",
+      "selfRequest": "Vous ne pouvez pas vous ajouter vous-même en ami.",
+      "alreadyFriends": "Vous êtes déjà ami avec ce joueur.",
+      "requestAlreadySent": "Vous avez déjà envoyé une demande d'ami à ce joueur.",
+      "blocked": "Impossible d'envoyer une demande d'ami à ce joueur.",
+      "blockedBySelf": "Vous avez bloqué ce joueur. Débloquez-le pour pouvoir l'ajouter en ami.",
+      "requestNotFound": "Demande d'ami introuvable ou non autorisée.",
+      "alreadyAccepted": "Cette demande d'ami a déjà été acceptée.",
+      "invalidStatus": "Cette demande d'ami n'est plus en attente.",
+      "notFound": "Relation ou demande d'ami introuvable.",
+      "selfBlock": "Vous ne pouvez pas vous bloquer vous-même.",
+      "alreadyBlocked": "Ce joueur est déjà bloqué.",
+      "blockNotFound": "Joueur bloqué introuvable."
+    }
   }
 }
