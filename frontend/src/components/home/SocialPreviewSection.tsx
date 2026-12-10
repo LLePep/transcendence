@@ -1,20 +1,54 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import type { FC } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Trophy, Users, Swords, Crown, Medal, ArrowUpRight } from 'lucide-react';
+import { Trophy, Users, Swords, Crown, Medal, ArrowUpRight, MoreVertical } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { getLeaderboardPreview } from '../../services/leaderboardService';
 import { getOnlinePlayersPreview } from '../../services/socialService';
+import { presenceService } from '../../services/presenceService';
+import { usePlayerRelationships } from '../../hooks/usePlayerRelationships';
+import { usePlayerContextMenu } from '../../hooks/usePlayerContextMenu';
+import {
+  ActionFeedbackToast,
+  PlayerContextMenu,
+  RelationshipBadge,
+} from '../common/PlayerContextMenu';
 import type { LeaderboardEntry } from '../../types/leaderboard';
 import type { OnlinePlayer, PlayerStatus } from '../../types/social';
 
 export const SocialPreviewSection: FC = () => {
   const { t } = useTranslation();
   const { isAuthenticated } = useAuth();
+  const { getRelationship, refresh: refreshRelationships } = usePlayerRelationships();
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [players, setPlayers] = useState<OnlinePlayer[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+
+  const refreshOnlinePlayers = useCallback(async () => {
+    if (!isAuthenticated) return;
+    const playersData = await getOnlinePlayersPreview();
+    setPlayers(playersData);
+  }, [isAuthenticated]);
+
+  const {
+    menuTarget,
+    menuPos,
+    isActionBusy,
+    feedback,
+    closeMenu,
+    clearFeedback,
+    openContextMenu,
+    openButtonMenu,
+    handleAddFriend,
+    handleAcceptRequest,
+    handleRemoveFriend,
+    handleBlock,
+    handleUnblock,
+  } = usePlayerContextMenu({
+    refreshRelationships,
+    onRelationshipMutated: refreshOnlinePlayers,
+  });
 
   useEffect(() => {
     let isMounted = true;
@@ -30,6 +64,32 @@ export const SocialPreviewSection: FC = () => {
     });
     return () => {
       isMounted = false;
+    };
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    let isMounted = true;
+    const syncOnlinePlayers = () => {
+      void getOnlinePlayersPreview().then((playersData) => {
+        if (isMounted) {
+          setPlayers(playersData);
+        }
+      });
+    };
+    const unsubPresence = presenceService.onPresenceUpdate(({ userId, status }) => {
+      setLeaderboard((prev) =>
+        prev.map((entry) =>
+          entry.id === userId ? { ...entry, isOnline: status !== 'OFFLINE' } : entry
+        )
+      );
+      syncOnlinePlayers();
+    });
+    const unsubRefresh = presenceService.onNotificationsRefresh(syncOnlinePlayers);
+    return () => {
+      isMounted = false;
+      unsubPresence();
+      unsubRefresh();
     };
   }, [isAuthenticated]);
 
@@ -127,48 +187,77 @@ export const SocialPreviewSection: FC = () => {
               </div>
             ) : (
               <ul className="space-y-3">
-                {leaderboard.slice(0, 4).map((entry) => (
-                  <li
-                    key={entry.id}
-                    className="flex items-center justify-between p-3 rounded-xl bg-slate-950/50 border border-slate-800/80 hover:border-slate-700/80 transition-colors"
-                  >
-                    <div className="flex items-center gap-3">
-                      {getRankBadge(entry.rank)}
-                      <img
-                        src={entry.avatarUrl}
-                        alt=""
-                        className="w-9 h-9 rounded-full object-cover border border-slate-700"
-                        loading="lazy"
-                      />
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-semibold text-sm text-white">
-                            {entry.username}
+                {leaderboard.slice(0, 4).map((entry) => {
+                  const relationship = getRelationship(entry.id);
+                  const profilePath =
+                    relationship.status === 'self' ? '/profile' : `/profile/${entry.id}`;
+                  return (
+                    <li
+                      key={entry.id}
+                      onContextMenu={(e) =>
+                        openContextMenu(e, { id: entry.id, username: entry.username })
+                      }
+                      className="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-950/50 border border-slate-800/80 hover:border-slate-700/80 transition-colors cursor-context-menu"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        {getRankBadge(entry.rank)}
+                        <Link to={profilePath} className="shrink-0">
+                          <img
+                            src={entry.avatarUrl}
+                            alt=""
+                            className="w-9 h-9 rounded-full object-cover border border-slate-700 hover:border-cyan-400 transition-colors"
+                            loading="lazy"
+                          />
+                        </Link>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <Link
+                              to={profilePath}
+                              className="font-semibold text-sm text-white hover:text-cyan-300 transition-colors truncate"
+                            >
+                              {entry.username}
+                            </Link>
+                            {entry.isOnline && (
+                              <span
+                                className="w-2 h-2 rounded-full bg-emerald-400 shrink-0"
+                                title={t('common.online')}
+                                aria-label={t('common.online')}
+                              />
+                            )}
+                            {isAuthenticated && (
+                              <RelationshipBadge status={relationship.status} />
+                            )}
+                          </div>
+                          <span className="text-xs text-slate-400">
+                            {entry.winRate}% {t('common.winRate')}
                           </span>
-                          {entry.isOnline && (
-                            <span
-                              className="w-2 h-2 rounded-full bg-emerald-400"
-                              title={t('common.online')}
-                              aria-label={t('common.online')}
-                            />
-                          )}
                         </div>
-                        <span className="text-xs text-slate-400">
-                          {entry.winRate}% {t('common.winRate')}
-                        </span>
                       </div>
-                    </div>
 
-                    <div className="text-end">
-                      <span className="block font-bold text-sm text-cyan-400">
-                        {entry.elo}
-                      </span>
-                      <span className="block text-[11px] font-medium text-slate-500 uppercase">
-                        {t('common.elo')}
-                      </span>
-                    </div>
-                  </li>
-                ))}
+                      <div className="flex items-center gap-2 shrink-0">
+                        <div className="text-end">
+                          <span className="block font-bold text-sm text-cyan-400">
+                            {entry.elo}
+                          </span>
+                          <span className="block text-[11px] font-medium text-slate-500 uppercase">
+                            {t('common.elo')}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onMouseDown={(e) => e.stopPropagation()}
+                          onClick={(e) =>
+                            openButtonMenu(e, { id: entry.id, username: entry.username })
+                          }
+                          aria-label={t('playerMenu.openMenu')}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+                        >
+                          <MoreVertical className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </div>
@@ -193,7 +282,7 @@ export const SocialPreviewSection: FC = () => {
               </div>
 
               <Link
-                to="/chat"
+                to="/friends"
                 className="inline-flex items-center gap-1 text-xs font-semibold text-cyan-400 hover:text-cyan-300 transition-colors"
               >
                 <span>{t('common.viewAll')}</span>
@@ -213,7 +302,7 @@ export const SocialPreviewSection: FC = () => {
                   to="/login"
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-cyan-400 text-xs font-semibold transition-colors"
                 >
-                  {t('auth.login.title')}
+                  {t('auth.login')}
                 </Link>
               </div>
             ) : players.length === 0 ? (
@@ -227,28 +316,34 @@ export const SocialPreviewSection: FC = () => {
                   return (
                     <li
                       key={player.id}
-                      className="flex items-center justify-between p-3 rounded-xl bg-slate-950/50 border border-slate-800/80 hover:border-slate-700/80 transition-colors"
+                      onContextMenu={(e) =>
+                        openContextMenu(e, { id: player.id, username: player.username })
+                      }
+                      className="flex items-center justify-between p-3 rounded-xl bg-slate-950/50 border border-slate-800/80 hover:border-slate-700/80 transition-colors cursor-context-menu"
                     >
-                      <div className="flex items-center gap-3">
-                        <div className="relative">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <Link to={`/profile/${player.id}`} className="relative shrink-0">
                           <img
                             src={player.avatarUrl}
                             alt=""
-                            className="w-9 h-9 rounded-full object-cover border border-slate-700"
+                            className="w-9 h-9 rounded-full object-cover border border-slate-700 hover:border-cyan-400 transition-colors"
                             loading="lazy"
                           />
                           <span
                             className={`absolute bottom-0 end-0 w-2.5 h-2.5 rounded-full ring-2 ring-slate-950 ${statusInfo.dot}`}
                             aria-hidden="true"
                           />
-                        </div>
-                        <div>
+                        </Link>
+                        <div className="min-w-0">
                           <div className="flex items-center gap-2">
-                            <span className="font-semibold text-sm text-white">
+                            <Link
+                              to={`/profile/${player.id}`}
+                              className="font-semibold text-sm text-white hover:text-cyan-300 transition-colors truncate"
+                            >
                               {player.username}
-                            </span>
+                            </Link>
                             <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${statusInfo.badge}`}
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border shrink-0 ${statusInfo.badge}`}
                             >
                               {statusInfo.label}
                             </span>
@@ -261,7 +356,7 @@ export const SocialPreviewSection: FC = () => {
                         </div>
                       </div>
 
-                      <div>
+                      <div className="flex items-center gap-1.5 shrink-0">
                         {player.status !== 'offline' ? (
                           <Link
                             to={`/play?challenge=${player.id}`}
@@ -275,6 +370,17 @@ export const SocialPreviewSection: FC = () => {
                             {player.elo} {t('common.points')}
                           </span>
                         )}
+                        <button
+                          type="button"
+                          onMouseDown={(e) => e.stopPropagation()}
+                          onClick={(e) =>
+                            openButtonMenu(e, { id: player.id, username: player.username })
+                          }
+                          aria-label={t('playerMenu.openMenu')}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+                        >
+                          <MoreVertical className="w-4 h-4" />
+                        </button>
                       </div>
                     </li>
                   );
@@ -284,6 +390,22 @@ export const SocialPreviewSection: FC = () => {
           </div>
         </div>
       </div>
+
+      <PlayerContextMenu
+        target={menuTarget}
+        position={menuPos}
+        relationship={menuTarget ? getRelationship(menuTarget.id) : { status: 'none' }}
+        isAuthenticated={isAuthenticated}
+        isBusy={isActionBusy}
+        onClose={closeMenu}
+        onAddFriend={(target) => void handleAddFriend(target)}
+        onAcceptRequest={(requestId) => void handleAcceptRequest(requestId)}
+        onRemoveFriend={(friendshipId) => void handleRemoveFriend(friendshipId)}
+        onBlock={(target) => void handleBlock(target)}
+        onUnblock={(target) => void handleUnblock(target)}
+      />
+
+      <ActionFeedbackToast feedback={feedback} onClose={clearFeedback} />
     </section>
   );
 };
