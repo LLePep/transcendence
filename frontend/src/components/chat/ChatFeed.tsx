@@ -1,0 +1,50 @@
+import {useEffect, useRef} from 'react';
+import type {FC} from 'react';
+import {useTranslation} from 'react-i18next';
+import type {ChatMessage} from '../../types/chat';
+
+interface ChatFeedProps {
+    messages: ChatMessage[];
+    myId: string;
+    emptyText: string;
+}
+
+function formatTime(isoDate: string): string {
+    return new Date(isoDate).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+}
+
+export const ChatFeed: FC<ChatFeedProps> = ({messages, myId, emptyText}) => {
+    const {t} = useTranslation();
+    const bottomRef = useRef<HTMLLIElement>(null);
+
+    useEffect(() => {
+        bottomRef.current?.scrollIntoView({behavior: 'smooth'});
+    }, [messages]);
+
+    if (messages.length === 0) {
+        return <p className="text-sm text-slate-500">{emptyText}</p>;
+    }
+
+    return (
+        <ul className="flex flex-col gap-2">
+            {messages.map((message) => {
+                const isMine = message.sender.id === myId;
+                return (
+                    <li key={message.id} className="flex items-start gap-2 text-sm">
+                        <img src={message.sender.avatarUrl} alt="" className="w-7 h-7 rounded-full object-cover shrink-0"/>
+                        <div className="min-w-0">
+                            <div className="flex items-baseline gap-2">
+                                <span className={isMine ? 'font-semibold text-cyan-400' : 'font-semibold text-indigo-300'}>
+                                    {isMine ? t('chat.you') : message.sender.username}
+                                </span>
+                                <span className="text-xs text-slate-500">{formatTime(message.createdAt)}</span>
+                            </div>
+                            <p className="text-slate-200 break-words whitespace-pre-wrap">{message.text}</p>
+                        </div>
+                    </li>
+                );
+            })}
+            <li ref={bottomRef} aria-hidden="true"/>
+        </ul>
+    );
+};

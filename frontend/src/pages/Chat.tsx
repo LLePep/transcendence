@@ -5,6 +5,7 @@ import {Link} from 'react-router-dom';
 import {MessageSquare, Send} from 'lucide-react';
 import {useAuth} from '../context/AuthContext';
 import {useChat} from '../hooks/useChat';
+import {ChatFeed} from '../components/chat/ChatFeed';
 
 const ChatRoom: FC<{ token: string; myId: string }> = ({token, myId}) => {
     const {t} = useTranslation();
@@ -28,17 +29,7 @@ const ChatRoom: FC<{ token: string; myId: string }> = ({token, myId}) => {
             </header>
 
             <div className="flex-1 overflow-y-auto p-4">
-                {chat.messages.length === 0 && <p className="text-sm text-slate-500">{t('chat.emptyGlobal')}</p>}
-                <ul className="flex flex-col gap-2">
-                    {chat.messages.map((message) => (
-                        <li key={message.id} className="text-sm">
-                            <span className="font-semibold text-indigo-300">
-                                {message.sender.id === myId ? t('chat.you') : message.sender.username}
-                            </span>{' '}
-                            <span className="text-slate-200 break-words">{message.text}</span>
-                        </li>
-                    ))}
-                </ul>
+                <ChatFeed messages={chat.messages} myId={myId} emptyText={t('chat.emptyGlobal')}/>
             </div>
 
             <form onSubmit={handleSubmit} className="border-t border-slate-800 p-3">
