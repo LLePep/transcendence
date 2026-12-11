@@ -1,6 +1,6 @@
 import type {Namespace} from 'socket.io';
 import {findUserByUsername, getGlobalHistory, getPrivateHistory, saveMessage} from '../services/chat.service.js';
-import {blockUser, unblockUser} from '../services/block.service.js';
+import {blockUser, getBlockedUserIds, isBlockedBetween, unblockUser} from '../services/block.service.js';
 import {historyPayloadSchema, sendPayloadSchema} from './chat.schema.js';
 import {parseChatCommand} from './parseCommand.js';
 import {validateMessageText} from './validate.js';
@@ -44,7 +44,10 @@ async function sendGlobalMessage(chat: Namespace, userId: string, text: string):
     }
 
     const message = await saveMessage(userId, null, valid.text);
-    chat.emit('chat:message', message);
+
+    const blockedIds = await getBlockedUserIds(userId);
+    const blockedRooms = blockedIds.map(userRoom);
+    chat.except(blockedRooms).emit('chat:message', message);
 
     return {ok: true};
 }
@@ -67,6 +70,9 @@ async function sendPrivateMessage(
     }
     if (target.id === userId) {
         return {ok: false, error: 'self_target'};
+    }
+    if (await isBlockedBetween(userId, target.id)) {
+        return {ok: false, error: 'blocked'};
     }
 
     const message = await saveMessage(userId, target.id, valid.text);
@@ -121,10 +127,14 @@ export async function handleHistory(userId: string, payload: unknown): Promise<H
     const otherId = parsed.data.userId;
 
     if (otherId === null) {
-        const messages = await getGlobalHistory();
+        const blockedIds = await getBlockedUserIds(userId);
+        const messages = await getGlobalHistory(blockedIds);
         return {ok: true, messages};
     }
 
+    if (await isBlockedBetween(userId, otherId)) {
+        return {ok: false, error: 'blocked'};
+    }
     const messages = await getPrivateHistory(userId, otherId);
     return {ok: true, messages};
 }

@@ -30,6 +30,7 @@ export type ChatErrorCode =
     | 'missing_text'
     | 'user_not_found'
     | 'self_target'
+    | 'blocked'
     | 'already_blocked'
     | 'not_blocked'
     | 'internal';

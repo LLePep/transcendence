@@ -39,9 +39,12 @@ export async function saveMessage(
 }
 
 // Last HISTORY_LIMIT messages of the global channel with the oldest first
-export async function getGlobalHistory(): Promise<ChatMessageDto[]> {
+export async function getGlobalHistory(hiddenUserIds: string[]): Promise<ChatMessageDto[]> {
     const rows = await prisma.chatMessage.findMany({
-        where: {recipientId: null},
+        where: {
+            recipientId: null,
+            senderId: {notIn: hiddenUserIds},
+        },
         // take the latest ones, then reverse to show the oldest first
         orderBy: {createdAt: 'desc'},
         take: HISTORY_LIMIT,
