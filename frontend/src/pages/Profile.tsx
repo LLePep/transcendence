@@ -262,6 +262,8 @@ export const Profile: FC = () => {
                     className={`w-2 h-2 rounded-full ${
                       user.status === 'ONLINE'
                         ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]'
+                        : user.status === 'IN_LOBBY'
+                        ? 'bg-cyan-400 shadow-[0_0_8px_#22d3ee]'
                         : user.status === 'IN_GAME'
                         ? 'bg-amber-400 shadow-[0_0_8px_#fbbf24]'
                         : 'bg-slate-500'
@@ -270,6 +272,8 @@ export const Profile: FC = () => {
                   <span className="text-slate-200">
                     {user.status === 'ONLINE'
                       ? t('common.online')
+                      : user.status === 'IN_LOBBY'
+                      ? t('common.inLobby')
                       : user.status === 'IN_GAME'
                       ? t('common.inGame')
                       : t('common.offline')}

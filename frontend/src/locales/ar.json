@@ -11,6 +11,7 @@
     "close": "إغلاق",
     "viewAll": "عرض الكل",
     "online": "متصل",
+    "inLobby": "في الردهة",
     "inGame": "في مباراة",
     "offline": "غير متصل",
     "elo": "ELO",
@@ -35,11 +36,23 @@
     "leaderboard": "التصنيف",
     "chat": "الدردشة",
     "profile": "الملف الشخصي",
+    "friends": "أصدقائي",
     "settings": "الإعدادات",
     "login": "تسجيل الدخول",
     "register": "إنشاء حساب",
     "toggleMenu": "قائمة التنقل",
     "languageSelector": "اختر اللغة"
+  },
+  "notifications": {
+    "buttonLabel": "صندوق الوارد",
+    "title": "صندوق الوارد",
+    "empty": "لا توجد طلبات صداقة معلّقة.",
+    "friendRequestMessage": "أرسل لك {{username}} طلب صداقة",
+    "accept": "قبول",
+    "decline": "رفض",
+    "viewAll": "عرض أصدقائي",
+    "toastAction": "فتح",
+    "actionError": "تعذّرت معالجة هذا الإشعار."
   },
   "home": {
     "hero": {
@@ -402,6 +415,7 @@
     "bioSaveFailed": "فشل تحديث النبذة.",
     "levelShort": "مستوى {{level}}",
     "recordSummary": "{{wins}} ف / {{losses}} هـ / {{draws}} ت",
+    "pointsShort": "ن",
     "errors": {
       "avatarRequired": "يرجى اختيار صورة لرفعها.",
       "avatarTooLarge": "حجم الصورة كبير جداً (الحد الأقصى 3 ميجابايت).",
@@ -410,7 +424,78 @@
     }
   },
   "leaderboard": {
-    "player": "اللاعب"
+    "player": "اللاعب",
+    "contextHint": "تلميح: انقر بزر الفأرة الأيمن على لاعب لإضافته كصديق أو عرض ملفه الشخصي أو حظره."
+  },
+  "playerMenu": {
+    "viewProfile": "عرض الملف الشخصي",
+    "addFriend": "إضافة صديق",
+    "removeFriend": "إزالة من الأصدقاء",
+    "alreadyFriend": "صديق بالفعل",
+    "requestPending": "طلب معلّق",
+    "acceptRequest": "قبول الطلب",
+    "blockPlayer": "حظر اللاعب",
+    "unblockPlayer": "إلغاء حظر اللاعب",
+    "openMenu": "خيارات اللاعب",
+    "loginRequired": "سجّل الدخول لإضافة صديق أو حظر لاعب."
+  },
+  "publicProfile": {
+    "backToFriends": "العودة إلى الأصدقاء",
+    "backToProfile": "ملفي الشخصي",
+    "friendBadge": "صديق",
+    "blockedBadge": "محظور",
+    "incomingBadge": "طلب وارد",
+    "addFriend": "إضافة صديق",
+    "removeFriend": "إزالة من الأصدقاء",
+    "requestSent": "تم إرسال الطلب",
+    "blockPlayer": "حظر",
+    "unblockPlayer": "إلغاء الحظر",
+    "notFoundTitle": "اللاعب غير موجود",
+    "notFoundDescription": "هذا الملف الشخصي العام غير موجود أو لم يعد متاحاً.",
+    "loadError": "تعذّر تحميل ملف اللاعب.",
+    "achievementsTitle": "الإنجازات والأوسمة",
+    "unlockedLabel": "مفتوح",
+    "lockedLabel": "مقفل",
+    "matchHistoryTitle": "سجل المباريات",
+    "emptyHistory": "لم تُلعب أي مباراة بعد.",
+    "resultWin": "فوز",
+    "resultLoss": "هزيمة",
+    "resultDraw": "تعادل",
+    "placement": "#{{rank}}",
+    "killsCount": "{{count}} إقصاء",
+    "scoreCount": "{{count}} ن",
+    "against": "ضد: {{opponents}}",
+    "soloOrBots": "الساحة / الذكاء الاصطناعي",
+    "achievements": {
+      "FIRST_GAME": {
+        "title": "الخطوات الأولى",
+        "description": "إكمال أول مباراة في الساحة."
+      },
+      "FIRST_WIN": {
+        "title": "البطل",
+        "description": "تحقيق أول انتصار في الساحة."
+      },
+      "FIRST_KILL": {
+        "title": "الضربة الأولى",
+        "description": "إقصاء أول خصم لك."
+      },
+      "FIVE_WINS": {
+        "title": "المصارع",
+        "description": "تحقيق 5 انتصارات في الساحة."
+      },
+      "TEN_GAMES": {
+        "title": "المخضرم",
+        "description": "لعب 10 مباريات في الساحة."
+      },
+      "SHARPSHOOTER": {
+        "title": "قناص محترف",
+        "description": "الوصول إلى 100 نقطة على الأقل في مباراة واحدة."
+      },
+      "ARENA_MASTER": {
+        "title": "سيد الساحة",
+        "description": "الوصول إلى تصنيف ELO لا يقل عن 1200."
+      }
+    }
   },
   "friends": {
     "title": "أصدقائي",
@@ -425,6 +510,13 @@
     "emptyFriends": "ليس لديك أصدقاء بعد.",
     "emptyFriendsHint": "انقر على « إضافة صديق » لإرسال أول طلب صداقة.",
     "removeFriend": "إزالة",
+    "viewProfile": "الملف الشخصي",
+    "blockPlayer": "حظر",
+    "unblockPlayer": "إلغاء الحظر",
+    "blockedListTitle": "اللاعبون المحظورون",
+    "emptyBlocked": "لا يوجد لاعبون محظورون.",
+    "userBlockedSuccess": "تم حظر {{username}}.",
+    "userUnblockedSuccess": "تم إلغاء حظر {{username}}.",
     "incomingRequestsTitle": "الطلبات الواردة",
     "outgoingRequestsTitle": "الطلبات المرسلة",
     "accept": "قبول",
@@ -432,28 +524,36 @@
     "cancelRequest": "إلغاء",
     "pendingStatus": "قيد الانتظار",
     "requestSentSuccess": "تم إرسال طلب الصداقة إلى {{username}}!",
-    "mutualAcceptedSuccess": "تم اكتشاف طلب متبادل! أصبحتما أصدقاء الآن.",
+    "mutualAcceptedSuccess": "تم اكتشاف طلب متبادل! أصبحتما أصدقاء مع {{username}} الآن.",
     "requestAcceptedSuccess": "تم قبول طلب الصداقة!",
     "requestDeclinedSuccess": "تم رفض الطلب.",
     "requestCancelledSuccess": "تم إلغاء الطلب.",
     "friendRemovedSuccess": "تمت إزالة الصديق من قائمتك.",
+    "confirmRemove": "تأكيد",
+    "cancelRemove": "إلغاء",
+    "confirmBlock": "تأكيد الحظر",
     "usernameRequired": "يرجى إدخال اسم المستخدم.",
     "loadError": "تعذّر تحميل قائمة الأصدقاء.",
-    "sendFailed": "تعذّر إرسال طلب الصداقة.",
-    "actionFailed": "فشلت العملية.",
+    "actionError": "تعذّر تنفيذ هذا الإجراء.",
     "notConnectedTitle": "غير متصل",
     "notConnectedText": "سجّل الدخول للوصول إلى قائمة أصدقائك.",
     "eloLabel": "ELO",
     "winsLabel": "انتصارات",
     "errors": {
-      "playerNotFound": "اللاعب غير موجود.",
+      "usernameRequired": "يرجى إدخال اسم المستخدم.",
+      "userNotFound": "اللاعب غير موجود.",
       "selfRequest": "لا يمكنك إضافة نفسك كصديق.",
       "alreadyFriends": "أنت صديق بالفعل مع هذا اللاعب.",
       "requestAlreadySent": "لقد أرسلت بالفعل طلب صداقة إلى هذا اللاعب.",
-      "requestUnable": "تعذّر إرسال طلب صداقة إلى هذا اللاعب.",
+      "blocked": "تعذّر إرسال طلب صداقة إلى هذا اللاعب.",
+      "blockedBySelf": "لقد قمت بحظر هذا اللاعب. قم بإلغاء حظره لتتمكن من إضافته كصديق.",
       "requestNotFound": "طلب الصداقة غير موجود أو غير مصرّح به.",
-      "requestAlreadyAccepted": "تم قبول طلب الصداقة هذا بالفعل.",
-      "friendshipNotFound": "الصداقة أو الطلب غير موجود."
+      "alreadyAccepted": "تم قبول طلب الصداقة هذا بالفعل.",
+      "invalidStatus": "طلب الصداقة هذا لم يعد قيد الانتظار.",
+      "notFound": "العلاقة أو طلب الصداقة غير موجود.",
+      "selfBlock": "لا يمكنك حظر نفسك.",
+      "alreadyBlocked": "هذا اللاعب محظور بالفعل.",
+      "blockNotFound": "اللاعب المحظور غير موجود."
     }
   },
   "mocks": {

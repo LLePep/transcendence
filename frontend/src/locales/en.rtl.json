@@ -11,6 +11,7 @@
     "close": "Close",
     "viewAll": "View All",
     "online": "Online",
+    "inLobby": "In Lobby",
     "inGame": "In Game",
     "offline": "Offline",
     "elo": "ELO",
@@ -35,11 +36,23 @@
     "leaderboard": "Leaderboard",
     "chat": "Chat",
     "profile": "Profile",
+    "friends": "My Friends",
     "settings": "Settings",
     "login": "Login",
     "register": "Register",
     "toggleMenu": "Navigation menu",
     "languageSelector": "Select language"
+  },
+  "notifications": {
+    "buttonLabel": "Inbox",
+    "title": "Inbox",
+    "empty": "No pending friend requests.",
+    "friendRequestMessage": "{{username}} sent you a friend request",
+    "accept": "Accept",
+    "decline": "Decline",
+    "viewAll": "View my friends",
+    "toastAction": "Open",
+    "actionError": "Unable to process this notification."
   },
   "home": {
     "hero": {
@@ -402,6 +415,7 @@
     "bioSaveFailed": "Failed to update bio.",
     "levelShort": "Lv. {{level}}",
     "recordSummary": "{{wins}}W / {{losses}}L / {{draws}}D",
+    "pointsShort": "pts",
     "errors": {
       "avatarRequired": "Please select an image to upload.",
       "avatarTooLarge": "Image is too large (3 MB maximum).",
@@ -410,7 +424,78 @@
     }
   },
   "leaderboard": {
-    "player": "Player"
+    "player": "Player",
+    "contextHint": "Tip: right-click a player to add them as a friend, view their profile, or block them."
+  },
+  "playerMenu": {
+    "viewProfile": "View profile",
+    "addFriend": "Add friend",
+    "removeFriend": "Remove friend",
+    "alreadyFriend": "Already friends",
+    "requestPending": "Request pending",
+    "acceptRequest": "Accept request",
+    "blockPlayer": "Block player",
+    "unblockPlayer": "Unblock player",
+    "openMenu": "Player options",
+    "loginRequired": "Sign in to add friends or block a player."
+  },
+  "publicProfile": {
+    "backToFriends": "Back to friends",
+    "backToProfile": "My profile",
+    "friendBadge": "Friend",
+    "blockedBadge": "Blocked",
+    "incomingBadge": "Incoming request",
+    "addFriend": "Add friend",
+    "removeFriend": "Remove friend",
+    "requestSent": "Request sent",
+    "blockPlayer": "Block",
+    "unblockPlayer": "Unblock",
+    "notFoundTitle": "Player not found",
+    "notFoundDescription": "This public profile does not exist or is no longer available.",
+    "loadError": "Unable to load player profile.",
+    "achievementsTitle": "Achievements & Feats",
+    "unlockedLabel": "Unlocked",
+    "lockedLabel": "Locked",
+    "matchHistoryTitle": "Match History",
+    "emptyHistory": "No matches played yet.",
+    "resultWin": "Victory",
+    "resultLoss": "Defeat",
+    "resultDraw": "Draw",
+    "placement": "#{{rank}}",
+    "killsCount": "{{count}} kill(s)",
+    "scoreCount": "{{count}} pts",
+    "against": "Against: {{opponents}}",
+    "soloOrBots": "Arena / AI",
+    "achievements": {
+      "FIRST_GAME": {
+        "title": "First Steps",
+        "description": "Finish your first match in the arena."
+      },
+      "FIRST_WIN": {
+        "title": "Champion",
+        "description": "Win your first match in the arena."
+      },
+      "FIRST_KILL": {
+        "title": "First Blood",
+        "description": "Eliminate your first opponent."
+      },
+      "FIVE_WINS": {
+        "title": "Gladiator",
+        "description": "Achieve 5 victories in the arena."
+      },
+      "TEN_GAMES": {
+        "title": "Veteran",
+        "description": "Play 10 matches in the arena."
+      },
+      "SHARPSHOOTER": {
+        "title": "Heavy Hitter",
+        "description": "Reach a score of at least 100 points in a single match."
+      },
+      "ARENA_MASTER": {
+        "title": "Arena Master",
+        "description": "Reach an ELO rating of at least 1200."
+      }
+    }
   },
   "friends": {
     "title": "My Friends",
@@ -425,6 +510,13 @@
     "emptyFriends": "You have no friends yet.",
     "emptyFriendsHint": "Click \"Add Friend\" to send your first request.",
     "removeFriend": "Remove",
+    "viewProfile": "Profile",
+    "blockPlayer": "Block",
+    "unblockPlayer": "Unblock",
+    "blockedListTitle": "Blocked Players",
+    "emptyBlocked": "No blocked players.",
+    "userBlockedSuccess": "{{username}} has been blocked.",
+    "userUnblockedSuccess": "{{username}} has been unblocked.",
     "incomingRequestsTitle": "Incoming Requests",
     "outgoingRequestsTitle": "Outgoing Requests",
     "accept": "Accept",
@@ -432,28 +524,36 @@
     "cancelRequest": "Cancel",
     "pendingStatus": "Pending",
     "requestSentSuccess": "Friend request sent to {{username}}!",
-    "mutualAcceptedSuccess": "Mutual request detected! You are now friends.",
+    "mutualAcceptedSuccess": "Mutual request detected! You are now friends with {{username}}.",
     "requestAcceptedSuccess": "Friend request accepted!",
     "requestDeclinedSuccess": "Request declined.",
     "requestCancelledSuccess": "Request cancelled.",
     "friendRemovedSuccess": "Friend removed from your list.",
+    "confirmRemove": "Confirm",
+    "cancelRemove": "Cancel",
+    "confirmBlock": "Confirm block",
     "usernameRequired": "Please enter a username.",
     "loadError": "Unable to load friends list.",
-    "sendFailed": "Unable to send friend request.",
-    "actionFailed": "Action failed.",
+    "actionError": "Unable to perform this action.",
     "notConnectedTitle": "Not Logged In",
     "notConnectedText": "Sign in to access your friends list.",
     "eloLabel": "ELO",
     "winsLabel": "Wins",
     "errors": {
-      "playerNotFound": "Player not found.",
+      "usernameRequired": "Please enter a username.",
+      "userNotFound": "Player not found.",
       "selfRequest": "You cannot add yourself as a friend.",
       "alreadyFriends": "You are already friends with this player.",
       "requestAlreadySent": "You have already sent a friend request to this player.",
-      "requestUnable": "Unable to send a friend request to this player.",
+      "blocked": "Unable to send a friend request to this player.",
+      "blockedBySelf": "You have blocked this player. Unblock them to add as a friend.",
       "requestNotFound": "Friend request not found or unauthorized.",
-      "requestAlreadyAccepted": "This friend request has already been accepted.",
-      "friendshipNotFound": "Friendship or request not found."
+      "alreadyAccepted": "This friend request has already been accepted.",
+      "invalidStatus": "This friend request is no longer pending.",
+      "notFound": "Relationship or friend request not found.",
+      "selfBlock": "You cannot block yourself.",
+      "alreadyBlocked": "This player is already blocked.",
+      "blockNotFound": "Blocked player not found."
     }
   },
   "mocks": {

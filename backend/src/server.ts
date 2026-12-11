@@ -5,6 +5,7 @@ import { createApp } from './app.js';
 import { prisma } from './db.js';
 import { TICK_RATE, ARENA_WIDTH, ARENA_HEIGHT } from './shared/constants.js';
 import { stepEntity, type EntityState, type MoveInputLike } from './shared/movement.js';
+import { initPresence, resetAllUsersOffline } from './services/presence.service.js';
 
 const PORT = Number(process.env.BACKEND_PORT || process.env.PORT) || 3000;
 
@@ -18,8 +19,12 @@ const io = new Server(httpServer, {
     origin: true,
     credentials: true
   },
-  path: '/socket.io/'
+  path: '/socket.io/',
+  pingInterval: 15000,
+  pingTimeout: 10000,
 });
+
+initPresence(io);
 
 // --- Authoritative Game State (kept from main game loop) ---
 interface Player extends EntityState {
@@ -61,21 +66,14 @@ function toAxis(value: unknown): -1 | 0 | 1 {
 }
 
 // --- Game Loop: TICK_RATE ticks per second ---
-const dt = 1 / TICK_RATE;
-setInterval(() => {
-  const state: Record<string, { x: number; y: number }> = {};
-  for (const [id, player] of playersById) {
-    stepEntity(player, player.input, dt);
-    state[id] = { x: player.x, y: player.y };
-  }
-  io.emit('state', state);
-}, 1000 / TICK_RATE);
+setInterval(() => manager.tick(), 1000 / TICK_RATE);
 
 // --- Startup & Database Connection ---
 async function main() {
   try {
     await prisma.$connect();
     console.log('[Database] Connected to PostgreSQL via Prisma ORM.');
+    await resetAllUsersOffline();
 
     httpServer.listen(PORT, '0.0.0.0', () => {
       console.log(`[Server] Backend listening on port ${PORT}`);
@@ -92,6 +90,7 @@ main();
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.on(signal, async () => {
     console.log(`[Server] ${signal} received, shutting down gracefully...`);
+    await resetAllUsersOffline();
     await prisma.$disconnect();
     io.close(() => process.exit(0));
   });

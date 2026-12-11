@@ -5,6 +5,7 @@ import { Play } from '../pages/Play';
 import { Leaderboard } from '../pages/Leaderboard';
 import { Chat } from '../pages/Chat';
 import { Profile } from '../pages/Profile';
+import { PublicProfile } from '../pages/PublicProfile';
 import { Friends } from '../pages/Friends';
 import { Settings } from '../pages/Settings';
 import { Login } from '../pages/Login';
@@ -39,6 +40,10 @@ export const router = createBrowserRouter([
       {
         path: 'profile',
         element: <Profile />,
+      },
+      {
+        path: 'profile/:id',
+        element: <PublicProfile />,
       },
       {
         path: 'friends',

@@ -64,3 +64,44 @@ export interface UpdateProfilePayload {
   username?: string;
   bio?: string;
 }
+
+export interface PublicUser {
+  id: string;
+  username: string;
+  avatarUrl: string | null;
+  bio: string | null;
+  status: UserStatus;
+  createdAt: string;
+  stats?: UserStats;
+}
+
+export interface MatchHistoryOpponent {
+  userId: string | null;
+  username: string;
+  avatarUrl: string;
+  placement: number;
+  result: 'WIN' | 'LOSS' | 'DRAW';
+  kills: number;
+  score: number;
+}
+
+export interface MatchHistoryEntry {
+  matchId: string;
+  gameMode: string;
+  playedAt: string;
+  durationSeconds: number;
+  isDraw: boolean;
+  result: 'WIN' | 'LOSS' | 'DRAW';
+  placement: number;
+  kills: number;
+  score: number;
+  opponents: MatchHistoryOpponent[];
+}
+
+export interface AchievementStatus {
+  code: string;
+  title: string;
+  description: string;
+  unlocked: boolean;
+  unlockedAt: string | null;
+}
