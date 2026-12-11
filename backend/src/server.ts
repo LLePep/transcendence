@@ -66,15 +66,7 @@ function toAxis(value: unknown): -1 | 0 | 1 {
 }
 
 // --- Game Loop: TICK_RATE ticks per second ---
-const dt = 1 / TICK_RATE;
-setInterval(() => {
-  const state: Record<string, { x: number; y: number }> = {};
-  for (const [id, player] of playersById) {
-    stepEntity(player, player.input, dt);
-    state[id] = { x: player.x, y: player.y };
-  }
-  io.emit('state', state);
-}, 1000 / TICK_RATE);
+setInterval(() => manager.tick(), 1000 / TICK_RATE);
 
 // --- Startup & Database Connection ---
 async function main() {
