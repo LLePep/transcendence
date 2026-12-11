@@ -4,11 +4,23 @@ import {blockUser, getBlockedUserIds, isBlockedBetween, unblockUser} from '../se
 import {historyPayloadSchema, sendPayloadSchema} from './chat.schema.js';
 import {parseChatCommand} from './parseCommand.js';
 import {validateMessageText} from './validate.js';
-import type {ChatErrorCode, HistoryResult, SendResult} from './types.js';
+import type {ChatErrorCode, ChatUser, HistoryResult, SendResult} from './types.js';
 
 // Every tab of a player joins this room so we can send to all of them
 export function userRoom(userId: string): string {
     return `user:${userId}`;
+}
+
+// Player targeted by a command, or an error code if not found / it's you
+async function findTarget(userId: string, username: string): Promise<ChatUser | ChatErrorCode> {
+    const user = await findUserByUsername(username);
+    if (!user) {
+        return 'user_not_found';
+    }
+    if (user.id === userId) {
+        return 'self_target';
+    }
+    return user;
 }
 
 // --- chat:send ---
@@ -64,12 +76,9 @@ async function sendPrivateMessage(
         return {ok: false, error: valid.reason};
     }
 
-    const target = await findUserByUsername(username);
-    if (!target) {
-        return {ok: false, error: 'user_not_found'};
-    }
-    if (target.id === userId) {
-        return {ok: false, error: 'self_target'};
+    const target = await findTarget(userId, username);
+    if (typeof target === 'string') {
+        return {ok: false, error: target};
     }
     if (await isBlockedBetween(userId, target.id)) {
         return {ok: false, error: 'blocked'};
@@ -85,12 +94,9 @@ async function sendPrivateMessage(
 
 // /block <username>
 async function block(userId: string, username: string): Promise<SendResult> {
-    const target = await findUserByUsername(username);
-    if (!target) {
-        return {ok: false, error: 'user_not_found'};
-    }
-    if (target.id === userId) {
-        return {ok: false, error: 'self_target'};
+    const target = await findTarget(userId, username);
+    if (typeof target === 'string') {
+        return {ok: false, error: target};
     }
 
     const done = await blockUser(userId, target.id);
@@ -102,12 +108,9 @@ async function block(userId: string, username: string): Promise<SendResult> {
 
 // /unblock <username>
 async function unblock(userId: string, username: string): Promise<SendResult> {
-    const target = await findUserByUsername(username);
-    if (!target) {
-        return {ok: false, error: 'user_not_found'};
-    }
-    if (target.id === userId) {
-        return {ok: false, error: 'self_target'};
+    const target = await findTarget(userId, username);
+    if (typeof target === 'string') {
+        return {ok: false, error: target};
     }
 
     const done = await unblockUser(userId, target.id);
