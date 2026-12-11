@@ -30,11 +30,17 @@ export type ChatErrorCode =
     | 'missing_text'
     | 'user_not_found'
     | 'self_target'
+    | 'already_blocked'
+    | 'not_blocked'
     | 'internal';
+
+// chat.info.<ChatInfoCode> in the front
+export type ChatInfoCode = 'blocked' | 'unblocked';
 
 export type SendResult =
     | { ok: false; error: ChatErrorCode }
-    | { ok: true }; // message sent
+    | { ok: true } // message sent
+    | { ok: true; info: ChatInfoCode; target: string }; // /block, /unblock
 
 export type HistoryResult =
     | { ok: false; error: ChatErrorCode }

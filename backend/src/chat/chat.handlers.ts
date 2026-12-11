@@ -1,5 +1,6 @@
 import type {Namespace} from 'socket.io';
 import {findUserByUsername, getGlobalHistory, getPrivateHistory, saveMessage} from '../services/chat.service.js';
+import {blockUser, unblockUser} from '../services/block.service.js';
 import {historyPayloadSchema, sendPayloadSchema} from './chat.schema.js';
 import {parseChatCommand} from './parseCommand.js';
 import {validateMessageText} from './validate.js';
@@ -27,6 +28,10 @@ export async function handleSend(chat: Namespace, userId: string, payload: unkno
             return sendGlobalMessage(chat, userId, command.text);
         case 'pm':
             return sendPrivateMessage(chat, userId, command.to, command.text);
+        case 'block':
+            return block(userId, command.target);
+        case 'unblock':
+            return unblock(userId, command.target);
         default:
             return {ok: false, error: 'unknown_command'};
     }
@@ -70,6 +75,40 @@ async function sendPrivateMessage(
     chat.to(userRoom(userId)).to(userRoom(target.id)).emit('chat:message', message);
 
     return {ok: true};
+}
+
+// /block <username>
+async function block(userId: string, username: string): Promise<SendResult> {
+    const target = await findUserByUsername(username);
+    if (!target) {
+        return {ok: false, error: 'user_not_found'};
+    }
+    if (target.id === userId) {
+        return {ok: false, error: 'self_target'};
+    }
+
+    const done = await blockUser(userId, target.id);
+    if (!done) {
+        return {ok: false, error: 'already_blocked'};
+    }
+    return {ok: true, info: 'blocked', target: target.username};
+}
+
+// /unblock <username>
+async function unblock(userId: string, username: string): Promise<SendResult> {
+    const target = await findUserByUsername(username);
+    if (!target) {
+        return {ok: false, error: 'user_not_found'};
+    }
+    if (target.id === userId) {
+        return {ok: false, error: 'self_target'};
+    }
+
+    const done = await unblockUser(userId, target.id);
+    if (!done) {
+        return {ok: false, error: 'not_blocked'};
+    }
+    return {ok: true, info: 'unblocked', target: target.username};
 }
 
 // --- chat:history ---

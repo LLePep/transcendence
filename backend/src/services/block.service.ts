@@ -32,3 +32,24 @@ export async function isBlockedBetween(userA: string, userB: string): Promise<bo
     });
     return count > 0;
 }
+
+export async function blockUser(blockerId: string, targetId: string): Promise<boolean> {
+    const existing = await prisma.friendship.findUnique({
+        where: {requesterId_addresseeId: {requesterId: blockerId, addresseeId: targetId}},
+    });
+    if (existing && existing.status === 'BLOCKED') {
+        return false;
+    }
+
+    await prisma.friendship.create({
+        data: {requesterId: blockerId, addresseeId: targetId, status: 'BLOCKED'},
+    });
+    return true;
+}
+
+export async function unblockUser(blockerId: string, targetId: string): Promise<boolean> {
+    const result = await prisma.friendship.deleteMany({
+        where: {requesterId: blockerId, addresseeId: targetId, status: 'BLOCKED'},
+    });
+    return result.count > 0;
+}
