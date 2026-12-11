@@ -41,9 +41,20 @@ export async function blockUser(blockerId: string, targetId: string): Promise<bo
         return false;
     }
 
-    await prisma.friendship.create({
-        data: {requesterId: blockerId, addresseeId: targetId, status: 'BLOCKED'},
-    });
+    await prisma.$transaction([
+        prisma.friendship.deleteMany({
+            where: {
+                status: {not: 'BLOCKED'},
+                OR: [
+                    {requesterId: blockerId, addresseeId: targetId},
+                    {requesterId: targetId, addresseeId: blockerId},
+                ],
+            },
+        }),
+        prisma.friendship.create({
+            data: {requesterId: blockerId, addresseeId: targetId, status: 'BLOCKED'},
+        }),
+    ]);
     return true;
 }
 
