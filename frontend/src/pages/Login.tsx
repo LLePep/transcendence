@@ -354,6 +354,7 @@ export const Login: FC = () => {
             </label>
             <input
               type="text"
+              dir="auto"
               required
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}

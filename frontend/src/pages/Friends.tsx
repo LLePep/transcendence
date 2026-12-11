@@ -432,7 +432,7 @@ export const Friends: FC = () => {
               {isSending ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
               ) : (
-                <Send className="w-4 h-4" />
+                <Send className="w-4 h-4 rtl:-scale-x-100" />
               )}
               <span>{isSending ? t('friends.sending') : t('friends.sendRequest')}</span>
             </button>

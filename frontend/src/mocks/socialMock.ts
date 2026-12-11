@@ -36,5 +36,3 @@ export function getMockOnlinePlayers(): OnlinePlayer[] {
     },
   ];
 }
-
-export const MOCK_ONLINE_PLAYERS: OnlinePlayer[] = getMockOnlinePlayers();

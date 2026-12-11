@@ -18,7 +18,7 @@ interface DropdownLayout {
 }
 
 export const NotificationBell: FC = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { isAuthenticated } = useAuth();
 
   const [isOpen, setIsOpen] = useState(false);
@@ -300,7 +300,7 @@ export const NotificationBell: FC = () => {
                           })}
                         </Link>
                         <p className="text-[11px] text-slate-500 mt-0.5">
-                          {new Date(req.createdAt).toLocaleString()}
+                          {new Date(req.createdAt).toLocaleString(i18n.language)}
                         </p>
 
                         <div className="flex flex-wrap items-center gap-1.5 mt-2.5">

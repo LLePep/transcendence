@@ -3,9 +3,10 @@ import type { MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { friendsService } from '../services/friendsService';
 import { translateApiError } from '../utils/authError';
-import type {
-  ContextMenuPosition,
-  ContextMenuTarget,
+import {
+  PLAYER_MENU_WIDTH,
+  type ContextMenuPosition,
+  type ContextMenuTarget,
 } from '../components/common/PlayerContextMenu';
 
 interface UsePlayerContextMenuOptions {
@@ -51,8 +52,12 @@ export function usePlayerContextMenu({
         return;
       }
       const rect = e.currentTarget.getBoundingClientRect();
+      const isRtl = typeof document !== 'undefined' && document.documentElement.dir === 'rtl';
       setMenuTarget(target);
-      setMenuPos({ x: rect.left, y: rect.bottom + 4 });
+      setMenuPos({
+        x: isRtl ? rect.left : rect.right - PLAYER_MENU_WIDTH,
+        y: rect.bottom + 4,
+      });
     },
     [menuTarget?.id, closeMenu]
   );

@@ -287,6 +287,7 @@ export const Profile: FC = () => {
               {isEditingBio ? (
                 <form onSubmit={saveBio} className="space-y-2">
                   <textarea
+                    dir="auto"
                     value={bioText}
                     onChange={(e) => setBioText(e.target.value)}
                     maxLength={160}

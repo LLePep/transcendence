@@ -27,6 +27,9 @@ export interface ContextMenuTarget {
   username: string;
 }
 
+export const PLAYER_MENU_WIDTH = 230;
+const PLAYER_MENU_HEIGHT = 250;
+
 export interface ContextMenuPosition {
   x: number;
   y: number;
@@ -93,15 +96,13 @@ export const PlayerContextMenu: FC<PlayerContextMenuProps> = ({
   if (!target || !position || typeof document === 'undefined') return null;
 
   // Clamp coordinates so the menu remains visible inside the viewport
-  const menuWidth = 230;
-  const menuHeight = 250;
   const clampedX =
     typeof window !== 'undefined'
-      ? Math.min(position.x, Math.max(8, window.innerWidth - menuWidth - 8))
+      ? Math.max(8, Math.min(position.x, window.innerWidth - PLAYER_MENU_WIDTH - 8))
       : position.x;
   const clampedY =
     typeof window !== 'undefined'
-      ? Math.min(position.y, Math.max(8, window.innerHeight - menuHeight - 8))
+      ? Math.max(8, Math.min(position.y, window.innerHeight - PLAYER_MENU_HEIGHT - 8))
       : position.y;
 
   return createPortal(
