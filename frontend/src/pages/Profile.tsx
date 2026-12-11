@@ -314,7 +314,7 @@ export const Profile: FC = () => {
                 </form>
               ) : (
                 <div className="flex items-start gap-2 group">
-                  <p className="text-xs sm:text-sm text-slate-300 italic">
+                  <p dir="auto" className="text-xs sm:text-sm text-slate-300 italic">
                     {user.bio ? `« ${user.bio} »` : t('profile.noBio')}
                   </p>
                   <button

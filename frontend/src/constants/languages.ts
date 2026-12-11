@@ -13,6 +13,12 @@ export const SUPPORTED_LANGUAGES: LanguageOption[] = [
     dir: 'rtl',
     flag: '🇸🇦',
   },
+  {
+    code: 'en',
+    nativeName: 'English (RTL)',
+    dir: 'rtl',
+    flag: '🇬🇧',
+  },
 ];
 
 export const DEFAULT_LANGUAGE = 'fr';

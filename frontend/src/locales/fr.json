@@ -1,4 +1,7 @@
 {
+  "meta": {
+    "title": "TRANSCENDENCE — Battle Royale Arena"
+  },
   "common": {
     "playNow": "Jouer maintenant",
     "loading": "Chargement...",
@@ -452,5 +455,10 @@
       "requestAlreadyAccepted": "Cette demande d'ami a déjà été acceptée.",
       "friendshipNotFound": "Amitié ou demande introuvable."
     }
+  },
+  "mocks": {
+    "waitingMatch": "En attente de match",
+    "inBattle": "En combat d'arène Battle Royale",
+    "soloTraining": "Entraînement Solo"
   }
 }

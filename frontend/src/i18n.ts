@@ -2,6 +2,7 @@ import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import frTranslation from './locales/fr.json';
 import arTranslation from './locales/ar.json';
+import enRtlTranslation from './locales/en.rtl.json';
 import {
   DEFAULT_LANGUAGE,
   STORAGE_LANG_KEY,
@@ -24,6 +25,9 @@ export function applyDocumentLanguage(langCode: string): void {
   const dir = getLanguageDirection(langCode);
   document.documentElement.lang = langCode;
   document.documentElement.dir = dir;
+  if (i18n.isInitialized) {
+    document.title = i18n.t('meta.title');
+  }
 }
 
 // Retrieve previously saved language or fall back to default
@@ -53,6 +57,9 @@ i18n
       ar: {
         translation: arTranslation,
       },
+      en: {
+        translation: enRtlTranslation,
+      },
     },
     lng: initialLanguage,
     fallbackLng: DEFAULT_LANGUAGE,
@@ -60,6 +67,8 @@ i18n
       escapeValue: false, // React already safeguards against XSS
     },
   });
+
+document.title = i18n.t('meta.title');
 
 // Listen to language changes to persist and update HTML attributes
 i18n.on('languageChanged', (lng: string) => {

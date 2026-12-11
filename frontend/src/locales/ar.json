@@ -1,4 +1,7 @@
 {
+  "meta": {
+    "title": "TRANSCENDENCE — ساحة الباتل رويال"
+  },
   "common": {
     "playNow": "العب الآن",
     "loading": "جاري التحميل...",
@@ -452,5 +455,10 @@
       "requestAlreadyAccepted": "تم قبول طلب الصداقة هذا بالفعل.",
       "friendshipNotFound": "الصداقة أو الطلب غير موجود."
     }
+  },
+  "mocks": {
+    "waitingMatch": "في انتظار مباراة",
+    "inBattle": "في قتال بساحة الباتل رويال",
+    "soloTraining": "تدريب فردي"
   }
 }
