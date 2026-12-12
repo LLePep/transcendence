@@ -1,6 +1,9 @@
 import {io, type Socket} from 'socket.io-client';
 import type {HistoryResult, SendResult} from '../types/chat';
 
+// Max time to wait for the server answer
+const TIMEOUT_MS = 5000;
+
 // Connect to the /chat namespace with the JWT
 function connect(token: string): Socket {
     return io('/chat', {
@@ -10,14 +13,22 @@ function connect(token: string): Socket {
 }
 
 async function send(socket: Socket, text: string): Promise<SendResult> {
-    return socket.emitWithAck('chat:send', text);
+    try {
+        return await socket.timeout(TIMEOUT_MS).emitWithAck('chat:send', text);
+    } catch {
+        return {ok: false, error: 'internal'};
+    }
 }
 
 /**
  * otherUserId = null for the global channel or the id of the other player.
  */
 async function getHistory(socket: Socket, otherUserId: string | null): Promise<HistoryResult> {
-    return socket.emitWithAck('chat:history', {userId: otherUserId});
+    try {
+        return await socket.timeout(TIMEOUT_MS).emitWithAck('chat:history', {userId: otherUserId});
+    } catch {
+        return {ok: false, error: 'internal'};
+    }
 }
 
 export const chatService = {
