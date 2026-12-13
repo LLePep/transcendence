@@ -1,0 +1,10 @@
+import type { Socket } from "socket.io";
+import type { MatchManager } from "./manager.js";
+
+export function registerGameHandlers(socket: Socket, manager: MatchManager): void {
+    socket.on("queue:join", () => manager.joinQueue(socket));
+    socket.on("queue:leave", () => manager.leaveQueue(socket.id));
+    socket.on("attack", () => manager.handleAttack(socket.id));
+    socket.on("input", (data: unknown) => manager.handleInput(socket.id, data));
+    socket.on("disconnect", () => manager.handleDisconnect(socket.id));
+}

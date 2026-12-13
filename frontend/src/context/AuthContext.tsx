@@ -8,6 +8,7 @@ import {
 import type { FC, ReactNode } from 'react';
 import { authService } from '../services/authService';
 import { userService } from '../services/userService';
+import { presenceService } from '../services/presenceService';
 import type {
   User,
   AuthResponse,
@@ -75,7 +76,17 @@ export const AuthProvider: FC<{ children: ReactNode }> = ({ children }) => {
     void Promise.resolve().then(() => refreshUser());
   }, [refreshUser]);
 
+  // Keep real-time WebSocket presence synchronized with authenticated session
+  useEffect(() => {
+    if (user && token) {
+      presenceService.connect(token);
+    } else if (!isLoading) {
+      presenceService.disconnect();
+    }
+  }, [user, token, isLoading]);
+
   const clearLocalSession = () => {
+    presenceService.disconnect();
     authService.clearLocalSession();
     setUser(null);
     setToken(null);
@@ -148,6 +159,7 @@ export const AuthProvider: FC<{ children: ReactNode }> = ({ children }) => {
   };
 
   const logout = () => {
+    presenceService.disconnect();
     authService.logout();
     setUser(null);
     setToken(null);
