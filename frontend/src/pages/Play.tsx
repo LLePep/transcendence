@@ -16,6 +16,7 @@ export const Play: FC = () => {
       parent: containerRef.current!,
       width: ARENA_WIDTH,
       height: ARENA_HEIGHT,
+      pixelArt: true,
       backgroundColor: "#00000000",
       scene: [GameScene],
     });
