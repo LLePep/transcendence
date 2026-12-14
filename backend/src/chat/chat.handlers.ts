@@ -1,5 +1,12 @@
 import type {Namespace} from 'socket.io';
-import {findUserById, findUserByUsername, getGlobalHistory, getPrivateHistory, saveMessage} from '../services/chat.service.js';
+import {
+    findUserById,
+    findUserByUsername,
+    getChatProfile,
+    getGlobalHistory,
+    getPrivateHistory,
+    saveMessage,
+} from '../services/chat.service.js';
 import {blockUser, getBlockedUserIds, isBlockedBetween, unblockUser} from '../services/block.service.js';
 import {historyPayloadSchema, sendPayloadSchema} from './chat.schema.js';
 import {parseChatCommand} from './parseCommand.js';
@@ -46,8 +53,8 @@ export async function handleSend(chat: Namespace, userId: string, payload: unkno
             return unblock(userId, command.target);
         case 'invite':
             return invite(chat, userId, command.target);
-        default:
-            return {ok: false, error: 'unknown_command'};
+        case 'profile':
+            return showProfile(command.target);
     }
 }
 
@@ -141,6 +148,19 @@ async function invite(chat: Namespace, userId: string, username: string): Promis
     chat.to(userRoom(target.id)).emit('chat:invite', {from: sender});
 
     return {ok: true, info: 'invite_sent', target: target.username};
+}
+
+// /profile <username>
+async function showProfile(username: string): Promise<SendResult> {
+    const user = await findUserByUsername(username);
+    if (!user) {
+        return {ok: false, error: 'user_not_found'};
+    }
+    const profile = await getChatProfile(user.id);
+    if (!profile) {
+        return {ok: false, error: 'user_not_found'};
+    }
+    return {ok: true, profile};
 }
 
 // --- chat:history ---

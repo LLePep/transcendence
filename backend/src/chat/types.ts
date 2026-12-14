@@ -21,6 +21,16 @@ export interface ChatMessageDto {
     recipient: ChatUser | null; // null = global chat
 }
 
+// Answer of the /profile command
+export interface ChatProfile extends ChatUser {
+    bio: string | null;
+    status: string;
+    level: number;
+    rating: number;
+    wins: number;
+    losses: number;
+}
+
 // chat.errors.<ChatErrorCode> in front
 export type ChatErrorCode =
     | 'not_text'
@@ -43,7 +53,8 @@ export type ChatInfoCode = 'blocked' | 'unblocked' | 'invite_sent';
 export type SendResult =
     | { ok: false; error: ChatErrorCode }
     | { ok: true } // message sent
-    | { ok: true; info: ChatInfoCode; target: string }; // /block, /unblock, /invite
+    | { ok: true; info: ChatInfoCode; target: string } // /block, /unblock, /invite
+    | { ok: true; profile: ChatProfile }; // /profile
 
 export type HistoryResult =
     | { ok: false; error: ChatErrorCode }

@@ -1,6 +1,6 @@
 import {prisma} from '../db.js';
 import {HISTORY_LIMIT} from '../chat/validate.js';
-import type {ChatMessageDto, ChatUser} from '../chat/types.js';
+import type {ChatMessageDto, ChatProfile, ChatUser} from '../chat/types.js';
 
 const userFields = {id: true, username: true, avatarUrl: true};
 
@@ -79,4 +79,26 @@ export async function findUserByUsername(username: string): Promise<ChatUser | n
 
 export async function findUserById(id: string): Promise<ChatUser | null> {
     return prisma.user.findUnique({where: {id}, select: userFields});
+}
+
+// Public info shown by the /profile command
+export async function getChatProfile(userId: string): Promise<ChatProfile | null> {
+    const user = await prisma.user.findUnique({
+        where: {id: userId},
+        select: {...userFields, bio: true, status: true, stats: true},
+    });
+    if (!user) {
+        return null;
+    }
+    return {
+        id: user.id,
+        username: user.username,
+        avatarUrl: user.avatarUrl,
+        bio: user.bio,
+        status: user.status,
+        level: user.stats?.level ?? 1,
+        rating: user.stats?.rating ?? 1000,
+        wins: user.stats?.wins ?? 0,
+        losses: user.stats?.losses ?? 0,
+    };
 }
