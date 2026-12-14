@@ -493,7 +493,7 @@ usersRouter.delete('/me', authenticateToken, async (req: AuthenticatedRequest, r
     await prisma.$transaction(async (tx) => {
       await tx.matchParticipant.updateMany({
         where: { userId },
-        data: { username: 'Joueur supprimé' },
+        data: { username: 'Deleted player' },
       });
       await tx.user.deleteMany({ where: { id: userId } });
     });

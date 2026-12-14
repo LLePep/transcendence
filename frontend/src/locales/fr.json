@@ -466,6 +466,7 @@
     "scoreCount": "{{count}} pts",
     "against": "Contre : {{opponents}}",
     "soloOrBots": "Arène / IA",
+    "deletedPlayer": "Joueur supprimé",
     "achievements": {
       "FIRST_GAME": {
         "title": "Premiers Pas",
@@ -555,10 +556,5 @@
       "alreadyBlocked": "Ce joueur est déjà bloqué.",
       "blockNotFound": "Joueur bloqué introuvable."
     }
-  },
-  "mocks": {
-    "waitingMatch": "En attente de match",
-    "inBattle": "En combat d'arène Battle Royale",
-    "soloTraining": "Entraînement Solo"
   }
 }

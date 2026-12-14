@@ -166,7 +166,7 @@ friendsRouter.get('/online', authenticateToken, async (req: AuthenticatedRequest
         username: friendData.username,
         avatarUrl: friendData.avatarUrl,
         status: statusMap[friendData.status] || 'online',
-        currentActivity: friendData.status === 'IN_GAME' ? 'En partie' : 'En ligne',
+        currentActivity: friendData.status === 'IN_GAME' ? 'IN_GAME' : 'ONLINE',
         elo: friendData.stats?.rating ?? 1000
       };
     });

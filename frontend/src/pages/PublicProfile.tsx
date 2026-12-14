@@ -633,7 +633,14 @@ export const PublicProfile: FC = () => {
                     ? t('publicProfile.resultLoss')
                     : t('publicProfile.resultDraw');
 
-                const opponentNames = match.opponents.map((o) => o.username).join(', ');
+                const opponentNames = match.opponents
+                  .map((o) =>
+                    o.userId === null &&
+                    (o.username === 'Deleted player' || o.username === 'Joueur supprimé')
+                      ? t('publicProfile.deletedPlayer')
+                      : o.username
+                  )
+                  .join(', ');
 
                 return (
                   <div

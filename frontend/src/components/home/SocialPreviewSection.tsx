@@ -146,6 +146,19 @@ export const SocialPreviewSection: FC = () => {
     }
   };
 
+  const formatActivity = (activity: string) => {
+    switch (activity) {
+      case 'IN_GAME':
+      case 'En partie':
+        return t('common.inGame');
+      case 'ONLINE':
+      case 'En ligne':
+        return t('common.online');
+      default:
+        return activity;
+    }
+  };
+
   return (
     <section className="py-10 text-start">
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
@@ -350,7 +363,7 @@ export const SocialPreviewSection: FC = () => {
                           </div>
                           {player.currentActivity && (
                             <span className="text-xs text-slate-400">
-                              {player.currentActivity}
+                              {formatActivity(player.currentActivity)}
                             </span>
                           )}
                         </div>

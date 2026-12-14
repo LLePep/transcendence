@@ -466,6 +466,7 @@
     "scoreCount": "{{count}} ن",
     "against": "ضد: {{opponents}}",
     "soloOrBots": "الساحة / الذكاء الاصطناعي",
+    "deletedPlayer": "لاعب محذوف",
     "achievements": {
       "FIRST_GAME": {
         "title": "الخطوات الأولى",
@@ -555,10 +556,5 @@
       "alreadyBlocked": "هذا اللاعب محظور بالفعل.",
       "blockNotFound": "اللاعب المحظور غير موجود."
     }
-  },
-  "mocks": {
-    "waitingMatch": "في انتظار مباراة",
-    "inBattle": "في قتال بساحة الباتل رويال",
-    "soloTraining": "تدريب فردي"
   }
 }
