@@ -40,6 +40,7 @@ export type ChatErrorCode =
     | 'unknown_command'
     | 'missing_target'
     | 'missing_text'
+    | 'rate_limited'
     | 'user_not_found'
     | 'self_target'
     | 'blocked'

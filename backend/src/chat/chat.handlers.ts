@@ -1,4 +1,5 @@
 import type {Namespace} from 'socket.io';
+import {recordAttempt} from '../utils/rateLimit.js';
 import {
     findUserById,
     findUserByUsername,
@@ -13,6 +14,10 @@ import {historyPayloadSchema, sendPayloadSchema} from './chat.schema.js';
 import {parseChatCommand} from './parseCommand.js';
 import {validateMessageText} from './validate.js';
 import type {ChatErrorCode, ChatUser, ConversationsResult, HistoryResult, SendResult} from './types.js';
+
+// Anti spam: max 10 messages / commands every 10 seconds
+const RATE_LIMIT_MAX = 10;
+const RATE_LIMIT_WINDOW_MS = 10_000;
 
 // Every tab of a player joins this room so we can send to all of them
 export function userRoom(userId: string): string {
@@ -34,6 +39,11 @@ async function findTarget(userId: string, username: string): Promise<ChatUser | 
 // --- chat:send ---
 
 export async function handleSend(chat: Namespace, userId: string, payload: unknown): Promise<SendResult> {
+    const rate = recordAttempt(`chat:${userId}`, RATE_LIMIT_MAX, RATE_LIMIT_WINDOW_MS);
+    if (rate.limited) {
+        return {ok: false, error: 'rate_limited'};
+    }
+
     const parsed = sendPayloadSchema.safeParse(payload);
     if (!parsed.success) {
         return {ok: false, error: parsed.error.issues[0].message as ChatErrorCode};
