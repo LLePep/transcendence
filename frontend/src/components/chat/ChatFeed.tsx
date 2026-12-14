@@ -1,10 +1,11 @@
 import {useEffect, useRef} from 'react';
 import type {FC} from 'react';
 import {useTranslation} from 'react-i18next';
-import type {ChatMessage} from '../../types/chat';
+import type {ChatItem} from '../../types/chat';
+import {ChatNoticeLine} from './ChatNoticeLine';
 
 interface ChatFeedProps {
-    messages: ChatMessage[];
+    items: ChatItem[];
     myId: string;
     emptyText: string;
 }
@@ -13,24 +14,33 @@ function formatTime(isoDate: string): string {
     return new Date(isoDate).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
 }
 
-export const ChatFeed: FC<ChatFeedProps> = ({messages, myId, emptyText}) => {
+export const ChatFeed: FC<ChatFeedProps> = ({items, myId, emptyText}) => {
     const {t} = useTranslation();
     const bottomRef = useRef<HTMLLIElement>(null);
 
     useEffect(() => {
         bottomRef.current?.scrollIntoView({behavior: 'smooth'});
-    }, [messages]);
+    }, [items]);
 
-    if (messages.length === 0) {
+    if (items.length === 0) {
         return <p className="text-sm text-slate-500">{emptyText}</p>;
     }
 
     return (
         <ul className="flex flex-col gap-2">
-            {messages.map((message) => {
+            {items.map((item) => {
+                if (item.type === 'notice') {
+                    return (
+                        <li key={item.id}>
+                            <ChatNoticeLine notice={item.notice}/>
+                        </li>
+                    );
+                }
+
+                const message = item.message;
                 const isMine = message.sender.id === myId;
                 return (
-                    <li key={message.id} className="flex items-start gap-2 text-sm">
+                    <li key={item.id} className="flex items-start gap-2 text-sm">
                         <img src={message.sender.avatarUrl} alt="" className="w-7 h-7 rounded-full object-cover shrink-0"/>
                         <div className="min-w-0">
                             <div className="flex items-baseline gap-2">

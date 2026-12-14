@@ -29,11 +29,10 @@ const ChatRoom: FC<{ token: string; myId: string }> = ({token, myId}) => {
             </header>
 
             <div className="flex-1 overflow-y-auto p-4">
-                <ChatFeed messages={chat.messages} myId={myId} emptyText={t('chat.emptyGlobal')}/>
+                <ChatFeed items={chat.items} myId={myId} emptyText={t('chat.emptyGlobal')}/>
             </div>
 
             <form onSubmit={handleSubmit} className="border-t border-slate-800 p-3">
-                {chat.error && <p className="mb-2 text-xs text-red-400">{t(`chat.errors.${chat.error}`)}</p>}
                 <div className="flex gap-2">
                     <input
                         value={input}

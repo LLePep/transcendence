@@ -415,6 +415,11 @@
       "offline": "Ce joueur n'est pas connecté au chat.",
       "invalid_payload": "Requête invalide.",
       "internal": "Une erreur est survenue, réessayez."
+    },
+    "info": {
+      "blocked": "{{target}} est maintenant bloqué.",
+      "unblocked": "{{target}} n'est plus bloqué.",
+      "invite_sent": "Invitation envoyée à {{target}}."
     }
   }
 }

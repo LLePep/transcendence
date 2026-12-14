@@ -1,14 +1,20 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import type {Socket} from 'socket.io-client';
 import {chatService} from '../services/chatService';
-import type {ChatErrorCode, ChatMessage, ChatStatus} from '../types/chat';
+import type {ChatItem, ChatMessage, ChatNotice, ChatStatus} from '../types/chat';
 
 export function useChat(token: string) {
     const [status, setStatus] = useState<ChatStatus>('connecting');
-    const [messages, setMessages] = useState<ChatMessage[]>([]);
-    const [error, setError] = useState<ChatErrorCode | null>(null);
+    const [items, setItems] = useState<ChatItem[]>([]);
 
     const socketRef = useRef<Socket | null>(null);
+    const noticeCounterRef = useRef(0);
+
+    const addNotice = useCallback((notice: ChatNotice) => {
+        noticeCounterRef.current += 1;
+        const item: ChatItem = {type: 'notice', id: `notice-${noticeCounterRef.current}`, notice};
+        setItems((previous) => [...previous, item]);
+    }, []);
 
     const loadHistory = useCallback(async () => {
         const socket = socketRef.current;
@@ -16,10 +22,15 @@ export function useChat(token: string) {
 
         const result = await chatService.getHistory(socket, null);
         if (!result.ok) {
-            setError(result.error);
+            setItems([{type: 'notice', id: 'history-error', notice: {kind: 'error', code: result.error}}]);
             return;
         }
-        setMessages(result.messages);
+        const historyItems: ChatItem[] = result.messages.map((message) => ({
+            type: 'message',
+            id: message.id,
+            message,
+        }));
+        setItems(historyItems);
     }, []);
 
     useEffect(() => {
@@ -37,7 +48,7 @@ export function useChat(token: string) {
 
         socket.on('chat:message', (message: ChatMessage) => {
             if (message.recipient === null) {
-                setMessages((previous) => [...previous, message]);
+                setItems((previous) => [...previous, {type: 'message', id: message.id, message}]);
             }
         });
 
@@ -52,18 +63,20 @@ export function useChat(token: string) {
         if (!socket) return false;
 
         const result = await chatService.send(socket, text);
+
         if (!result.ok) {
-            setError(result.error);
+            addNotice({kind: 'error', code: result.error});
             return false;
         }
-        setError(null);
+        if ('info' in result) {
+            addNotice({kind: 'info', code: result.info, target: result.target});
+        }
         return true;
     }
 
     return {
         status,
-        messages,
-        error,
+        items,
         send,
     };
 }
