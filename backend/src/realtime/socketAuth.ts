@@ -7,79 +7,48 @@ export interface SocketUser {
   username: string;
 }
 
-function parseBearerOrRawToken(raw: unknown): string | null {
-  if (typeof raw !== 'string') {
-    return null;
-  }
+function extractToken(socket: Socket): string | null {
+  const raw = socket.handshake.auth?.token ?? socket.handshake.headers.authorization;
+  if (typeof raw !== 'string') return null;
+
   const trimmed = raw.trim();
-  if (!trimmed) {
-    return null;
-  }
   if (trimmed.startsWith('Bearer ')) {
-    const token = trimmed.slice(7).trim();
-    return token || null;
+    return trimmed.slice(7).trim() || null;
   }
-  return trimmed;
+  return trimmed || null;
 }
 
 /**
- * Extracts the JWT from Socket.IO handshake auth or Authorization header.
- */
-function extractSocketToken(socket: Socket): string | null {
-  const authToken = parseBearerOrRawToken(socket.handshake.auth?.token);
-  if (authToken) {
-    return authToken;
-  }
-  return parseBearerOrRawToken(socket.handshake.headers.authorization);
-}
-
-/**
- * Returns the authenticated user attached to a socket, or null if missing.
+ * Returns the authenticated player attached to a socket, or null.
  */
 export function getSocketUser(socket: Socket): SocketUser | null {
-  const data = socket.data as { user?: SocketUser } | undefined;
-  return data?.user ?? null;
+  return (socket.data as { user?: SocketUser }).user ?? null;
 }
 
 /**
- * Socket.IO middleware: rejects unauthenticated connections before they enter io.on('connection'),
- * verifies the JWT (rejecting temporary 2FA tokens), confirms the user exists in DB,
- * and attaches { userId, username } to socket.data.user.
+ * Authenticates Socket.IO connections with a valid JWT and stores { userId, username } on socket.data.user.
  */
 export async function socketAuthMiddleware(
   socket: Socket,
   next: (err?: Error) => void
 ): Promise<void> {
-  const token = extractSocketToken(socket);
-  if (!token) {
-    next(new Error('AUTH_NO_TOKEN'));
-    return;
-  }
+  const token = extractToken(socket);
+  if (!token) return next(new Error('AUTH_NO_TOKEN'));
 
   const decoded = verifyToken(token);
-  if (!decoded) {
-    next(new Error('AUTH_TOKEN_INVALID'));
-    return;
-  }
+  if (!decoded) return next(new Error('AUTH_TOKEN_INVALID'));
 
   try {
     const user = await prisma.user.findUnique({
       where: { id: decoded.userId },
       select: { id: true, username: true },
     });
+    if (!user) return next(new Error('AUTH_ACCOUNT_DELETED'));
 
-    if (!user) {
-      next(new Error('AUTH_ACCOUNT_DELETED'));
-      return;
-    }
-
-    (socket.data as { user?: SocketUser }).user = {
-      userId: user.id,
-      username: user.username,
-    };
+    socket.data.user = { userId: user.id, username: user.username };
     next();
   } catch (error) {
-    console.error('[SocketAuth] Failed to verify user in database:', error);
+    console.error('[SocketAuth] Database verification failed:', error);
     next(new Error('AUTH_FAILED'));
   }
 }

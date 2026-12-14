@@ -7,6 +7,7 @@ import {
   Trophy,
   MessageSquare,
   User as UserIcon,
+  Users,
   LogIn,
   UserPlus,
   LogOut,
@@ -17,6 +18,7 @@ import {
   ChevronDown,
 } from 'lucide-react';
 import { LanguageSwitcher } from '../common/LanguageSwitcher';
+import { NotificationBell } from './NotificationBell';
 import { useAuth } from '../../context/AuthContext';
 import type { NavItem } from '../../types/navigation';
 
@@ -127,105 +129,114 @@ export const Navbar: FC = () => {
             ))}
           </nav>
 
-          {/* Right Actions: LanguageSwitcher + Auth */}
-          <div className="hidden md:flex items-center gap-3">
+          {/* Right Actions: LanguageSwitcher + Notifications + Auth / Mobile Toggle */}
+          <div className="flex items-center gap-2 md:gap-3">
             <LanguageSwitcher />
+            {isAuthenticated && user && <NotificationBell />}
 
-            <div className="h-5 w-px bg-slate-800" aria-hidden="true" />
+            <div className="hidden md:block h-5 w-px bg-slate-800" aria-hidden="true" />
 
-            {isAuthenticated && user ? (
-              <div className="relative" ref={profileMenuRef}>
-                <button
-                  type="button"
-                  onClick={() => setProfileMenuOpen((prev) => !prev)}
-                  aria-expanded={profileMenuOpen}
-                  className="flex items-center gap-2.5 px-3 py-1.5 rounded-lg bg-slate-900/80 border border-slate-800 hover:border-cyan-500/40 transition-all text-sm group cursor-pointer"
-                >
-                  <div className="w-7 h-7 rounded-full bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center overflow-hidden text-cyan-300 font-bold text-xs">
-                    {user.avatarUrl ? (
-                      <img
-                        src={user.avatarUrl}
-                        alt={user.username}
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      user.username.charAt(0).toUpperCase()
-                    )}
-                  </div>
-                  <span className="font-semibold text-slate-200 group-hover:text-cyan-400 transition-colors">
-                    {user.username}
-                  </span>
-                  <ChevronDown
-                    className={`w-4 h-4 text-slate-400 transition-transform ${
-                      profileMenuOpen ? 'rotate-180' : ''
-                    }`}
-                    aria-hidden="true"
-                  />
-                </button>
+            <div className="hidden md:flex items-center">
+              {isAuthenticated && user ? (
+                <div className="relative" ref={profileMenuRef}>
+                  <button
+                    type="button"
+                    onClick={() => setProfileMenuOpen((prev) => !prev)}
+                    aria-expanded={profileMenuOpen}
+                    className="flex items-center gap-2.5 px-3 py-1.5 rounded-lg bg-slate-900/80 border border-slate-800 hover:border-cyan-500/40 transition-all text-sm group cursor-pointer"
+                  >
+                    <div className="w-7 h-7 rounded-full bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center overflow-hidden text-cyan-300 font-bold text-xs">
+                      {user.avatarUrl ? (
+                        <img
+                          src={user.avatarUrl}
+                          alt={user.username}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        user.username.charAt(0).toUpperCase()
+                      )}
+                    </div>
+                    <span className="font-semibold text-slate-200 group-hover:text-cyan-400 transition-colors">
+                      {user.username}
+                    </span>
+                    <ChevronDown
+                      className={`w-4 h-4 text-slate-400 transition-transform ${
+                        profileMenuOpen ? 'rotate-180' : ''
+                      }`}
+                      aria-hidden="true"
+                    />
+                  </button>
 
-                {profileMenuOpen && (
-                  <div className="absolute right-0 mt-2 w-52 rounded-xl bg-slate-900 border border-slate-800 shadow-2xl py-1.5 z-50 backdrop-blur-xl">
-                    <Link
-                      to="/profile"
-                      onClick={() => setProfileMenuOpen(false)}
-                      className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-200 hover:bg-slate-800/80 hover:text-cyan-400 transition-colors"
-                    >
-                      <UserIcon className="w-4 h-4" aria-hidden="true" />
-                      <span>{t('nav.profile')}</span>
-                    </Link>
+                  {profileMenuOpen && (
+                    <div className="absolute right-0 mt-2 w-52 rounded-xl bg-slate-900 border border-slate-800 shadow-2xl py-1.5 z-50 backdrop-blur-xl">
+                      <Link
+                        to="/profile"
+                        onClick={() => setProfileMenuOpen(false)}
+                        className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-200 hover:bg-slate-800/80 hover:text-cyan-400 transition-colors"
+                      >
+                        <UserIcon className="w-4 h-4" aria-hidden="true" />
+                        <span>{t('nav.profile')}</span>
+                      </Link>
 
-                    <Link
-                      to="/settings"
-                      onClick={() => setProfileMenuOpen(false)}
-                      className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-200 hover:bg-slate-800/80 hover:text-cyan-400 transition-colors"
-                    >
-                      <SettingsIcon className="w-4 h-4" aria-hidden="true" />
-                      <span>{t('nav.settings')}</span>
-                    </Link>
+                      <Link
+                        to="/friends"
+                        onClick={() => setProfileMenuOpen(false)}
+                        className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-200 hover:bg-slate-800/80 hover:text-cyan-400 transition-colors"
+                      >
+                        <Users className="w-4 h-4" aria-hidden="true" />
+                        <span>{t('nav.friends')}</span>
+                      </Link>
 
-                    <div className="my-1 border-t border-slate-800" />
+                      <Link
+                        to="/settings"
+                        onClick={() => setProfileMenuOpen(false)}
+                        className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-200 hover:bg-slate-800/80 hover:text-cyan-400 transition-colors"
+                      >
+                        <SettingsIcon className="w-4 h-4" aria-hidden="true" />
+                        <span>{t('nav.settings')}</span>
+                      </Link>
 
-                    <button
-                      type="button"
-                      onClick={handleLogout}
-                      className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-red-400 hover:bg-red-950/30 transition-colors cursor-pointer"
-                    >
-                      <LogOut className="w-4 h-4" aria-hidden="true" />
-                      <span>{t('auth.logout')}</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div className="flex items-center gap-2">
-                <Link
-                  to="/login"
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-900 rounded-lg transition-colors"
-                >
-                  <LogIn className="w-4 h-4" aria-hidden="true" />
-                  <span>{t('nav.login')}</span>
-                </Link>
+                      <div className="my-1 border-t border-slate-800" />
 
-                <Link
-                  to="/register"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-slate-950 bg-gradient-to-r from-cyan-400 to-sky-400 hover:from-cyan-300 hover:to-sky-300 rounded-lg shadow-md shadow-cyan-500/20 hover:shadow-cyan-500/30 transition-all cursor-pointer"
-                >
-                  <UserPlus className="w-4 h-4" aria-hidden="true" />
-                  <span>{t('nav.register')}</span>
-                </Link>
-              </div>
-            )}
-          </div>
+                      <button
+                        type="button"
+                        onClick={handleLogout}
+                        className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-red-400 hover:bg-red-950/30 transition-colors cursor-pointer"
+                      >
+                        <LogOut className="w-4 h-4" aria-hidden="true" />
+                        <span>{t('auth.logout')}</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <Link
+                    to="/login"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-900 rounded-lg transition-colors"
+                  >
+                    <LogIn className="w-4 h-4" aria-hidden="true" />
+                    <span>{t('nav.login')}</span>
+                  </Link>
 
-          {/* Mobile Right Bar: LanguageSwitcher + Menu Toggle */}
-          <div className="flex md:hidden items-center gap-2">
-            <LanguageSwitcher />
+                  <Link
+                    to="/register"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-slate-950 bg-gradient-to-r from-cyan-400 to-sky-400 hover:from-cyan-300 hover:to-sky-300 rounded-lg shadow-md shadow-cyan-500/20 hover:shadow-cyan-500/30 transition-all cursor-pointer"
+                  >
+                    <UserPlus className="w-4 h-4" aria-hidden="true" />
+                    <span>{t('nav.register')}</span>
+                  </Link>
+                </div>
+              )}
+            </div>
+
+            {/* Mobile Menu Toggle */}
             <button
               type="button"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
               aria-label={t('nav.toggleMenu')}
               aria-expanded={mobileMenuOpen}
-              className="p-2 text-slate-400 hover:text-white hover:bg-slate-900 rounded-lg transition-colors cursor-pointer"
+              className="md:hidden p-2 text-slate-400 hover:text-white hover:bg-slate-900 rounded-lg transition-colors cursor-pointer"
             >
               {mobileMenuOpen ? (
                 <X className="w-6 h-6" aria-hidden="true" />
@@ -292,6 +303,14 @@ export const Navbar: FC = () => {
                     )}
                   </div>
                   <span>{user.username}</span>
+                </Link>
+                <Link
+                  to="/friends"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-2 px-4 py-2.5 text-base font-medium text-slate-300 hover:text-white bg-slate-900/60 rounded-lg border border-slate-800"
+                >
+                  <Users className="w-5 h-5" aria-hidden="true" />
+                  <span>{t('nav.friends')}</span>
                 </Link>
                 <Link
                   to="/settings"
