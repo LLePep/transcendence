@@ -16,6 +16,10 @@
     overflow-x: hidden;
   }
 
+  html[dir="rtl"] {
+    --font-sans: 'Cairo', 'Noto Sans Arabic', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+
   html[dir="rtl"] body {
     font-family: 'Cairo', 'Noto Sans Arabic', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   }

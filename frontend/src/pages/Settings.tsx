@@ -578,6 +578,7 @@ export const Settings: FC = () => {
             <div className="flex flex-wrap items-center gap-3">
               <input
                 type="text"
+                dir="auto"
                 value={deleteConfirmText}
                 onChange={(e) => setDeleteConfirmText(e.target.value)}
                 placeholder={confirmWord}

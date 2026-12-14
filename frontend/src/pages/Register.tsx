@@ -133,6 +133,7 @@ export const Register: FC = () => {
             </label>
             <input
               type="text"
+              dir="auto"
               required
               value={username}
               onChange={(e) => setUsername(e.target.value)}

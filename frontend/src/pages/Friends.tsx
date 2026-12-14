@@ -418,6 +418,7 @@ export const Friends: FC = () => {
           <form onSubmit={handleSendRequest} className="flex flex-col sm:flex-row gap-3">
             <input
               type="text"
+              dir="auto"
               value={targetUsername}
               onChange={(e) => setTargetUsername(e.target.value)}
               placeholder={t('friends.addFriendPlaceholder')}
