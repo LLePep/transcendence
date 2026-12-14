@@ -71,15 +71,16 @@ export const createApp = (): Application => {
   // Centralized error handler (catches Multer upload errors cleanly as JSON)
   app.use((err: Error & { code?: string }, _req: Request, res: Response, _next: NextFunction) => {
     console.error('[Express Error]', err);
-    if (err.code === 'LIMIT_FILE_SIZE') {
-      res.status(400).json({ error: err.message, code: 'AVATAR_FILE_TOO_LARGE' });
+    const message = typeof err?.message === 'string' ? err.message : '';
+    if (err?.code === 'LIMIT_FILE_SIZE') {
+      res.status(400).json({ error: message || 'File too large.', code: 'AVATAR_FILE_TOO_LARGE' });
       return;
     }
-    if (err.message.includes('Invalid file format')) {
-      res.status(400).json({ error: err.message, code: 'AVATAR_INVALID_FORMAT' });
+    if (message.includes('Invalid file format')) {
+      res.status(400).json({ error: message, code: 'AVATAR_INVALID_FORMAT' });
       return;
     }
-    res.status(400).json({ error: err.message || 'Bad request.', code: 'BAD_REQUEST' });
+    res.status(400).json({ error: message || 'Bad request.', code: 'BAD_REQUEST' });
   });
 
   return app;
