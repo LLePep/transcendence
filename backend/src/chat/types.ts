@@ -4,6 +4,7 @@
 //
 // Server -> client:
 //   chat:message  (ChatMessageDto)
+//   chat:invite   ({ from: ChatUser })
 
 // Public info of a player
 export interface ChatUser {
@@ -33,15 +34,16 @@ export type ChatErrorCode =
     | 'blocked'
     | 'already_blocked'
     | 'not_blocked'
+    | 'offline'
     | 'internal';
 
 // chat.info.<ChatInfoCode> in the front
-export type ChatInfoCode = 'blocked' | 'unblocked';
+export type ChatInfoCode = 'blocked' | 'unblocked' | 'invite_sent';
 
 export type SendResult =
     | { ok: false; error: ChatErrorCode }
     | { ok: true } // message sent
-    | { ok: true; info: ChatInfoCode; target: string }; // /block, /unblock
+    | { ok: true; info: ChatInfoCode; target: string }; // /block, /unblock, /invite
 
 export type HistoryResult =
     | { ok: false; error: ChatErrorCode }

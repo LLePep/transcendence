@@ -76,3 +76,7 @@ export async function findUserByUsername(username: string): Promise<ChatUser | n
         select: userFields,
     });
 }
+
+export async function findUserById(id: string): Promise<ChatUser | null> {
+    return prisma.user.findUnique({where: {id}, select: userFields});
+}

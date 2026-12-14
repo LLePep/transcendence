@@ -1,5 +1,5 @@
 import type {Namespace} from 'socket.io';
-import {findUserByUsername, getGlobalHistory, getPrivateHistory, saveMessage} from '../services/chat.service.js';
+import {findUserById, findUserByUsername, getGlobalHistory, getPrivateHistory, saveMessage} from '../services/chat.service.js';
 import {blockUser, getBlockedUserIds, isBlockedBetween, unblockUser} from '../services/block.service.js';
 import {historyPayloadSchema, sendPayloadSchema} from './chat.schema.js';
 import {parseChatCommand} from './parseCommand.js';
@@ -44,6 +44,8 @@ export async function handleSend(chat: Namespace, userId: string, payload: unkno
             return block(userId, command.target);
         case 'unblock':
             return unblock(userId, command.target);
+        case 'invite':
+            return invite(chat, userId, command.target);
         default:
             return {ok: false, error: 'unknown_command'};
     }
@@ -118,6 +120,27 @@ async function unblock(userId: string, username: string): Promise<SendResult> {
         return {ok: false, error: 'not_blocked'};
     }
     return {ok: true, info: 'unblocked', target: target.username};
+}
+
+// /invite <username>
+async function invite(chat: Namespace, userId: string, username: string): Promise<SendResult> {
+    const target = await findTarget(userId, username);
+    if (typeof target === 'string') {
+        return {ok: false, error: target};
+    }
+    if (await isBlockedBetween(userId, target.id)) {
+        return {ok: false, error: 'blocked'};
+    }
+
+    const targetSockets = await chat.in(userRoom(target.id)).fetchSockets();
+    if (targetSockets.length === 0) {
+        return {ok: false, error: 'offline'};
+    }
+
+    const sender = await findUserById(userId);
+    chat.to(userRoom(target.id)).emit('chat:invite', {from: sender});
+
+    return {ok: true, info: 'invite_sent', target: target.username};
 }
 
 // --- chat:history ---
