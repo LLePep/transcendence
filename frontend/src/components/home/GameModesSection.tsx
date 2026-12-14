@@ -90,7 +90,7 @@ export const GameModesSection: FC = () => {
             >
               <span>{t(mode.actionKey)}</span>
               <ArrowRight
-                className="w-4 h-4 text-slate-400 group-hover:text-white group-hover:translate-x-1 rtl:group-hover:-translate-x-1 transition-transform"
+                className="w-4 h-4 text-slate-400 group-hover:text-white group-hover:translate-x-1 rtl:rotate-180 rtl:group-hover:-translate-x-1 transition-transform"
                 aria-hidden="true"
               />
             </Link>

@@ -133,6 +133,7 @@ export const Register: FC = () => {
             </label>
             <input
               type="text"
+              dir="auto"
               required
               value={username}
               onChange={(e) => setUsername(e.target.value)}
@@ -148,6 +149,7 @@ export const Register: FC = () => {
             </label>
             <input
               type="email"
+              dir="ltr"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -163,6 +165,7 @@ export const Register: FC = () => {
             </label>
             <input
               type="password"
+              dir="ltr"
               required
               minLength={6}
               maxLength={72}
@@ -205,7 +208,7 @@ export const Register: FC = () => {
             to="/"
             className="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-300 transition-colors"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
+            <ArrowLeft className="w-3.5 h-3.5 rtl:rotate-180" />
             <span>{t('common.backHome')}</span>
           </Link>
         </div>

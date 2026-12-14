@@ -83,6 +83,7 @@ export const ForgotPassword: FC = () => {
             </label>
             <input
               type="text"
+              dir="auto"
               required
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
@@ -112,7 +113,7 @@ export const ForgotPassword: FC = () => {
             to="/login"
             className="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-slate-200 transition-colors"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
             <span>{t('auth.verifyEmailBackLogin')}</span>
           </Link>
         </div>

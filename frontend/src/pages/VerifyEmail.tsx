@@ -150,6 +150,7 @@ export const VerifyEmail: FC = () => {
             </label>
             <input
               type="email"
+              dir="ltr"
               required
               value={email}
               onChange={(e) => setEmailInput(e.target.value)}
@@ -164,12 +165,13 @@ export const VerifyEmail: FC = () => {
             </label>
             <input
               type="text"
+              dir="ltr"
               inputMode="numeric"
               maxLength={6}
               required
               value={code}
               onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-              placeholder="123456"
+              placeholder={t('settings.codePlaceholder')}
               className="w-full px-4 py-3 rounded-xl bg-slate-950/60 border border-slate-800 text-slate-100 placeholder-slate-500 text-center text-2xl font-bold tracking-[0.4em] focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition-colors"
             />
           </div>
@@ -208,7 +210,7 @@ export const VerifyEmail: FC = () => {
             to="/login"
             className="inline-flex items-center gap-2 text-slate-400 hover:text-slate-200 transition-colors"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
             {t('auth.verifyEmailBackLogin')}
           </Link>
         </div>
