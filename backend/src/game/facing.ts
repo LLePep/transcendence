@@ -19,3 +19,12 @@ export function facingTowards(from: Vec2, to: Vec2): Vec2 {
         return { x: 1, y: 0 };
     return { x: dx / length, y: dy / length };
 }
+
+export function facingFromAim(from: Vec2, aim: Vec2, current: Vec2): Vec2 {
+    const dx = aim.x - from.x;
+    const dy = aim.y - from.y;
+    const length = Math.hypot(dx, dy);
+    if (length < 1e-9)
+        return current;
+    return { x: dx / length, y: dy / length };
+}

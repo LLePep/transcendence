@@ -3,7 +3,7 @@ import { stepEntity } from "../shared/movement.js";
 import type { MoveInputLike } from "../shared/movement.js";
 import { applyHits, collectEliminations, resolveAttacks } from "./combat.js";
 import { COUNTDOWN_TICKS, MAX_HP, MAX_ROUNDS, MATCH_MIN_PLAYERS, ROUNDS_TO_WIN, SPAWN_POINTS } from "./constants.js";
-import { facingFromInput, facingTowards } from "./facing.js";
+import { facingFromAim, facingFromInput, facingTowards } from "./facing.js";
 import { buildMatchResult, checkMatchEnd, rankSurvivors } from "./outcome.js";
 import { endRound, isSeriesOver, rankSeries, startNextRound } from "./rounds.js";
 import type { EliminationEvent, Fighter, MatchState, PlayerSeat, StatePlayer, TickEvents, Vec2 } from "./types.js";
@@ -37,6 +37,7 @@ export function createMatch(id: string, seats: PlayerSeat[]): MatchState {
             eliminatedAtTick: null,
             placement: null,
             forfeited: false,
+            aim: null,
         });
     }
     return {
@@ -62,6 +63,15 @@ export function setInput(match: MatchState, playerId: string, input: MoveInputLi
     if (!f || !f.alive)
         return;
     f.input = input;
+}
+
+export function setAim(match: MatchState, playerId: string, point: Vec2): void {
+    const f = match.fighters.get(playerId);
+    if (match.phase === "ended")
+        return;
+    if (!f || !f.alive)
+        return;
+    f.aim = point;
 }
 
 export function requestAttack(match: MatchState, playerId: string): void {
@@ -136,8 +146,11 @@ export function stepMatch(match: MatchState): TickEvents {
         for (const f of match.fighters.values()) {
             if (!f.alive)
                 continue;
-            f.facing = facingFromInput(f.input, f.facing);
             stepEntity(f, f.input, 1 / TICK_RATE);
+            if (f.aim)
+                f.facing = facingFromAim(f, f.aim, f.facing);
+            else
+                f.facing = facingFromInput(f.input, f.facing);
         }
         events.hits = applyHits(match.fighters, resolveAttacks(match.fighters, match.tick));
         events.eliminations = collectEliminations(match.fighters, events.hits, match.tick);

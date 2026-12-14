@@ -17,6 +17,7 @@ export interface Fighter extends EntityState {
     eliminatedAtTick:number|null;
     placement:number | null;
     forfeited: boolean;
+    aim: Vec2 | null;
 }
 
 export type MatchPhase = "waiting" | "countdown" | "playing" | "ended" | "round_end";

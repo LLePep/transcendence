@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import type { Server, Socket } from "socket.io";
 import { COUNTDOWN_TICKS, MATCH_MAX_PLAYERS, MATCH_MIN_PLAYERS, RECONNECT_GRACE_TICKS } from "./constants.js";
-import { createMatch, forfeit, requestAttack, setInput, snapshotState, stepMatch } from "./match.js";
+import { createMatch, forfeit, requestAttack, setAim, setInput, snapshotState, stepMatch } from "./match.js";
 import { onMatchEnd } from "./onMatchEnd.js";
-import { sanitizeInput } from "./input.js";
+import { sanitizeAim, sanitizeInput } from "./input.js";
 import type { MatchResult, MatchState, PlayerSeat } from "./types.js";
 
 export class MatchManager {
@@ -99,6 +99,15 @@ export class MatchManager {
         if (!match)
             return;
         setInput(match, this.players.get(socketId)!, sanitizeInput(data));
+    }
+    handleAim(socketId: string, data: unknown): void {
+        const match = this.matchOf(socketId);
+        if (!match)
+            return;
+        const point = sanitizeAim(data);
+        if (!point)
+            return;
+        setAim(match, this.players.get(socketId)!, point);
     }
     handleAttack(socketId: string): void {
         const match = this.matchOf(socketId);
