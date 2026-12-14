@@ -1,6 +1,7 @@
 // Client -> server:
 //   chat:send -> SendResult
 //   chat:history -> HistoryResult
+//   chat:conversations -> ConversationsResult
 //
 // Server -> client:
 //   chat:message  (ChatMessageDto)
@@ -59,3 +60,7 @@ export type SendResult =
 export type HistoryResult =
     | { ok: false; error: ChatErrorCode }
     | { ok: true; messages: ChatMessageDto[] };
+
+export type ConversationsResult =
+    | { ok: false; error: ChatErrorCode }
+    | { ok: true; users: ChatUser[] };

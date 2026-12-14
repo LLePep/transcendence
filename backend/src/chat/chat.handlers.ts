@@ -3,6 +3,7 @@ import {
     findUserById,
     findUserByUsername,
     getChatProfile,
+    getConversationUsers,
     getGlobalHistory,
     getPrivateHistory,
     saveMessage,
@@ -11,7 +12,7 @@ import {blockUser, getBlockedUserIds, isBlockedBetween, unblockUser} from '../se
 import {historyPayloadSchema, sendPayloadSchema} from './chat.schema.js';
 import {parseChatCommand} from './parseCommand.js';
 import {validateMessageText} from './validate.js';
-import type {ChatErrorCode, ChatUser, HistoryResult, SendResult} from './types.js';
+import type {ChatErrorCode, ChatUser, ConversationsResult, HistoryResult, SendResult} from './types.js';
 
 // Every tab of a player joins this room so we can send to all of them
 export function userRoom(userId: string): string {
@@ -183,4 +184,12 @@ export async function handleHistory(userId: string, payload: unknown): Promise<H
     }
     const messages = await getPrivateHistory(userId, otherId);
     return {ok: true, messages};
+}
+
+// --- chat:conversations ---
+
+export async function handleConversations(userId: string): Promise<ConversationsResult> {
+    const blockedIds = await getBlockedUserIds(userId);
+    const users = await getConversationUsers(userId, blockedIds);
+    return {ok: true, users};
 }

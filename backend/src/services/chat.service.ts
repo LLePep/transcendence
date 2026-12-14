@@ -69,6 +69,31 @@ export async function getPrivateHistory(userId: string, otherId: string): Promis
     return rows.reverse().map(toDto);
 }
 
+/**
+ * Players userId already had a private conversation with, most recent in first
+ */
+export async function getConversationUsers(userId: string, hiddenUserIds: string[]): Promise<ChatUser[]> {
+    const rows = await prisma.chatMessage.findMany({
+        where: {
+            recipientId: {not: null},
+            OR: [{senderId: userId}, {recipientId: userId}],
+        },
+        orderBy: {createdAt: 'desc'},
+        take: 500,
+        include: {sender: {select: userFields}, recipient: {select: userFields}},
+    });
+
+    const users: ChatUser[] = [];
+    for (const row of rows) {
+        const other = row.sender.id === userId ? row.recipient : row.sender;
+        if (!other) continue;
+        if (hiddenUserIds.includes(other.id)) continue;
+        if (users.some((user) => user.id === other.id)) continue;
+        users.push(other);
+    }
+    return users;
+}
+
 // Finds a player by username (case insensitive)
 export async function findUserByUsername(username: string): Promise<ChatUser | null> {
     return prisma.user.findFirst({
