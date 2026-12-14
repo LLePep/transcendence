@@ -16,3 +16,7 @@ export const SPAWN_POINTS = [
 * */
 
 export const RECONNECT_GRACE_TICKS = 300;
+
+export const CHANNEL_MOVE_SCALE = 0.1;
+
+export const SPELL_SLOTS = 3;

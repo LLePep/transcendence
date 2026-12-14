@@ -1,4 +1,5 @@
 import type { EntityState, MoveInputLike} from "../shared/movement.js";
+import type { ChannelState, SpellRequest } from "./spells/types.js";
 
 export interface Vec2 { x:number, y:number }
 
@@ -18,6 +19,10 @@ export interface Fighter extends EntityState {
     placement:number | null;
     forfeited: boolean;
     aim: Vec2 | null;
+    loadout: string[];
+    cooldownLeft: number[];
+    channel: ChannelState | null;
+    spellRequest: SpellRequest;
 }
 
 export type MatchPhase = "waiting" | "countdown" | "playing" | "ended" | "round_end";

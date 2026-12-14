@@ -7,6 +7,7 @@ import { facingFromAim, facingFromInput, facingTowards } from "./facing.js";
 import { buildMatchResult, checkMatchEnd, rankSurvivors } from "./outcome.js";
 import { endRound, isSeriesOver, rankSeries, startNextRound } from "./rounds.js";
 import type { EliminationEvent, Fighter, MatchState, PlayerSeat, StatePlayer, TickEvents, Vec2 } from "./types.js";
+import { DEFAULT_LOADOUT } from "./spells/catalog.js";
 
 export function createMatch(id: string, seats: PlayerSeat[]): MatchState {
     if (seats.length > SPAWN_POINTS.length)
@@ -38,6 +39,10 @@ export function createMatch(id: string, seats: PlayerSeat[]): MatchState {
             placement: null,
             forfeited: false,
             aim: null,
+            loadout: [...DEFAULT_LOADOUT],
+            cooldownLeft: DEFAULT_LOADOUT.map(() => 0),
+            channel: null,
+            spellRequest: { startSlot: null, release: false, cancel: false },
         });
     }
     return {
