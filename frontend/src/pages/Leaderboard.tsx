@@ -2,14 +2,41 @@ import { useState, useEffect } from 'react';
 import type { FC } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { Trophy, ArrowLeft, Crown, Medal } from 'lucide-react';
+import { Trophy, ArrowLeft, Crown, Medal, Info, MoreVertical } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 import { getLeaderboard } from '../services/leaderboardService';
+import { presenceService } from '../services/presenceService';
+import { usePlayerRelationships } from '../hooks/usePlayerRelationships';
+import { usePlayerContextMenu } from '../hooks/usePlayerContextMenu';
+import {
+  ActionFeedbackToast,
+  PlayerContextMenu,
+  RelationshipBadge,
+} from '../components/common/PlayerContextMenu';
 import type { LeaderboardEntry } from '../types/leaderboard';
 
 export const Leaderboard: FC = () => {
   const { t } = useTranslation();
+  const { isAuthenticated } = useAuth();
+  const { getRelationship, refresh: refreshRelationships } = usePlayerRelationships();
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+
+  const {
+    menuTarget,
+    menuPos,
+    isActionBusy,
+    feedback,
+    closeMenu,
+    clearFeedback,
+    openContextMenu,
+    openButtonMenu,
+    handleAddFriend,
+    handleAcceptRequest,
+    handleRemoveFriend,
+    handleBlock,
+    handleUnblock,
+  } = usePlayerContextMenu({ refreshRelationships });
 
   useEffect(() => {
     let isMounted = true;
@@ -23,6 +50,17 @@ export const Leaderboard: FC = () => {
       isMounted = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    return presenceService.onPresenceUpdate(({ userId, status }) => {
+      setLeaderboard((prev) =>
+        prev.map((player) =>
+          player.id === userId ? { ...player, isOnline: status !== 'OFFLINE' } : player
+        )
+      );
+    });
+  }, [isAuthenticated]);
 
   const getRankBadge = (rank: number) => {
     switch (rank) {
@@ -80,6 +118,12 @@ export const Leaderboard: FC = () => {
         </Link>
       </div>
 
+      {/* Context Menu Hint */}
+      <div className="mb-4 flex items-center gap-2 text-xs text-slate-400">
+        <Info className="w-4 h-4 text-cyan-400 shrink-0" aria-hidden="true" />
+        <span>{t('leaderboard.contextHint')}</span>
+      </div>
+
       {/* Leaderboard Table / Cards */}
       <div className="rounded-2xl bg-slate-900/60 border border-slate-800 shadow-xl backdrop-blur-sm overflow-hidden">
         {isLoading ? (
@@ -101,60 +145,106 @@ export const Leaderboard: FC = () => {
                   <th className="py-4 px-6 text-end">Victoires</th>
                   <th className="py-4 px-6 text-end">Défaites</th>
                   <th className="py-4 px-6 text-end">Taux</th>
+                  <th className="py-4 px-4 text-end w-12" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/60 text-sm">
-                {leaderboard.map((player) => (
-                  <tr
-                    key={player.id}
-                    className="hover:bg-slate-800/30 transition-colors"
-                  >
-                    <td className="py-4 px-6">
-                      <div className="flex items-center">
-                        {getRankBadge(player.rank)}
-                      </div>
-                    </td>
-                    <td className="py-4 px-6">
-                      <div className="flex items-center gap-3">
-                        <div className="relative">
-                          <img
-                            src={player.avatarUrl}
-                            alt=""
-                            className="w-10 h-10 rounded-full object-cover border border-slate-700"
-                            loading="lazy"
-                          />
-                          {player.isOnline && (
-                            <span
-                              className="absolute bottom-0 end-0 w-2.5 h-2.5 rounded-full ring-2 ring-slate-950 bg-emerald-400"
-                              title={t('common.online')}
-                              aria-hidden="true"
-                            />
-                          )}
+                {leaderboard.map((player) => {
+                  const relationship = getRelationship(player.id);
+                  const profilePath =
+                    relationship.status === 'self' ? '/profile' : `/profile/${player.id}`;
+                  return (
+                    <tr
+                      key={player.id}
+                      onContextMenu={(e) =>
+                        openContextMenu(e, { id: player.id, username: player.username })
+                      }
+                      className="hover:bg-slate-800/30 transition-colors cursor-context-menu"
+                    >
+                      <td className="py-4 px-6">
+                        <div className="flex items-center">
+                          {getRankBadge(player.rank)}
                         </div>
-                        <span className="font-semibold text-white">
-                          {player.username}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="py-4 px-6 text-end font-bold text-cyan-400">
-                      {player.elo}
-                    </td>
-                    <td className="py-4 px-6 text-end text-emerald-400 font-medium">
-                      {player.wins}
-                    </td>
-                    <td className="py-4 px-6 text-end text-rose-400 font-medium">
-                      {player.losses}
-                    </td>
-                    <td className="py-4 px-6 text-end text-slate-300 font-medium">
-                      {player.winRate}%
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                      <td className="py-4 px-6">
+                        <div className="flex items-center gap-3">
+                          <Link to={profilePath} className="relative shrink-0">
+                            <img
+                              src={player.avatarUrl}
+                              alt=""
+                              className="w-10 h-10 rounded-full object-cover border border-slate-700 hover:border-cyan-400 transition-colors"
+                              loading="lazy"
+                            />
+                            {player.isOnline && (
+                              <span
+                                className="absolute bottom-0 end-0 w-2.5 h-2.5 rounded-full ring-2 ring-slate-950 bg-emerald-400"
+                                title={t('common.online')}
+                                aria-hidden="true"
+                              />
+                            )}
+                          </Link>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <Link
+                              to={profilePath}
+                              className="font-semibold text-white hover:text-cyan-300 transition-colors"
+                            >
+                              {player.username}
+                            </Link>
+                            {isAuthenticated && (
+                              <RelationshipBadge status={relationship.status} />
+                            )}
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-4 px-6 text-end font-bold text-cyan-400">
+                        {player.elo}
+                      </td>
+                      <td className="py-4 px-6 text-end text-emerald-400 font-medium">
+                        {player.wins}
+                      </td>
+                      <td className="py-4 px-6 text-end text-rose-400 font-medium">
+                        {player.losses}
+                      </td>
+                      <td className="py-4 px-6 text-end text-slate-300 font-medium">
+                        {player.winRate}%
+                      </td>
+                      <td className="py-4 px-4 text-end">
+                        <button
+                          type="button"
+                          onMouseDown={(e) => e.stopPropagation()}
+                          onClick={(e) =>
+                            openButtonMenu(e, { id: player.id, username: player.username })
+                          }
+                          aria-label={t('playerMenu.openMenu')}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+                        >
+                          <MoreVertical className="w-4 h-4" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         )}
       </div>
+
+      <PlayerContextMenu
+        target={menuTarget}
+        position={menuPos}
+        relationship={menuTarget ? getRelationship(menuTarget.id) : { status: 'none' }}
+        isAuthenticated={isAuthenticated}
+        isBusy={isActionBusy}
+        onClose={closeMenu}
+        onAddFriend={(target) => void handleAddFriend(target)}
+        onAcceptRequest={(requestId) => void handleAcceptRequest(requestId)}
+        onRemoveFriend={(friendshipId) => void handleRemoveFriend(friendshipId)}
+        onBlock={(target) => void handleBlock(target)}
+        onUnblock={(target) => void handleUnblock(target)}
+      />
+
+      <ActionFeedbackToast feedback={feedback} onClose={clearFeedback} />
     </div>
   );
 };
