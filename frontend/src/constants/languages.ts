@@ -5,7 +5,6 @@ export const SUPPORTED_LANGUAGES: LanguageOption[] = [
     code: 'fr',
     nativeName: 'Français',
     dir: 'ltr',
-    flag: '🇫🇷',
   },
   {
     code: 'ar',

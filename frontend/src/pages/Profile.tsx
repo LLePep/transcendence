@@ -22,6 +22,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { handleAvatarError } from '../utils/avatar';
 import { translateApiError } from '../utils/authError';
 
 export const Profile: FC = () => {
@@ -190,6 +191,7 @@ export const Profile: FC = () => {
                 <img
                   src={user.avatarUrl}
                   alt={user.username}
+                  onError={handleAvatarError}
                   className="w-full h-full object-cover"
                 />
               ) : (
@@ -217,7 +219,7 @@ export const Profile: FC = () => {
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif,image/svg+xml"
+              accept="image/jpeg,image/png,image/webp,image/gif"
               onChange={handleAvatarChange}
               className="hidden"
             />

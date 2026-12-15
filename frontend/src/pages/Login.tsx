@@ -242,13 +242,18 @@ export const Login: FC = () => {
 
           <form onSubmit={handleTwoFactorSubmit} className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">
+              <label
+                htmlFor="login-two-factor-code"
+                className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2"
+              >
                 {t('auth.twoFactorCodeLabel')}
               </label>
               <input
+                id="login-two-factor-code"
                 type="text"
                 dir="ltr"
                 inputMode="numeric"
+                autoComplete="one-time-code"
                 maxLength={6}
                 required
                 value={twoFactorCode}
@@ -349,11 +354,16 @@ export const Login: FC = () => {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">
+            <label
+              htmlFor="login-identifier"
+              className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2"
+            >
               {t('auth.identifier')}
             </label>
             <input
+              id="login-identifier"
               type="text"
+              autoComplete="username"
               dir="auto"
               required
               value={identifier}
@@ -366,7 +376,10 @@ export const Login: FC = () => {
 
           <div>
             <div className="flex items-center justify-between mb-2">
-              <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider">
+              <label
+                htmlFor="login-password"
+                className="block text-xs font-semibold text-slate-300 uppercase tracking-wider"
+              >
                 {t('auth.password')}
               </label>
               <Link
@@ -377,7 +390,9 @@ export const Login: FC = () => {
               </Link>
             </div>
             <input
+              id="login-password"
               type="password"
+              autoComplete="current-password"
               dir="ltr"
               required
               maxLength={72}

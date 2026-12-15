@@ -21,6 +21,7 @@ import { LanguageSwitcher } from '../common/LanguageSwitcher';
 import { NotificationBell } from './NotificationBell';
 import { useAuth } from '../../context/AuthContext';
 import type { NavItem } from '../../types/navigation';
+import { handleAvatarError } from '../../utils/avatar';
 
 export const Navbar: FC = () => {
   const { t } = useTranslation();
@@ -31,13 +32,23 @@ export const Navbar: FC = () => {
   const profileMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
+    const handlePointerOutside = (e: PointerEvent) => {
       if (profileMenuRef.current && !profileMenuRef.current.contains(e.target as Node)) {
         setProfileMenuOpen(false);
       }
     };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setProfileMenuOpen(false);
+        setMobileMenuOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', handlePointerOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, []);
 
   const handleLogout = () => {
@@ -150,6 +161,7 @@ export const Navbar: FC = () => {
                         <img
                           src={user.avatarUrl}
                           alt={user.username}
+                          onError={handleAvatarError}
                           className="w-full h-full object-cover"
                         />
                       ) : (
@@ -296,6 +308,7 @@ export const Navbar: FC = () => {
                       <img
                         src={user.avatarUrl}
                         alt={user.username}
+                        onError={handleAvatarError}
                         className="w-full h-full object-cover"
                       />
                     ) : (
