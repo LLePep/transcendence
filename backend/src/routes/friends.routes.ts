@@ -88,7 +88,7 @@ friendsRouter.get('/', authenticateToken, async (req: AuthenticatedRequest, res:
     res.status(200).json(friends);
   } catch (error) {
     console.error('[Friends Error] GET /:', error);
-    res.status(500).json({ error: 'An internal server error occurred.' });
+    res.status(500).json({ error: 'An internal server error occurred.', code: 'INTERNAL_SERVER_ERROR' });
   }
 });
 
@@ -166,7 +166,7 @@ friendsRouter.get('/online', authenticateToken, async (req: AuthenticatedRequest
         username: friendData.username,
         avatarUrl: friendData.avatarUrl,
         status: statusMap[friendData.status] || 'online',
-        currentActivity: friendData.status === 'IN_GAME' ? 'En partie' : 'En ligne',
+        currentActivity: friendData.status === 'IN_GAME' ? 'IN_GAME' : 'ONLINE',
         elo: friendData.stats?.rating ?? 1000
       };
     });
@@ -174,7 +174,7 @@ friendsRouter.get('/online', authenticateToken, async (req: AuthenticatedRequest
     res.status(200).json(onlineFriends);
   } catch (error) {
     console.error('[Friends Error] GET /online:', error);
-    res.status(500).json({ error: 'An internal server error occurred.' });
+    res.status(500).json({ error: 'An internal server error occurred.', code: 'INTERNAL_SERVER_ERROR' });
   }
 });
 
@@ -242,7 +242,7 @@ friendsRouter.get('/requests', authenticateToken, async (req: AuthenticatedReque
     });
   } catch (error) {
     console.error('[Friends Error] GET /requests:', error);
-    res.status(500).json({ error: 'An internal server error occurred.' });
+    res.status(500).json({ error: 'An internal server error occurred.', code: 'INTERNAL_SERVER_ERROR' });
   }
 });
 
@@ -256,7 +256,7 @@ friendsRouter.post('/request', authenticateToken, async (req: AuthenticatedReque
     if (!parseResult.success) {
       res.status(400).json({
         error: parseResult.error.errors[0].message,
-        code: 'FRIEND_USERNAME_REQUIRED'
+        code: 'FRIEND_USERNAME_REQUIRED',
       });
       return;
     }
@@ -335,6 +335,7 @@ friendsRouter.post('/request', authenticateToken, async (req: AuthenticatedReque
           emitToUser(currentUserId, 'notifications:refresh', { reason: 'mutual_accepted' });
           res.status(200).json({
             message: 'Mutual friend request detected! You are now friends.',
+            code: 'FRIEND_MUTUAL_ACCEPTED',
             mutualAccepted: true,
             friendship: updated
           });
@@ -368,6 +369,7 @@ friendsRouter.post('/request', authenticateToken, async (req: AuthenticatedReque
         emitToUser(currentUserId, 'notifications:refresh', { reason: 'request_sent' });
         res.status(201).json({
           message: 'Friend request sent successfully!',
+          code: 'FRIEND_REQUEST_SENT',
           friendship: reopened
         });
         return;
@@ -398,6 +400,7 @@ friendsRouter.post('/request', authenticateToken, async (req: AuthenticatedReque
 
     res.status(201).json({
       message: 'Friend request sent successfully!',
+      code: 'FRIEND_REQUEST_SENT',
       friendship: newFriendship
     });
   } catch (error) {
@@ -412,7 +415,7 @@ friendsRouter.post('/request', authenticateToken, async (req: AuthenticatedReque
       }
     }
     console.error('[Friends Error] POST /request:', error);
-    res.status(500).json({ error: 'An internal server error occurred.' });
+    res.status(500).json({ error: 'An internal server error occurred.', code: 'INTERNAL_SERVER_ERROR' });
   }
 });
 
@@ -454,11 +457,12 @@ friendsRouter.post('/:id/accept', authenticateToken, async (req: AuthenticatedRe
 
     res.status(200).json({
       message: 'Friend request accepted!',
+      code: 'FRIEND_REQUEST_ACCEPTED',
       friendship: updated
     });
   } catch (error) {
     console.error('[Friends Error] POST /:id/accept:', error);
-    res.status(500).json({ error: 'An internal server error occurred.' });
+    res.status(500).json({ error: 'An internal server error occurred.', code: 'INTERNAL_SERVER_ERROR' });
   }
 });
 
@@ -496,7 +500,8 @@ friendsRouter.post('/:id/decline', authenticateToken, async (req: AuthenticatedR
     emitToUser(friendship.addresseeId, 'notifications:refresh', { reason: 'relationship_removed' });
 
     res.status(200).json({
-      message: 'Friend request declined or removed.'
+      message: 'Friend request declined or removed.',
+      code: 'FRIEND_REMOVED',
     });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {

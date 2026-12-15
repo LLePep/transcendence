@@ -112,7 +112,7 @@ usersRouter.get('/me', authenticateToken, async (req: AuthenticatedRequest, res:
     });
   } catch (error) {
     console.error('[Users Error] GET /me:', error);
-    res.status(500).json({ error: 'An internal server error occurred.' });
+    res.status(500).json({ error: 'An internal server error occurred.', code: 'INTERNAL_SERVER_ERROR' });
   }
 });
 
@@ -125,7 +125,8 @@ usersRouter.patch('/me', authenticateToken, async (req: AuthenticatedRequest, re
     const parseResult = updateProfileSchema.safeParse(req.body);
     if (!parseResult.success) {
       res.status(400).json({
-        error: parseResult.error.errors[0].message
+        error: parseResult.error.errors[0].message,
+        code: 'VALIDATION_ERROR',
       });
       return;
     }
@@ -180,7 +181,7 @@ usersRouter.patch('/me', authenticateToken, async (req: AuthenticatedRequest, re
       }
     }
     console.error('[Users Error] PATCH /me:', error);
-    res.status(500).json({ error: 'An internal server error occurred.' });
+    res.status(500).json({ error: 'An internal server error occurred.', code: 'INTERNAL_SERVER_ERROR' });
   }
 });
 
@@ -195,7 +196,7 @@ usersRouter.post(
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       if (!req.file) {
-        res.status(400).json({ error: 'Please select an image file to upload.' });
+        res.status(400).json({ error: 'Please select an image file to upload.', code: 'AVATAR_FILE_REQUIRED' });
         return;
       }
 
@@ -226,7 +227,7 @@ usersRouter.post(
       }
       console.error('[Users Error] POST /me/avatar:', error);
       const message = error instanceof Error ? error.message : 'An internal server error occurred.';
-      res.status(500).json({ error: message });
+      res.status(500).json({ error: message, code: 'AVATAR_UPLOAD_FAILED' });
     }
   }
 );
@@ -284,7 +285,7 @@ usersRouter.get('/leaderboard', async (req: Request, res: Response): Promise<voi
     res.status(200).json(leaderboard);
   } catch (error) {
     console.error('[Users Error] GET /leaderboard:', error);
-    res.status(500).json({ error: 'An internal server error occurred.' });
+    res.status(500).json({ error: 'An internal server error occurred.', code: 'INTERNAL_SERVER_ERROR' });
   }
 });
 
@@ -299,7 +300,7 @@ usersRouter.get('/me/history', authenticateToken, async (req: AuthenticatedReque
     res.status(200).json(history);
   } catch (error) {
     console.error('[Users Error] GET /me/history:', error);
-    res.status(500).json({ error: 'An internal server error occurred.' });
+    res.status(500).json({ error: 'An internal server error occurred.', code: 'INTERNAL_SERVER_ERROR' });
   }
 });
 
@@ -313,7 +314,7 @@ usersRouter.get('/me/achievements', authenticateToken, async (req: Authenticated
     res.status(200).json(achievements);
   } catch (error) {
     console.error('[Users Error] GET /me/achievements:', error);
-    res.status(500).json({ error: 'An internal server error occurred.' });
+    res.status(500).json({ error: 'An internal server error occurred.', code: 'INTERNAL_SERVER_ERROR' });
   }
 });
 
@@ -422,7 +423,7 @@ usersRouter.delete('/me', authenticateToken, async (req: AuthenticatedRequest, r
     });
 
     if (!user) {
-      res.status(404).json({ error: 'Player not found.' });
+      res.status(404).json({ error: 'Player not found.', code: 'PLAYER_NOT_FOUND' });
       return;
     }
 
@@ -492,7 +493,7 @@ usersRouter.delete('/me', authenticateToken, async (req: AuthenticatedRequest, r
     await prisma.$transaction(async (tx) => {
       await tx.matchParticipant.updateMany({
         where: { userId },
-        data: { username: 'Joueur supprimé' },
+        data: { username: 'Deleted player' },
       });
       await tx.user.deleteMany({ where: { id: userId } });
     });
@@ -511,6 +512,6 @@ usersRouter.delete('/me', authenticateToken, async (req: AuthenticatedRequest, r
     res.status(200).json({ message: 'Account deleted successfully.' });
   } catch (error) {
     console.error('[Users Error] DELETE /me:', error);
-    res.status(500).json({ error: 'An internal server error occurred.' });
+    res.status(500).json({ error: 'An internal server error occurred.', code: 'INTERNAL_SERVER_ERROR' });
   }
 });

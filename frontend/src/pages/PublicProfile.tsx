@@ -45,7 +45,7 @@ function formatDuration(seconds: number): string {
 
 export const PublicProfile: FC = () => {
   const { id } = useParams<{ id: string }>();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { user: currentUser, isAuthenticated } = useAuth();
   const { getRelationship, refresh: refreshRelationships } = usePlayerRelationships();
 
@@ -144,7 +144,7 @@ export const PublicProfile: FC = () => {
               to="/friends"
               className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-sm transition-all"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
               <span>{t('publicProfile.backToFriends')}</span>
             </Link>
             <Link
@@ -289,7 +289,7 @@ export const PublicProfile: FC = () => {
           to="/friends"
           className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-900/80 border border-slate-800 hover:border-slate-700 text-slate-300 hover:text-white text-xs font-medium transition-colors"
         >
-          <ArrowLeft className="w-4 h-4" />
+          <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
           <span>{t('publicProfile.backToFriends')}</span>
         </Link>
       </div>
@@ -341,7 +341,7 @@ export const PublicProfile: FC = () => {
           </div>
 
           {/* Player Details */}
-          <div className="flex-1 text-center sm:text-left space-y-3 w-full">
+          <div className="flex-1 text-center sm:text-start space-y-3 w-full">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
@@ -367,7 +367,7 @@ export const PublicProfile: FC = () => {
                     <Calendar className="w-3.5 h-3.5" />
                     <span>
                       {t('profile.memberSince', {
-                        date: new Date(profile.createdAt).toLocaleDateString(),
+                        date: new Date(profile.createdAt).toLocaleDateString(i18n.language),
                       })}
                     </span>
                   </span>
@@ -454,7 +454,7 @@ export const PublicProfile: FC = () => {
 
             {/* Bio */}
             <div className="pt-2">
-              <p className="text-xs sm:text-sm text-slate-300 italic">
+              <p dir="auto" className="text-xs sm:text-sm text-slate-300 italic">
                 {profile.bio ? `« ${profile.bio} »` : t('profile.noBio')}
               </p>
             </div>
@@ -633,7 +633,14 @@ export const PublicProfile: FC = () => {
                     ? t('publicProfile.resultLoss')
                     : t('publicProfile.resultDraw');
 
-                const opponentNames = match.opponents.map((o) => o.username).join(', ');
+                const opponentNames = match.opponents
+                  .map((o) =>
+                    o.userId === null &&
+                    (o.username === 'Deleted player' || o.username === 'Joueur supprimé')
+                      ? t('publicProfile.deletedPlayer')
+                      : o.username
+                  )
+                  .join(', ');
 
                 return (
                   <div
@@ -653,7 +660,7 @@ export const PublicProfile: FC = () => {
                             : t('publicProfile.soloOrBots')}
                         </div>
                         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400 mt-0.5">
-                          <span>{new Date(match.playedAt).toLocaleDateString()}</span>
+                          <span>{new Date(match.playedAt).toLocaleDateString(i18n.language)}</span>
                           <span>•</span>
                           <span className="inline-flex items-center gap-1">
                             <Clock className="w-3 h-3" />

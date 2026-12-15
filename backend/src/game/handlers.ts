@@ -2,6 +2,7 @@ import type { Socket } from "socket.io";
 import type { MatchManager } from "./manager.js";
 
 export function registerGameHandlers(socket: Socket, manager: MatchManager): void {
+    manager.handleReconnect(socket);
     socket.on("queue:join", () => manager.joinQueue(socket));
     socket.on("queue:leave", () => manager.leaveQueue(socket.id));
     socket.on("attack", () => manager.handleAttack(socket.id));

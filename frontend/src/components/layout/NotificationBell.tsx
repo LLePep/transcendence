@@ -18,7 +18,7 @@ interface DropdownLayout {
 }
 
 export const NotificationBell: FC = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { isAuthenticated } = useAuth();
 
   const [isOpen, setIsOpen] = useState(false);
@@ -39,9 +39,11 @@ export const NotificationBell: FC = () => {
     const margin = 8;
     const width = Math.min(384, Math.max(240, window.innerWidth - margin * 2));
     const top = Math.min(rect.bottom + 8, Math.max(margin, window.innerHeight - 240));
+    const isRtl = document.documentElement.dir === 'rtl';
+    const preferredLeft = isRtl ? rect.left : rect.right - width;
     const left = Math.max(
       margin,
-      Math.min(rect.right - width, window.innerWidth - width - margin)
+      Math.min(preferredLeft, window.innerWidth - width - margin)
     );
     const maxBodyHeight = Math.max(160, Math.min(340, window.innerHeight - top - 72));
     return { top, left, width, maxBodyHeight };
@@ -201,7 +203,7 @@ export const NotificationBell: FC = () => {
       >
         <Bell className="w-4 h-4 sm:w-[18px] sm:h-[18px]" aria-hidden="true" />
         {unreadCount > 0 && (
-          <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-cyan-500 text-slate-950 text-[10px] font-black flex items-center justify-center shadow-lg shadow-cyan-500/40">
+          <span className="absolute -top-1.5 -end-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-cyan-500 text-slate-950 text-[10px] font-black flex items-center justify-center shadow-lg shadow-cyan-500/40">
             {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         )}
@@ -298,7 +300,7 @@ export const NotificationBell: FC = () => {
                           })}
                         </Link>
                         <p className="text-[11px] text-slate-500 mt-0.5">
-                          {new Date(req.createdAt).toLocaleString()}
+                          {new Date(req.createdAt).toLocaleString(i18n.language)}
                         </p>
 
                         <div className="flex flex-wrap items-center gap-1.5 mt-2.5">
@@ -347,7 +349,7 @@ export const NotificationBell: FC = () => {
       {portalTarget &&
         toastRequest &&
         createPortal(
-          <div className="fixed bottom-4 right-4 left-4 sm:left-auto z-50 sm:w-96 max-w-full p-4 rounded-2xl bg-slate-900/95 border border-cyan-500/40 shadow-2xl shadow-black/60 backdrop-blur-xl flex flex-col gap-3">
+          <div className="fixed bottom-4 end-4 start-4 sm:start-auto z-50 sm:w-96 max-w-full p-4 rounded-2xl bg-slate-900/95 border border-cyan-500/40 shadow-2xl shadow-black/60 backdrop-blur-xl flex flex-col gap-3">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 <div className="w-9 h-9 rounded-xl bg-cyan-500/15 border border-cyan-500/40 flex items-center justify-center text-cyan-400 shrink-0">

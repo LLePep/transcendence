@@ -41,6 +41,9 @@ io.on('connection', (socket) => {
   });
 
   registerGameHandlers(socket, manager);
+  if (user && manager.matchOf(socket.id)) {
+    void updatePlayerStatus(user.userId, 'IN_GAME');
+  }
   console.log(`[Socket.IO] ${user?.username ?? socket.id} connected`);
 
   socket.on('queue:join', () => {

@@ -205,7 +205,7 @@ export const Friends: FC = () => {
               to="/login"
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-sm transition-all shadow-md"
             >
-              <LogIn className="w-4 h-4" />
+              <LogIn className="w-4 h-4 rtl:-scale-x-100" />
               <span>{t('auth.login')}</span>
             </Link>
             <Link
@@ -237,7 +237,7 @@ export const Friends: FC = () => {
       setShowAddForm(false);
       setMessage({
         type: 'success',
-        text: res.mutualAccepted
+        text: res.mutualAccepted || res.code === 'FRIEND_MUTUAL_ACCEPTED'
           ? t('friends.mutualAcceptedSuccess', { username: trimmed })
           : t('friends.requestSentSuccess', { username: trimmed }),
       });
@@ -345,7 +345,7 @@ export const Friends: FC = () => {
             to="/profile"
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900/80 border border-slate-800 hover:border-slate-700 text-slate-300 hover:text-white text-xs font-medium transition-colors"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
             <span>{t('friends.backProfile')}</span>
           </Link>
           <div>
@@ -418,6 +418,7 @@ export const Friends: FC = () => {
           <form onSubmit={handleSendRequest} className="flex flex-col sm:flex-row gap-3">
             <input
               type="text"
+              dir="auto"
               value={targetUsername}
               onChange={(e) => setTargetUsername(e.target.value)}
               placeholder={t('friends.addFriendPlaceholder')}
@@ -432,7 +433,7 @@ export const Friends: FC = () => {
               {isSending ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
               ) : (
-                <Send className="w-4 h-4" />
+                <Send className="w-4 h-4 rtl:-scale-x-100" />
               )}
               <span>{isSending ? t('friends.sending') : t('friends.sendRequest')}</span>
             </button>
@@ -452,7 +453,7 @@ export const Friends: FC = () => {
               <h2 className="text-lg font-bold text-white flex items-center gap-2">
                 <Users className="w-5 h-5 text-cyan-400" />
                 <span>{t('friends.friendsListTitle')}</span>
-                <span className="ml-1 px-2.5 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-xs font-semibold text-cyan-400">
+                <span className="ms-1 px-2.5 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-xs font-semibold text-cyan-400">
                   {friends.length}
                 </span>
               </h2>
@@ -612,7 +613,7 @@ export const Friends: FC = () => {
                 <h2 className="text-base font-bold text-white flex items-center gap-2 mb-4">
                   <UserPlus className="w-4 h-4 text-emerald-400" />
                   <span>{t('friends.incomingRequestsTitle')}</span>
-                  <span className="ml-1 px-2 py-0.5 rounded-full bg-slate-800 text-xs text-emerald-400">
+                  <span className="ms-1 px-2 py-0.5 rounded-full bg-slate-800 text-xs text-emerald-400">
                     {requests.incoming.length}
                   </span>
                 </h2>
@@ -695,7 +696,7 @@ export const Friends: FC = () => {
                 <h2 className="text-base font-bold text-white flex items-center gap-2 mb-4">
                   <Clock className="w-4 h-4 text-amber-400" />
                   <span>{t('friends.outgoingRequestsTitle')}</span>
-                  <span className="ml-1 px-2 py-0.5 rounded-full bg-slate-800 text-xs text-amber-400">
+                  <span className="ms-1 px-2 py-0.5 rounded-full bg-slate-800 text-xs text-amber-400">
                     {requests.outgoing.length}
                   </span>
                 </h2>
@@ -773,7 +774,7 @@ export const Friends: FC = () => {
               <h2 className="text-base font-bold text-white flex items-center gap-2 mb-4">
                 <Ban className="w-4 h-4 text-red-400" />
                 <span>{t('friends.blockedListTitle')}</span>
-                <span className="ml-1 px-2 py-0.5 rounded-full bg-slate-800 text-xs text-red-400">
+                <span className="ms-1 px-2 py-0.5 rounded-full bg-slate-800 text-xs text-red-400">
                   {blockedUsers.length}
                 </span>
               </h2>
