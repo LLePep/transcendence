@@ -114,7 +114,7 @@ export const Leaderboard: FC = () => {
           to="/"
           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white font-medium text-sm transition-all self-start sm:self-auto"
         >
-          <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+          <ArrowLeft className="w-4 h-4 rtl:rotate-180" aria-hidden="true" />
           <span>{t('common.backHome')}</span>
         </Link>
       </div>
@@ -140,41 +140,42 @@ export const Leaderboard: FC = () => {
             <table className="w-full text-start">
               <thead>
                 <tr className="border-b border-slate-800 text-slate-400 text-xs uppercase font-semibold">
-                  <th className="py-4 px-6 text-start">Rang</th>
-                  <th className="py-4 px-6 text-start">Joueur</th>
-                  <th className="py-4 px-6 text-end">ELO</th>
-                  <th className="py-4 px-6 text-end">Victoires</th>
-                  <th className="py-4 px-6 text-end">Défaites</th>
-                  <th className="py-4 px-6 text-end">Taux</th>
+                  <th className="py-4 px-6 text-start">{t('common.rank')}</th>
+                  <th className="py-4 px-6 text-start">{t('leaderboard.player')}</th>
+                  <th className="py-4 px-6 text-end">{t('common.elo')}</th>
+                  <th className="py-4 px-6 text-end">{t('common.wins')}</th>
+                  <th className="py-4 px-6 text-end">{t('common.losses')}</th>
+                  <th className="py-4 px-6 text-end">{t('common.winRateShort')}</th>
                   <th className="py-4 px-4 text-end w-12" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/60 text-sm">
-                {leaderboard.map((player) => (
-                  <tr
-                    key={player.id}
-                    className="hover:bg-slate-800/30 transition-colors"
-                  >
-                    <td className="py-4 px-6">
-                      <div className="flex items-center">
-                        {getRankBadge(player.rank)}
-                      </div>
-                    </td>
-                    <td className="py-4 px-6">
-                      <div className="flex items-center gap-3">
-                        <div className="relative">
-                          <img
-                            src={player.avatarUrl}
-                            alt=""
-                            onError={handleAvatarError}
-                            className="w-10 h-10 rounded-full object-cover border border-slate-700"
-                            loading="lazy"
-                          />
-                          {player.isOnline && (
-                            <span
-                              className="absolute bottom-0 end-0 w-2.5 h-2.5 rounded-full ring-2 ring-slate-950 bg-emerald-400"
-                              title={t('common.online')}
-                              aria-hidden="true"
+                {leaderboard.map((player) => {
+                  const relationship = getRelationship(player.id);
+                  const profilePath =
+                    relationship.status === 'self' ? '/profile' : `/profile/${player.id}`;
+                  return (
+                    <tr
+                      key={player.id}
+                      onContextMenu={(e) =>
+                        openContextMenu(e, { id: player.id, username: player.username })
+                      }
+                      className="hover:bg-slate-800/30 transition-colors cursor-context-menu"
+                    >
+                      <td className="py-4 px-6">
+                        <div className="flex items-center">
+                          {getRankBadge(player.rank)}
+                        </div>
+                      </td>
+                      <td className="py-4 px-6">
+                        <div className="flex items-center gap-3">
+                          <Link to={profilePath} className="relative shrink-0">
+                            <img
+                              src={player.avatarUrl}
+                              alt=""
+                              onError={handleAvatarError}
+                              className="w-10 h-10 rounded-full object-cover border border-slate-700 hover:border-cyan-400 transition-colors"
+                              loading="lazy"
                             />
                             {player.isOnline && (
                               <span
