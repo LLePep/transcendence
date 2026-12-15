@@ -1,5 +1,5 @@
 import {io, type Socket} from 'socket.io-client';
-import type {HistoryResult, SendResult} from '../types/chat';
+import type {ConversationsResult, HistoryResult, SendResult} from '../types/chat';
 
 // Max time to wait for the server answer
 const TIMEOUT_MS = 5000;
@@ -31,8 +31,17 @@ async function getHistory(socket: Socket, otherUserId: string | null): Promise<H
     }
 }
 
+async function getConversations(socket: Socket): Promise<ConversationsResult> {
+    try {
+        return await socket.timeout(TIMEOUT_MS).emitWithAck('chat:conversations');
+    } catch {
+        return {ok: false, error: 'internal'};
+    }
+}
+
 export const chatService = {
     connect,
     send,
     getHistory,
+    getConversations,
 };

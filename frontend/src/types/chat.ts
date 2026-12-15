@@ -30,12 +30,14 @@ export type ChatErrorCode =
     | 'unknown_command'
     | 'missing_target'
     | 'missing_text'
+    | 'rate_limited'
     | 'user_not_found'
     | 'self_target'
     | 'blocked'
     | 'already_blocked'
     | 'not_blocked'
     | 'offline'
+    | 'invalid_payload'
     | 'internal';
 
 export type ChatInfoCode = 'blocked' | 'unblocked' | 'invite_sent';
@@ -49,6 +51,10 @@ export type SendResult =
 export type HistoryResult =
     | { ok: false; error: ChatErrorCode }
     | { ok: true; messages: ChatMessage[] };
+
+export type ConversationsResult =
+    | { ok: false; error: ChatErrorCode }
+    | { ok: true; users: ChatUser[] };
 
 // Front only types
 

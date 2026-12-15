@@ -5,6 +5,7 @@ import {Link} from 'react-router-dom';
 import {MessageSquare, Send} from 'lucide-react';
 import {useAuth} from '../context/AuthContext';
 import {useChat} from '../hooks/useChat';
+import {ConversationList} from '../components/chat/ConversationList';
 import {ChatFeed} from '../components/chat/ChatFeed';
 
 const ChatRoom: FC<{ token: string; myId: string }> = ({token, myId}) => {
@@ -21,15 +22,29 @@ const ChatRoom: FC<{ token: string; myId: string }> = ({token, myId}) => {
             setInput('');
     }
 
+    const username = chat.activeUser?.username;
+    const title = username ? t('chat.privateWith', {username}) : t('chat.globalChannel');
+    const emptyText = username ? t('chat.emptyPrivate', {username}) : t('chat.emptyGlobal');
+    const placeholder = username ? t('chat.placeholderPrivate', {username}) : t('chat.placeholderGlobal');
+
     return (
-        <section className="flex flex-col h-[calc(100vh-16rem)] min-h-96 rounded-2xl border border-slate-800 bg-slate-900/60">
+        <div className="flex gap-4 h-[calc(100vh-16rem)] min-h-96">
+            <aside className="w-52 shrink-0 overflow-y-auto rounded-2xl border border-slate-800 bg-slate-900/60 p-2">
+                <ConversationList
+                    conversations={chat.conversations}
+                    activeUser={chat.activeUser}
+                    onOpen={chat.openConversation}
+                />
+            </aside>
+
+        <section className="flex-1 min-w-0 flex flex-col rounded-2xl border border-slate-800 bg-slate-900/60">
             <header className="flex items-center gap-3 border-b border-slate-800 px-4 py-3">
-                <h2 className="font-bold text-white">{t('chat.globalChannel')}</h2>
+                <h2 className="font-bold text-white truncate">{title}</h2>
                 <span className="ml-auto text-xs text-slate-400">{t(`chat.status.${chat.status}`)}</span>
             </header>
 
             <div className="flex-1 overflow-y-auto p-4">
-                <ChatFeed items={chat.items} myId={myId} emptyText={t('chat.emptyGlobal')}/>
+                <ChatFeed items={chat.items} myId={myId} emptyText={emptyText}/>
             </div>
 
             <form onSubmit={handleSubmit} className="border-t border-slate-800 p-3">
@@ -37,7 +52,7 @@ const ChatRoom: FC<{ token: string; myId: string }> = ({token, myId}) => {
                     <input
                         value={input}
                         onChange={(event) => setInput(event.target.value)}
-                        placeholder={t('chat.placeholderGlobal')}
+                        placeholder={placeholder}
                         disabled={chat.status !== 'connected'}
                         className="flex-1 min-w-0 rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none disabled:opacity-50"
                     />
@@ -52,6 +67,7 @@ const ChatRoom: FC<{ token: string; myId: string }> = ({token, myId}) => {
                 </div>
             </form>
         </section>
+        </div>
     );
 };
 
@@ -60,7 +76,7 @@ export const Chat: FC = () => {
     const {user, token, isLoading} = useAuth();
 
     return (
-        <div className="flex-1 py-10 max-w-4xl mx-auto w-full px-4 sm:px-6">
+        <div className="flex-1 py-10 max-w-6xl mx-auto w-full px-4 sm:px-6">
             <div className="flex items-center gap-4 mb-6">
                 <div className="p-3 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 text-indigo-400">
                     <MessageSquare className="w-7 h-7" aria-hidden="true"/>

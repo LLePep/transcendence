@@ -1,11 +1,24 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import type {Socket} from 'socket.io-client';
 import {chatService} from '../services/chatService';
-import type {ChatItem, ChatMessage, ChatNotice, ChatStatus} from '../types/chat';
+import type {ChatItem, ChatMessage, ChatNotice, ChatStatus, ChatUser} from '../types/chat';
+
+// activeUser : null means the global channel
+function belongsToConversation(message: ChatMessage, activeUser: ChatUser | null): boolean {
+    if (activeUser === null) {
+        return message.recipient === null;
+    }
+    if (message.recipient === null) {
+        return false;
+    }
+    return message.sender.id === activeUser.id || message.recipient.id === activeUser.id;
+}
 
 export function useChat(token: string) {
     const [status, setStatus] = useState<ChatStatus>('connecting');
+    const [activeUser, setActiveUser] = useState<ChatUser | null>(null);
     const [items, setItems] = useState<ChatItem[]>([]);
+    const [conversations, setConversations] = useState<ChatUser[]>([]);
 
     const socketRef = useRef<Socket | null>(null);
     const noticeCounterRef = useRef(0);
@@ -16,11 +29,11 @@ export function useChat(token: string) {
         setItems((previous) => [...previous, item]);
     }, []);
 
-    const loadHistory = useCallback(async () => {
+    const loadHistory = useCallback(async (otherUser: ChatUser | null) => {
         const socket = socketRef.current;
         if (!socket) return;
 
-        const result = await chatService.getHistory(socket, null);
+        const result = await chatService.getHistory(socket, otherUser ? otherUser.id : null);
         if (!result.ok) {
             setItems([{type: 'notice', id: 'history-error', notice: {kind: 'error', code: result.error}}]);
             return;
@@ -33,13 +46,33 @@ export function useChat(token: string) {
         setItems(historyItems);
     }, []);
 
+    const loadConversations = useCallback(async () => {
+        const socket = socketRef.current;
+        if (!socket) return;
+
+        const result = await chatService.getConversations(socket);
+        if (result.ok) {
+            setConversations(result.users);
+        }
+    }, []);
+
+    const openConversation = useCallback(
+        (user: ChatUser | null) => {
+            setActiveUser(user);
+            setItems([]);
+            void loadHistory(user);
+        },
+        [loadHistory]
+    );
+
     useEffect(() => {
         const socket = chatService.connect(token);
         socketRef.current = socket;
 
         socket.on('connect', () => {
             setStatus('connected');
-            void loadHistory();
+            void loadHistory(activeUser);
+            void loadConversations();
         });
 
         socket.on('disconnect', () => {
@@ -47,8 +80,13 @@ export function useChat(token: string) {
         });
 
         socket.on('chat:message', (message: ChatMessage) => {
-            if (message.recipient === null) {
+            if (belongsToConversation(message, activeUser)) {
                 setItems((previous) => [...previous, {type: 'message', id: message.id, message}]);
+                return;
+            }
+
+            if (message.recipient !== null) {
+                void loadConversations();
             }
         });
 
@@ -56,7 +94,7 @@ export function useChat(token: string) {
             socket.disconnect();
             socketRef.current = null;
         };
-    }, [token, loadHistory]);
+    }, [token, activeUser, loadHistory, loadConversations]);
 
     async function send(text: string): Promise<boolean> {
         const socket = socketRef.current;
@@ -76,7 +114,10 @@ export function useChat(token: string) {
 
     return {
         status,
+        activeUser,
         items,
+        conversations,
+        openConversation,
         send,
     };
 }

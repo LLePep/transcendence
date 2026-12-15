@@ -390,8 +390,13 @@
     "subtitle": "Discutez avec les autres joueurs en direct.",
     "loginRequired": "Connectez-vous pour accéder au chat.",
     "globalChannel": "Général",
+    "privateMessages": "Messages privés",
+    "noConversations": "Aucune conversation privée. Cliquez sur un pseudo ou utilisez /pm.",
+    "privateWith": "Conversation privée avec {{username}}",
     "emptyGlobal": "Aucun message pour l'instant. Lancez la discussion !",
+    "emptyPrivate": "Aucun message avec {{username}} pour l'instant.",
     "placeholderGlobal": "Écrire dans le salon général…",
+    "placeholderPrivate": "Écrire à {{username}}…",
     "send": "Envoyer",
     "you": "Vous",
     "status": {
