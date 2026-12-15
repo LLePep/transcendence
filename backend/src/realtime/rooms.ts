@@ -13,7 +13,7 @@ const savedMatchIds = new Set<string>();
 export async function updatePlayerStatus(userId: string, status: UserStatus): Promise<void> {
   try {
     const updated = await prisma.user.updateMany({
-      where: { id: userId, status: { not: 'OFFLINE' } },
+      where: { id: userId, status: { notIn: ['OFFLINE', status] } },
       data: { status },
     });
     if (updated.count > 0) {
@@ -26,9 +26,12 @@ export async function updatePlayerStatus(userId: string, status: UserStatus): Pr
 
 /**
  * Persists a finished match once in PostgreSQL (stats, ELO, XP, achievements),
- * notifies players of unlocked achievements, and restores ONLINE status.
+ * notifies players of unlocked achievements, and restores ONLINE status if not busy.
  */
-export async function finishMatchRoom(result: MatchResult): Promise<void> {
+export async function finishMatchRoom(
+  result: MatchResult,
+  isUserBusy?: (userId: string) => boolean
+): Promise<void> {
   if (savedMatchIds.has(result.matchId)) return;
   savedMatchIds.add(result.matchId);
 
@@ -44,7 +47,7 @@ export async function finishMatchRoom(result: MatchResult): Promise<void> {
     console.error(`[Rooms] Failed to save match ${result.matchId}:`, error);
   } finally {
     for (const participant of result.participants) {
-      if (participant.userId) {
+      if (participant.userId && !isUserBusy?.(participant.userId)) {
         await updatePlayerStatus(participant.userId, 'ONLINE');
       }
     }

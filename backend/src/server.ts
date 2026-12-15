@@ -27,7 +27,9 @@ initPresence(io);
 
 // Main "/" namespace: JWT authentication + authoritative MatchManager
 io.use(socketAuthMiddleware);
-const manager = new MatchManager(io, (result) => finishMatchRoom(result));
+const manager = new MatchManager(io, (result) =>
+  finishMatchRoom(result, (userId) => manager.isBusy(userId))
+);
 
 io.on('connection', (socket) => {
   const user = getSocketUser(socket);
@@ -56,22 +58,23 @@ io.on('connection', (socket) => {
   });
 
   socket.on('queue:leave', () => {
-    if (user && !manager.matchOf(socket.id)) {
+    if (user && !manager.isBusy(user.userId)) {
       void updatePlayerStatus(user.userId, 'ONLINE');
     }
   });
 
   socket.on('disconnect', (reason) => {
-    const wasCancelled =
+    if (
       matchBeforeDisconnect &&
       matchBeforeDisconnect.round === 1 &&
-      (matchBeforeDisconnect.phase === 'waiting' || matchBeforeDisconnect.phase === 'countdown');
-
-    if (wasCancelled) {
-      for (const fighter of matchBeforeDisconnect!.fighters.values()) {
-        if (fighter.userId) void updatePlayerStatus(fighter.userId, 'ONLINE');
+      (matchBeforeDisconnect.phase === 'waiting' || matchBeforeDisconnect.phase === 'countdown')
+    ) {
+      for (const fighter of matchBeforeDisconnect.fighters.values()) {
+        if (fighter.userId && !manager.isBusy(fighter.userId)) {
+          void updatePlayerStatus(fighter.userId, 'ONLINE');
+        }
       }
-    } else if (user) {
+    } else if (user && !manager.isBusy(user.userId)) {
       void updatePlayerStatus(user.userId, 'ONLINE');
     }
     console.log(`[Socket.IO] ${user?.username ?? socket.id} disconnected (${reason})`);
@@ -79,7 +82,7 @@ io.on('connection', (socket) => {
 });
 
 // --- Game Loop: TICK_RATE ticks per second ---
-setInterval(() => manager.tick(), 1000 / TICK_RATE);
+const gameLoop = setInterval(() => manager.tick(), 1000 / TICK_RATE);
 
 // --- Startup & Database Connection ---
 async function main() {
@@ -103,6 +106,7 @@ main();
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.on(signal, async () => {
     console.log(`[Server] ${signal} received, shutting down gracefully...`);
+    clearInterval(gameLoop);
     await resetAllUsersOffline();
     await prisma.$disconnect();
     io.close(() => process.exit(0));
