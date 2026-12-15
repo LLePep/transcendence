@@ -1,5 +1,5 @@
 import { ARENA_HEIGHT, ARENA_WIDTH } from "../shared/constants.js";
-import { COUNTDOWN_TICKS, MAX_HP, MAX_ROUNDS, ROUNDS_TO_WIN, SPAWN_POINTS } from "./constants.js";
+import { COUNTDOWN_TICKS, MAX_HP, SPAWN_POINTS } from "./constants.js";
 import { facingTowards } from "./facing.js";
 import type { Fighter, MatchState, RoundEndEvent, Vec2 } from "./types.js";
 
@@ -46,13 +46,15 @@ export function isSeriesOver(match: MatchState): boolean {
     for (const f of match.fighters.values()) {
         if (f.forfeited)
             return true;
-        if (match.roundWins[f.id] >= ROUNDS_TO_WIN)
+        if (match.roundWins[f.id] >= match.roundsToWin)
             return true;
     }
-    return match.round >= MAX_ROUNDS;
+    return match.round >= match.maxRounds;
 }
 
 export function rankSeries(match: MatchState): void {
+    if (match.maxRounds === 1)
+        return;
     const points = (f: Fighter) => (f.forfeited ? -1 : match.roundWins[f.id]);
     for (const f of match.fighters.values()) {
         let count = 0;
