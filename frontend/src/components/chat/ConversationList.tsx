@@ -6,10 +6,11 @@ import type {ChatUser} from '../../types/chat';
 interface ConversationListProps {
     conversations: ChatUser[];
     activeUser: ChatUser | null;
+    unreadIds: string[];
     onOpen: (user: ChatUser | null) => void;
 }
 
-export const ConversationList: FC<ConversationListProps> = ({conversations, activeUser, onOpen}) => {
+export const ConversationList: FC<ConversationListProps> = ({conversations, activeUser, unreadIds, onOpen}) => {
     const {t} = useTranslation();
 
     function buttonClass(isActive: boolean): string {
@@ -41,6 +42,9 @@ export const ConversationList: FC<ConversationListProps> = ({conversations, acti
                 >
                     <img src={user.avatarUrl} alt="" className="w-6 h-6 rounded-full object-cover shrink-0"/>
                     <span className="truncate">{user.username}</span>
+                    {unreadIds.includes(user.id) && (
+                        <span className="ml-auto w-2 h-2 rounded-full bg-cyan-400 shrink-0" aria-hidden="true"/>
+                    )}
                 </button>
             ))}
         </nav>

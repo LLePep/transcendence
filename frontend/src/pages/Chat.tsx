@@ -33,6 +33,7 @@ const ChatRoom: FC<{ token: string; myId: string }> = ({token, myId}) => {
                 <ConversationList
                     conversations={chat.conversations}
                     activeUser={chat.activeUser}
+                    unreadIds={chat.unreadIds}
                     onOpen={chat.openConversation}
                 />
             </aside>

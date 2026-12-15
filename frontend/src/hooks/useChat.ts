@@ -19,6 +19,7 @@ export function useChat(token: string, myId: string) {
     const [activeUser, setActiveUser] = useState<ChatUser | null>(null);
     const [items, setItems] = useState<ChatItem[]>([]);
     const [conversations, setConversations] = useState<ChatUser[]>([]);
+    const [unreadIds, setUnreadIds] = useState<string[]>([]);
 
     const socketRef = useRef<Socket | null>(null);
     const activeUserRef = useRef<ChatUser | null>(null);
@@ -62,6 +63,9 @@ export function useChat(token: string, myId: string) {
             activeUserRef.current = user;
             setActiveUser(user);
             setItems([]);
+            if (user) {
+                setUnreadIds((previous) => previous.filter((id) => id !== user.id));
+            }
             void loadHistory(user);
         },
         [loadHistory]
@@ -92,6 +96,9 @@ export function useChat(token: string, myId: string) {
             if (message.recipient !== null) {
                 if (message.sender.id === myId) {
                     openConversation(message.recipient);
+                } else {
+                    const senderId = message.sender.id;
+                    setUnreadIds((previous) => (previous.includes(senderId) ? previous : [...previous, senderId]));
                 }
                 void loadConversations();
             }
@@ -129,6 +136,7 @@ export function useChat(token: string, myId: string) {
         activeUser,
         items,
         conversations,
+        unreadIds,
         openConversation,
         send,
     };
