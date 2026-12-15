@@ -21,6 +21,7 @@ export function useChat(token: string) {
     const [conversations, setConversations] = useState<ChatUser[]>([]);
 
     const socketRef = useRef<Socket | null>(null);
+    const activeUserRef = useRef<ChatUser | null>(null);
     const noticeCounterRef = useRef(0);
 
     const addNotice = useCallback((notice: ChatNotice) => {
@@ -58,6 +59,7 @@ export function useChat(token: string) {
 
     const openConversation = useCallback(
         (user: ChatUser | null) => {
+            activeUserRef.current = user;
             setActiveUser(user);
             setItems([]);
             void loadHistory(user);
@@ -71,7 +73,7 @@ export function useChat(token: string) {
 
         socket.on('connect', () => {
             setStatus('connected');
-            void loadHistory(activeUser);
+            void loadHistory(activeUserRef.current);
             void loadConversations();
         });
 
@@ -80,7 +82,9 @@ export function useChat(token: string) {
         });
 
         socket.on('chat:message', (message: ChatMessage) => {
-            if (belongsToConversation(message, activeUser)) {
+            const current = activeUserRef.current;
+
+            if (belongsToConversation(message, current)) {
                 setItems((previous) => [...previous, {type: 'message', id: message.id, message}]);
                 return;
             }
@@ -94,7 +98,7 @@ export function useChat(token: string) {
             socket.disconnect();
             socketRef.current = null;
         };
-    }, [token, activeUser, loadHistory, loadConversations]);
+    }, [token, loadHistory, loadConversations]);
 
     async function send(text: string): Promise<boolean> {
         const socket = socketRef.current;
