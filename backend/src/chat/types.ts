@@ -47,6 +47,7 @@ export type ChatErrorCode =
     | 'already_blocked'
     | 'not_blocked'
     | 'offline'
+    | 'invalid_payload'
     | 'internal';
 
 // chat.info.<ChatInfoCode> in the front

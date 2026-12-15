@@ -8,5 +8,5 @@ export const sendPayloadSchema = z
 
 // chat:history payload: userId = null for the global channel or the id of the other player
 export const historyPayloadSchema = z.object({
-    userId: z.string().nullable(),
+    userId: z.string().uuid().nullable(),
 });

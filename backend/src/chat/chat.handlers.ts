@@ -179,7 +179,7 @@ async function showProfile(username: string): Promise<SendResult> {
 export async function handleHistory(userId: string, payload: unknown): Promise<HistoryResult> {
     const parsed = historyPayloadSchema.safeParse(payload);
     if (!parsed.success) {
-        return {ok: false, error: 'internal'};
+        return {ok: false, error: 'invalid_payload'};
     }
     const otherId = parsed.data.userId;
 
