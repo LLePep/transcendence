@@ -14,7 +14,7 @@ function belongsToConversation(message: ChatMessage, activeUser: ChatUser | null
     return message.sender.id === activeUser.id || message.recipient.id === activeUser.id;
 }
 
-export function useChat(token: string) {
+export function useChat(token: string, myId: string) {
     const [status, setStatus] = useState<ChatStatus>('connecting');
     const [activeUser, setActiveUser] = useState<ChatUser | null>(null);
     const [items, setItems] = useState<ChatItem[]>([]);
@@ -90,6 +90,9 @@ export function useChat(token: string) {
             }
 
             if (message.recipient !== null) {
+                if (message.sender.id === myId) {
+                    openConversation(message.recipient);
+                }
                 void loadConversations();
             }
         });
@@ -98,13 +101,18 @@ export function useChat(token: string) {
             socket.disconnect();
             socketRef.current = null;
         };
-    }, [token, loadHistory, loadConversations]);
+    }, [token, myId, loadHistory, loadConversations, openConversation]);
 
     async function send(text: string): Promise<boolean> {
         const socket = socketRef.current;
         if (!socket) return false;
 
-        const result = await chatService.send(socket, text);
+        let toSend = text;
+        if (activeUser && !text.trim().startsWith('/')) {
+            toSend = `/pm ${activeUser.username} ${text}`;
+        }
+
+        const result = await chatService.send(socket, toSend);
 
         if (!result.ok) {
             addNotice({kind: 'error', code: result.error});

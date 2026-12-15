@@ -10,7 +10,7 @@ import {ChatFeed} from '../components/chat/ChatFeed';
 
 const ChatRoom: FC<{ token: string; myId: string }> = ({token, myId}) => {
     const {t} = useTranslation();
-    const chat = useChat(token);
+    const chat = useChat(token, myId);
     const [input, setInput] = useState('');
 
     async function handleSubmit(event: FormEvent<HTMLFormElement>) {
