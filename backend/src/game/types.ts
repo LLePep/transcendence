@@ -1,6 +1,5 @@
 import type { EntityState, MoveInputLike} from "../shared/movement.js";
-import type { ChannelState, SpellRequest } from "./spells/types.js";
-
+import type { CastEvent, ChannelState, SpellRequest } from "./spells/types.js";
 export interface Vec2 { x:number, y:number }
 
 export interface Fighter extends EntityState {
@@ -92,6 +91,7 @@ export interface TickEvents {
     eliminations: EliminationEvent[];
     roundEnd: RoundEndEvent | null;
     result: MatchResult | null;
+    casts: CastEvent[];
 }
 
 export interface PlayerSeat {

@@ -8,6 +8,9 @@ import { buildMatchResult, checkMatchEnd, rankSurvivors } from "./outcome.js";
 import { endRound, isSeriesOver, rankSeries, startNextRound } from "./rounds.js";
 import type { EliminationEvent, Fighter, MatchState, PlayerSeat, StatePlayer, TickEvents, Vec2 } from "./types.js";
 import { DEFAULT_LOADOUT } from "./spells/catalog.js";
+import { applyOutput, emptyOutput } from "./spells/effects.js";
+import { processSpellRequests, tickSpellTimers } from "./spells/channel.js";
+import { effectiveInput } from "./spells/status.js";
 
 export function createMatch(id: string, seats: PlayerSeat[]): MatchState {
     if (seats.length > SPAWN_POINTS.length)
@@ -104,6 +107,7 @@ export function forfeit(match: MatchState, playerId: string): EliminationEvent |
         }
     }
     leaver.alive = false;
+    leaver.channel = null;
     leaver.placement = aliveBefore;
     leaver.eliminatedAtTick = match.tick;
     return {
@@ -130,7 +134,7 @@ export function snapshotState(match: MatchState): Record<string, StatePlayer> {
 }
 
 export function stepMatch(match: MatchState): TickEvents {
-    const events: TickEvents = { hits: [], eliminations: [], roundEnd: null, result: null };
+    const events: TickEvents = { hits: [], eliminations: [], roundEnd: null, result: null, casts:[]};
 
     if (match.phase === "ended")
         return events;
@@ -148,16 +152,21 @@ export function stepMatch(match: MatchState): TickEvents {
     } else if (match.phase === "round_end") {
         startNextRound(match);
     } else {
+        const out = emptyOutput();
+        tickSpellTimers(match);
         for (const f of match.fighters.values()) {
             if (!f.alive)
                 continue;
-            stepEntity(f, f.input, 1 / TICK_RATE);
+            stepEntity(f, effectiveInput(f), 1 / TICK_RATE);
             if (f.aim)
                 f.facing = facingFromAim(f, f.aim, f.facing);
             else
                 f.facing = facingFromInput(f.input, f.facing);
         }
+        processSpellRequests(match, out);
         events.hits = applyHits(match.fighters, resolveAttacks(match.fighters, match.tick));
+        applyOutput(match, out);
+        events.casts = out.casts;
         events.eliminations = collectEliminations(match.fighters, events.hits, match.tick);
         match.tick++;
     }
