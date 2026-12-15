@@ -26,6 +26,14 @@
     overflow-x: clip;
   }
 
+  html[dir="rtl"] {
+    --font-sans: 'Cairo', 'Noto Sans Arabic', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+
+  html[dir="rtl"] body {
+    font-family: 'Cairo', 'Noto Sans Arabic', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+
   /* Smooth scrollbar styling */
   ::-webkit-scrollbar {
     width: 8px;
@@ -69,4 +77,9 @@
   .dropdown-enter {
     animation: none;
   }
+}
+
+/* Preserve Arabic cursive ligatures by disabling positive letter-spacing in RTL except in explicit LTR isolates */
+html[dir="rtl"] :where([class*="tracking-"]):not([dir="ltr"], [dir="ltr"] *) {
+  letter-spacing: 0;
 }

@@ -4,4 +4,5 @@ export interface LanguageOption {
   code: string;
   nativeName: string;
   dir: TextDirection;
+  flag?: string;
 }

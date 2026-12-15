@@ -63,7 +63,7 @@ export const Settings: FC = () => {
             to="/login"
             className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-sm transition-all"
           >
-            <LogIn className="w-4 h-4" />
+            <LogIn className="w-4 h-4 rtl:-scale-x-100" />
             <span>{t('settings.signIn')}</span>
           </Link>
         </div>
@@ -227,7 +227,7 @@ export const Settings: FC = () => {
           to="/profile"
           className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-sm font-medium transition-colors"
         >
-          <ArrowLeft className="w-4 h-4" />
+          <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
           <span>{t('settings.backProfile')}</span>
         </Link>
       </div>
@@ -327,6 +327,7 @@ export const Settings: FC = () => {
                   id="settings-disable-2fa-code"
                   name="code"
                   type="text"
+                  dir="ltr"
                   inputMode="numeric"
                   autoComplete="one-time-code"
                   maxLength={6}
@@ -453,6 +454,7 @@ export const Settings: FC = () => {
                     name="currentPassword"
                     type="password"
                     autoComplete="current-password"
+                    dir="ltr"
                     maxLength={72}
                     value={emailCurrentPassword}
                     onChange={(e) => setEmailCurrentPassword(e.target.value)}
@@ -493,7 +495,7 @@ export const Settings: FC = () => {
                     {t('settings.totpInstructionsBefore')}{' '}
                     <strong>{t('settings.totpInstructionsApp')}</strong>{' '}
                     {t('settings.totpInstructionsMiddle')}{' '}
-                    <code className="px-1.5 py-0.5 rounded bg-slate-800 text-cyan-300 text-xs">
+                    <code dir="ltr" className="inline-block px-1.5 py-0.5 rounded bg-slate-800 text-cyan-300 text-xs">
                       {totpSetup.secret}
                     </code>
                     {t('settings.totpInstructionsAfter')}
@@ -514,6 +516,7 @@ export const Settings: FC = () => {
                           id="settings-totp-password"
                           name="currentPassword"
                           type="password"
+                          dir="ltr"
                           autoComplete="current-password"
                           maxLength={72}
                           value={totpCurrentPassword}
@@ -530,6 +533,7 @@ export const Settings: FC = () => {
                       id="settings-totp-code"
                       name="code"
                       type="text"
+                      dir="ltr"
                       inputMode="numeric"
                       autoComplete="one-time-code"
                       maxLength={6}
@@ -633,6 +637,7 @@ export const Settings: FC = () => {
                 name="confirmWord"
                 type="text"
                 autoComplete="off"
+                dir="auto"
                 value={deleteConfirmText}
                 onChange={(e) => setDeleteConfirmText(e.target.value)}
                 placeholder={confirmWord}
@@ -647,6 +652,7 @@ export const Settings: FC = () => {
                     id="settings-delete-2fa-code"
                     name="code"
                     type="text"
+                    dir="ltr"
                     inputMode="numeric"
                     autoComplete="one-time-code"
                     maxLength={6}
@@ -666,6 +672,7 @@ export const Settings: FC = () => {
                       id="settings-delete-password"
                       name="currentPassword"
                       type="password"
+                      dir="ltr"
                       autoComplete="current-password"
                       maxLength={72}
                       value={deleteCurrentPassword}

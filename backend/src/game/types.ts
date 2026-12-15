@@ -30,6 +30,8 @@ export interface MatchState {
     round: number;
     roundWins: Record<string, number>;
     elapsedTicks: number;
+    roundsToWin: number;
+    maxRounds: number;
 }
 
 export interface HitEvent {
@@ -95,7 +97,7 @@ export interface PlayerSeat {
 export interface StatePlayer {
     x: number;
     y: number;
-    hp: number; 
+    hp: number;
     facingX: number;
     facingY: number;
 }

@@ -109,6 +109,7 @@ export const ResetPassword: FC = () => {
               id="reset-password-new"
               type="password"
               autoComplete="new-password"
+              dir="ltr"
               required
               minLength={6}
               maxLength={72}
@@ -131,6 +132,7 @@ export const ResetPassword: FC = () => {
               id="reset-password-confirm"
               type="password"
               autoComplete="new-password"
+              dir="ltr"
               required
               minLength={6}
               maxLength={72}
@@ -156,7 +158,7 @@ export const ResetPassword: FC = () => {
             to="/login"
             className="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-slate-200 transition-colors"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
             <span>{t('auth.verifyEmailBackLogin')}</span>
           </Link>
         </div>

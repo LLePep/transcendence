@@ -26,7 +26,7 @@ export const HeroSection: FC = () => {
     <section className="relative pt-6 pb-14 text-center overflow-hidden">
       {/* Background Glow Decorations */}
       <div
-        className="absolute top-1/2 start-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-cyan-500/10 rounded-full blur-3xl -z-10 pointer-events-none"
+        className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-cyan-500/10 rounded-full blur-3xl -z-10 pointer-events-none"
         aria-hidden="true"
       />
       <div
