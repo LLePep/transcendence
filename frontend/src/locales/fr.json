@@ -425,6 +425,16 @@
       "blocked": "{{target}} est maintenant bloqué.",
       "unblocked": "{{target}} n'est plus bloqué.",
       "invite_sent": "Invitation envoyée à {{target}}."
+    },
+    "invite": {
+      "received": "{{username}} vous invite à jouer !",
+      "goToArena": "Aller à l'arène",
+      "reply": "Répondre"
+    },
+    "profile": {
+      "level": "Niveau {{level}}",
+      "rating": "{{rating}} ELO",
+      "record": "{{wins}} V / {{losses}} D"
     }
   }
 }

@@ -58,10 +58,12 @@ export type ConversationsResult =
 
 // Front only types
 
-// A line in the feed that is not a message (error, info)
+// A line in the feed that is not a message (error, info, invite, profile)
 export type ChatNotice =
     | { kind: 'error'; code: ChatErrorCode }
-    | { kind: 'info'; code: ChatInfoCode; target: string };
+    | { kind: 'info'; code: ChatInfoCode; target: string }
+    | { kind: 'invite'; from: ChatUser }
+    | { kind: 'profile'; profile: ChatProfile };
 
 export type ChatItem =
     | { type: 'message'; id: string; message: ChatMessage }

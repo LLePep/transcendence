@@ -45,7 +45,12 @@ const ChatRoom: FC<{ token: string; myId: string }> = ({token, myId}) => {
             </header>
 
             <div className="flex-1 overflow-y-auto p-4">
-                <ChatFeed items={chat.items} myId={myId} emptyText={emptyText}/>
+                <ChatFeed
+                    items={chat.items}
+                    myId={myId}
+                    emptyText={emptyText}
+                    onOpenConversation={chat.openConversation}
+                />
             </div>
 
             <form onSubmit={handleSubmit} className="border-t border-slate-800 p-3">

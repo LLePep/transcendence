@@ -1,20 +1,21 @@
 import {useEffect, useRef} from 'react';
 import type {FC} from 'react';
 import {useTranslation} from 'react-i18next';
-import type {ChatItem} from '../../types/chat';
+import type {ChatItem, ChatUser} from '../../types/chat';
 import {ChatNoticeLine} from './ChatNoticeLine';
 
 interface ChatFeedProps {
     items: ChatItem[];
     myId: string;
     emptyText: string;
+    onOpenConversation: (user: ChatUser) => void;
 }
 
 function formatTime(isoDate: string): string {
     return new Date(isoDate).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
 }
 
-export const ChatFeed: FC<ChatFeedProps> = ({items, myId, emptyText}) => {
+export const ChatFeed: FC<ChatFeedProps> = ({items, myId, emptyText, onOpenConversation}) => {
     const {t} = useTranslation();
     const bottomRef = useRef<HTMLLIElement>(null);
 
@@ -32,7 +33,7 @@ export const ChatFeed: FC<ChatFeedProps> = ({items, myId, emptyText}) => {
                 if (item.type === 'notice') {
                     return (
                         <li key={item.id}>
-                            <ChatNoticeLine notice={item.notice}/>
+                            <ChatNoticeLine notice={item.notice} onOpenConversation={onOpenConversation}/>
                         </li>
                     );
                 }

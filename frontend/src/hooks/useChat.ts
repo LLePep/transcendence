@@ -104,11 +104,15 @@ export function useChat(token: string, myId: string) {
             }
         });
 
+        socket.on('chat:invite', (payload: { from: ChatUser }) => {
+            addNotice({kind: 'invite', from: payload.from});
+        });
+
         return () => {
             socket.disconnect();
             socketRef.current = null;
         };
-    }, [token, myId, loadHistory, loadConversations, openConversation]);
+    }, [token, myId, loadHistory, loadConversations, openConversation, addNotice]);
 
     async function send(text: string): Promise<boolean> {
         const socket = socketRef.current;
@@ -127,6 +131,9 @@ export function useChat(token: string, myId: string) {
         }
         if ('info' in result) {
             addNotice({kind: 'info', code: result.info, target: result.target});
+        }
+        if ('profile' in result) {
+            addNotice({kind: 'profile', profile: result.profile});
         }
         return true;
     }
