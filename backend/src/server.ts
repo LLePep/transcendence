@@ -6,6 +6,7 @@ import { prisma } from './db.js';
 import { TICK_RATE } from './shared/constants.js';
 import { MatchManager } from './game/manager.js';
 import { registerGameHandlers } from './game/handlers.js';
+import { initPresence, resetAllUsersOffline } from './services/presence.service.js';
 
 const PORT = Number(process.env.BACKEND_PORT || process.env.PORT) || 3000;
 
@@ -19,8 +20,12 @@ const io = new Server(httpServer, {
     origin: true,
     credentials: true
   },
-  path: '/socket.io/'
+  path: '/socket.io/',
+  pingInterval: 15000,
+  pingTimeout: 10000,
 });
+
+initPresence(io);
 
 // --- Game: queue, matches and the authoritative tick loop ---
 const manager = new MatchManager(io);
@@ -34,6 +39,7 @@ async function main() {
   try {
     await prisma.$connect();
     console.log('[Database] Connected to PostgreSQL via Prisma ORM.');
+    await resetAllUsersOffline();
 
     httpServer.listen(PORT, '0.0.0.0', () => {
       console.log(`[Server] Backend listening on port ${PORT}`);
@@ -50,6 +56,7 @@ main();
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.on(signal, async () => {
     console.log(`[Server] ${signal} received, shutting down gracefully...`);
+    await resetAllUsersOffline();
     await prisma.$disconnect();
     io.close(() => process.exit(0));
   });

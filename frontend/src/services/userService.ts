@@ -1,5 +1,11 @@
 import { apiClient } from './apiClient';
-import type { User, UpdateProfilePayload } from '../types/auth';
+import type {
+  User,
+  PublicUser,
+  MatchHistoryEntry,
+  AchievementStatus,
+  UpdateProfilePayload,
+} from '../types/auth';
 
 export const userService = {
   /**
@@ -42,8 +48,28 @@ export const userService = {
   /**
    * Fetch public player profile and stats by user ID.
    */
-  async getUserById(id: string): Promise<User> {
-    return apiClient<User>(`/api/users/${id}`, {
+  async getUserById(id: string): Promise<PublicUser> {
+    return apiClient<PublicUser>(`/api/users/${id}`, {
+      method: 'GET',
+      requiresAuth: false,
+    });
+  },
+
+  /**
+   * Fetch public match history for a player by user ID.
+   */
+  async getUserHistoryById(id: string, limit = 10): Promise<MatchHistoryEntry[]> {
+    return apiClient<MatchHistoryEntry[]>(`/api/users/${id}/history?limit=${limit}`, {
+      method: 'GET',
+      requiresAuth: false,
+    });
+  },
+
+  /**
+   * Fetch public achievements for a player by user ID.
+   */
+  async getUserAchievementsById(id: string): Promise<AchievementStatus[]> {
+    return apiClient<AchievementStatus[]>(`/api/users/${id}/achievements`, {
       method: 'GET',
       requiresAuth: false,
     });
