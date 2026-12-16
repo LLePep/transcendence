@@ -16,6 +16,7 @@ import {
 } from '../common/PlayerContextMenu';
 import type { LeaderboardEntry } from '../../types/leaderboard';
 import type { OnlinePlayer, PlayerStatus } from '../../types/social';
+import { handleAvatarError } from '../../utils/avatar';
 
 export const SocialPreviewSection: FC = () => {
   const { t } = useTranslation();
@@ -146,6 +147,19 @@ export const SocialPreviewSection: FC = () => {
     }
   };
 
+  const formatActivity = (activity: string) => {
+    switch (activity) {
+      case 'IN_GAME':
+      case 'En partie':
+        return t('common.inGame');
+      case 'ONLINE':
+      case 'En ligne':
+        return t('common.online');
+      default:
+        return activity;
+    }
+  };
+
   return (
     <section className="py-10 text-start">
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
@@ -172,7 +186,7 @@ export const SocialPreviewSection: FC = () => {
                 className="inline-flex items-center gap-1 text-xs font-semibold text-cyan-400 hover:text-cyan-300 transition-colors"
               >
                 <span>{t('home.social.viewFullLeaderboard')}</span>
-                <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
+                <ArrowUpRight className="w-4 h-4 rtl:-scale-x-100" aria-hidden="true" />
               </Link>
             </div>
 
@@ -205,6 +219,7 @@ export const SocialPreviewSection: FC = () => {
                           <img
                             src={entry.avatarUrl}
                             alt=""
+                            onError={handleAvatarError}
                             className="w-9 h-9 rounded-full object-cover border border-slate-700 hover:border-cyan-400 transition-colors"
                             loading="lazy"
                           />
@@ -286,7 +301,7 @@ export const SocialPreviewSection: FC = () => {
                 className="inline-flex items-center gap-1 text-xs font-semibold text-cyan-400 hover:text-cyan-300 transition-colors"
               >
                 <span>{t('common.viewAll')}</span>
-                <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
+                <ArrowUpRight className="w-4 h-4 rtl:-scale-x-100" aria-hidden="true" />
               </Link>
             </div>
 
@@ -302,7 +317,7 @@ export const SocialPreviewSection: FC = () => {
                   to="/login"
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-cyan-400 text-xs font-semibold transition-colors"
                 >
-                  {t('auth.login')}
+                  {t('auth.submitLogin')}
                 </Link>
               </div>
             ) : players.length === 0 ? (
@@ -326,6 +341,7 @@ export const SocialPreviewSection: FC = () => {
                           <img
                             src={player.avatarUrl}
                             alt=""
+                            onError={handleAvatarError}
                             className="w-9 h-9 rounded-full object-cover border border-slate-700 hover:border-cyan-400 transition-colors"
                             loading="lazy"
                           />
@@ -350,7 +366,7 @@ export const SocialPreviewSection: FC = () => {
                           </div>
                           {player.currentActivity && (
                             <span className="text-xs text-slate-400">
-                              {player.currentActivity}
+                              {formatActivity(player.currentActivity)}
                             </span>
                           )}
                         </div>

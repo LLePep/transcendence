@@ -27,6 +27,9 @@ export interface ContextMenuTarget {
   username: string;
 }
 
+export const PLAYER_MENU_WIDTH = 230;
+const PLAYER_MENU_HEIGHT = 250;
+
 export interface ContextMenuPosition {
   x: number;
   y: number;
@@ -93,15 +96,13 @@ export const PlayerContextMenu: FC<PlayerContextMenuProps> = ({
   if (!target || !position || typeof document === 'undefined') return null;
 
   // Clamp coordinates so the menu remains visible inside the viewport
-  const menuWidth = 230;
-  const menuHeight = 250;
   const clampedX =
     typeof window !== 'undefined'
-      ? Math.min(position.x, Math.max(8, window.innerWidth - menuWidth - 8))
+      ? Math.max(8, Math.min(position.x, window.innerWidth - PLAYER_MENU_WIDTH - 8))
       : position.x;
   const clampedY =
     typeof window !== 'undefined'
-      ? Math.min(position.y, Math.max(8, window.innerHeight - menuHeight - 8))
+      ? Math.max(8, Math.min(position.y, window.innerHeight - PLAYER_MENU_HEIGHT - 8))
       : position.y;
 
   return createPortal(
@@ -132,7 +133,7 @@ export const PlayerContextMenu: FC<PlayerContextMenuProps> = ({
           role="menuitem"
           className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-amber-300 hover:bg-slate-800/80 transition-colors text-xs"
         >
-          <LogIn className="w-4 h-4 shrink-0" />
+          <LogIn className="w-4 h-4 shrink-0 rtl:-scale-x-100" />
           <span>{t('playerMenu.loginRequired')}</span>
         </Link>
       ) : (
@@ -297,7 +298,7 @@ export const ActionFeedbackToast: FC<ActionFeedbackToastProps> = ({
   return createPortal(
     <div
       role="status"
-      className={`fixed bottom-4 right-4 left-4 sm:left-auto z-50 sm:w-96 max-w-full p-4 rounded-2xl border shadow-2xl shadow-black/60 backdrop-blur-xl flex items-start justify-between gap-3 text-sm ${
+      className={`fixed bottom-4 end-4 start-4 sm:start-auto z-50 sm:w-96 max-w-full p-4 rounded-2xl border shadow-2xl shadow-black/60 backdrop-blur-xl flex items-start justify-between gap-3 text-sm ${
         feedback.type === 'success'
           ? 'bg-emerald-950/95 border-emerald-700/70 text-emerald-200'
           : 'bg-red-950/95 border-red-700/70 text-red-200'

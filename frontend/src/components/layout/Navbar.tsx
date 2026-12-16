@@ -21,6 +21,7 @@ import { LanguageSwitcher } from '../common/LanguageSwitcher';
 import { NotificationBell } from './NotificationBell';
 import { useAuth } from '../../context/AuthContext';
 import type { NavItem } from '../../types/navigation';
+import { handleAvatarError } from '../../utils/avatar';
 
 export const Navbar: FC = () => {
   const { t } = useTranslation();
@@ -31,13 +32,23 @@ export const Navbar: FC = () => {
   const profileMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
+    const handlePointerOutside = (e: PointerEvent) => {
       if (profileMenuRef.current && !profileMenuRef.current.contains(e.target as Node)) {
         setProfileMenuOpen(false);
       }
     };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setProfileMenuOpen(false);
+        setMobileMenuOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', handlePointerOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, []);
 
   const handleLogout = () => {
@@ -150,6 +161,7 @@ export const Navbar: FC = () => {
                         <img
                           src={user.avatarUrl}
                           alt={user.username}
+                          onError={handleAvatarError}
                           className="w-full h-full object-cover"
                         />
                       ) : (
@@ -168,7 +180,7 @@ export const Navbar: FC = () => {
                   </button>
 
                   {profileMenuOpen && (
-                    <div className="absolute right-0 mt-2 w-52 rounded-xl bg-slate-900 border border-slate-800 shadow-2xl py-1.5 z-50 backdrop-blur-xl">
+                    <div className="absolute end-0 mt-2 w-52 rounded-xl bg-slate-900 border border-slate-800 shadow-2xl py-1.5 z-50 backdrop-blur-xl">
                       <Link
                         to="/profile"
                         onClick={() => setProfileMenuOpen(false)}
@@ -203,7 +215,7 @@ export const Navbar: FC = () => {
                         onClick={handleLogout}
                         className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-red-400 hover:bg-red-950/30 transition-colors cursor-pointer"
                       >
-                        <LogOut className="w-4 h-4" aria-hidden="true" />
+                        <LogOut className="w-4 h-4 rtl:-scale-x-100" aria-hidden="true" />
                         <span>{t('auth.logout')}</span>
                       </button>
                     </div>
@@ -215,7 +227,7 @@ export const Navbar: FC = () => {
                     to="/login"
                     className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-900 rounded-lg transition-colors"
                   >
-                    <LogIn className="w-4 h-4" aria-hidden="true" />
+                    <LogIn className="w-4 h-4 rtl:-scale-x-100" aria-hidden="true" />
                     <span>{t('nav.login')}</span>
                   </Link>
 
@@ -296,6 +308,7 @@ export const Navbar: FC = () => {
                       <img
                         src={user.avatarUrl}
                         alt={user.username}
+                        onError={handleAvatarError}
                         className="w-full h-full object-cover"
                       />
                     ) : (
@@ -325,7 +338,7 @@ export const Navbar: FC = () => {
                   onClick={handleLogout}
                   className="flex items-center justify-center gap-2 px-4 py-2.5 text-base font-medium text-red-400 bg-red-950/20 border border-red-900/40 rounded-lg"
                 >
-                  <LogOut className="w-5 h-5" aria-hidden="true" />
+                  <LogOut className="w-5 h-5 rtl:-scale-x-100" aria-hidden="true" />
                   <span>{t('auth.logout')}</span>
                 </button>
               </>
@@ -336,7 +349,7 @@ export const Navbar: FC = () => {
                   onClick={() => setMobileMenuOpen(false)}
                   className="flex items-center justify-center gap-2 px-4 py-2.5 text-base font-medium text-slate-300 hover:text-white bg-slate-900 rounded-lg"
                 >
-                  <LogIn className="w-5 h-5" aria-hidden="true" />
+                  <LogIn className="w-5 h-5 rtl:-scale-x-100" aria-hidden="true" />
                   <span>{t('nav.login')}</span>
                 </Link>
                 <Link
