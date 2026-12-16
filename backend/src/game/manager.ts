@@ -3,7 +3,8 @@ import type { Server, Socket } from "socket.io";
 import { COUNTDOWN_TICKS, MATCH_MAX_PLAYERS, MATCH_MIN_PLAYERS, RECONNECT_GRACE_TICKS } from "./constants.js";
 import { createMatch, forfeit, requestAttack, setAim, setInput, snapshotState, stepMatch } from "./match.js";
 import { onMatchEnd } from "./onMatchEnd.js";
-import { sanitizeAim, sanitizeInput } from "./input.js";
+import { sanitizeAim, sanitizeInput, sanitizeSlot } from "./input.js";
+import { requestSpellCancel, requestSpellRelease, requestSpellStart } from "./spells/channel.js";
 import type { MatchResult, MatchState, PlayerSeat } from "./types.js";
 
 export class MatchManager {
@@ -115,6 +116,27 @@ export class MatchManager {
             return;
         requestAttack(match, this.players.get(socketId)!);
     }
+    handleSpellStart(socketId: string, data: unknown): void {
+        const match = this.matchOf(socketId);
+        if (!match)
+            return;
+        const slot = sanitizeSlot(data);
+        if (slot === null)
+            return;
+        requestSpellStart(match, this.players.get(socketId)!, slot);
+    }
+    handleSpellRelease(socketId: string): void {
+        const match = this.matchOf(socketId);
+        if (!match)
+            return;
+        requestSpellRelease(match, this.players.get(socketId)!);
+    }
+    handleSpellCancel(socketId: string): void {
+        const match = this.matchOf(socketId);
+        if (!match)
+            return;
+        requestSpellCancel(match, this.players.get(socketId)!);
+    }
     handleDisconnect(socketId: string): void {
         this.leaveQueue(socketId);
         const match = this.matchOf(socketId);
@@ -183,6 +205,9 @@ export class MatchManager {
             }
             if (events.roundEnd) {
                 this.io.to(room).emit("round:end", events.roundEnd);
+            }
+            for (const cast of events.casts) {
+                this.io.to(room).emit("spell:cast", cast);
             }
             this.io.to(room).emit("state", snapshotState(match));
             if (events.result) {

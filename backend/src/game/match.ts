@@ -6,10 +6,19 @@ import { COUNTDOWN_TICKS, MAX_HP, MAX_ROUNDS, MATCH_MIN_PLAYERS, ROUNDS_TO_WIN, 
 import { facingFromAim, facingFromInput, facingTowards } from "./facing.js";
 import { buildMatchResult, checkMatchEnd, rankSurvivors } from "./outcome.js";
 import { endRound, isSeriesOver, rankSeries, startNextRound } from "./rounds.js";
-import type { EliminationEvent, Fighter, MatchState, PlayerSeat, StatePlayer, TickEvents, Vec2 } from "./types.js";
-import { DEFAULT_LOADOUT } from "./spells/catalog.js";
-import { applyOutput, emptyOutput } from "./spells/effects.js";
-import { processSpellRequests, tickSpellTimers } from "./spells/channel.js";
+import type {
+    EliminationEvent,
+    Fighter,
+    MatchState,
+    PlayerSeat,
+    StateChannel,
+    StatePlayer,
+    TickEvents,
+    Vec2
+} from "./types.js";
+import { DEFAULT_LOADOUT, getSpell } from "./spells/catalog.js";
+import { aimPoint, applyOutput, emptyOutput } from "./spells/effects.js";
+import { castContext, processSpellRequests, tickSpellTimers } from "./spells/channel.js";
 import { effectiveInput } from "./spells/status.js";
 
 export function createMatch(id: string, seats: PlayerSeat[]): MatchState {
@@ -122,12 +131,28 @@ export function snapshotState(match: MatchState): Record<string, StatePlayer> {
     for (const f of match.fighters.values()) {
         if (!f.alive)
             continue;
+        let channel: StateChannel | null = null;
+        if (f.channel !== null) {
+            const ctx = castContext(f, f.channel);
+            const p = aimPoint(ctx);
+            channel = {
+                spellId: f.channel.spellId,
+                slot: f.channel.slot,
+                range: ctx.range,
+                aimX: p.x,
+                aimY: p.y,
+                ticks: f.channel.ticks,
+                maxTicks: getSpell(f.channel.spellId).charge.maxTicks,
+            };
+        }
         out[f.id] = {
             x: f.x,
             y: f.y,
             hp: f.hp,
             facingX: f.facing.x,
             facingY: f.facing.y,
+            channel: channel,
+            cooldowns: [...f.cooldownLeft],
         };
     }
     return out;

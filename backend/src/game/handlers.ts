@@ -8,5 +8,8 @@ export function registerGameHandlers(socket: Socket, manager: MatchManager): voi
     socket.on("attack", () => manager.handleAttack(socket.id));
     socket.on("aim", (data: unknown) => manager.handleAim(socket.id, data));
     socket.on("input", (data: unknown) => manager.handleInput(socket.id, data));
+    socket.on("spell:start", (data: unknown) => manager.handleSpellStart(socket.id, data));
+    socket.on("spell:release", () => manager.handleSpellRelease(socket.id));
+    socket.on("spell:cancel", () => manager.handleSpellCancel(socket.id));
     socket.on("disconnect", () => manager.handleDisconnect(socket.id));
 }

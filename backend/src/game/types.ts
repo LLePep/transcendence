@@ -100,10 +100,22 @@ export interface PlayerSeat {
     username: string;
 }
 
+export interface StateChannel {
+    spellId: string;
+    slot: number;
+    range: number;
+    aimX: number;
+    aimY: number;
+    ticks: number;
+    maxTicks: number;
+}
+
 export interface StatePlayer {
     x: number;
     y: number;
     hp: number;
     facingX: number;
     facingY: number;
+    channel: StateChannel | null;
+    cooldowns: number[];
 }

@@ -1,12 +1,27 @@
-import type { MatchState } from "../types.js";
+import type { Fighter, MatchState } from "../types.js";
 import { getSpell } from "./catalog.js";
-import type { CastEvent, ChargeDef, EffectContext, TickOutput } from "./types.js";
+import { aimPoint, runEffects } from "./effects.js";
+import type { CastEvent, ChannelState, ChargeDef, EffectContext, TickOutput } from "./types.js";
 
 export function channelRange(charge: ChargeDef, ticks: number): number {
     let t = ticks;
     if (t >= charge.fullTicks)
         t = charge.fullTicks;
     return charge.minRange + (charge.maxRange - charge.minRange) * (1 - (1 - t / charge.fullTicks) ** 2);
+}
+
+export function castContext(f: Fighter, channel: ChannelState): EffectContext {
+    const spell = getSpell(channel.spellId);
+    return {
+        ownerId: f.id,
+        spellId: spell.id,
+        x: f.x,
+        y: f.y,
+        dirX: f.facing.x,
+        dirY: f.facing.y,
+        range: channelRange(spell.charge, channel.ticks),
+        targetId: null,
+    };
 }
 
 export function requestSpellStart(match: MatchState, playerId: string, slot: number): void {
@@ -96,28 +111,20 @@ export function processSpellRequests(match: MatchState, out: TickOutput): void {
         }
         if (f.channel && f.spellRequest.release){
             const spell = getSpell(f.channel.spellId);
-            const range = channelRange(spell.charge, f.channel.ticks);
-            const effect : EffectContext = {
-                ownerId : f.id,
-                spellId : spell.id,
-                x: f.x,
-                y: f.y,
-                dirX: f.facing.x,
-                dirY: f.facing.y,
-                range: range,
-                targetId: null
-            }
+            const effect = castContext(f, f.channel);
+            const aim = aimPoint(effect);
             f.cooldownLeft[f.channel.slot] = spell.cooldownTicks;
             out.casts.push({
-                playerId:f.id,
+                playerId: f.id,
                 spellId: spell.id,
                 slot: f.channel.slot,
                 x: f.x,
                 y: f.y,
-                aimX: effect.x + effect.dirX * range,
-                aimY: effect.y + effect.dirY * range,
-                range: range,
-            })
+                aimX: aim.x,
+                aimY: aim.y,
+                range: effect.range,
+            });
+            runEffects(spell.onRelease, effect, out);
             f.channel = null;
         }
         f.spellRequest.startSlot = null;
