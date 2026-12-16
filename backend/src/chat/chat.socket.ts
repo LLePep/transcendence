@@ -55,18 +55,33 @@ export const registerChat = (io: Server): void => {
         socket.join(userRoom(userId));
 
         socket.on('chat:send', async (payload: unknown, ack: unknown) => {
-            const result = await handleSend(chat, userId, payload);
-            reply(ack, result);
+            try {
+                const result = await handleSend(chat, userId, payload);
+                reply(ack, result);
+            } catch (error) {
+                console.error('[Chat] chat:send failed:', error);
+                reply(ack, {ok: false, error: 'internal'});
+            }
         });
 
         socket.on('chat:history', async (payload: unknown, ack: unknown) => {
-            const result = await handleHistory(userId, payload);
-            reply(ack, result);
+            try {
+                const result = await handleHistory(userId, payload);
+                reply(ack, result);
+            } catch (error) {
+                console.error('[Chat] chat:history failed:', error);
+                reply(ack, {ok: false, error: 'internal'});
+            }
         });
 
         socket.on('chat:conversations', async (ack: unknown) => {
-            const result = await handleConversations(userId);
-            reply(ack, result);
+            try {
+                const result = await handleConversations(userId);
+                reply(ack, result);
+            } catch (error) {
+                console.error('[Chat] chat:conversations failed:', error);
+                reply(ack, {ok: false, error: 'internal'});
+            }
         });
 
         socket.on('disconnect', (reason: string): void => {
