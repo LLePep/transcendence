@@ -36,6 +36,9 @@ export function useChat(token: string, myId: string) {
         if (!socket) return;
 
         const result = await chatService.getHistory(socket, otherUser ? otherUser.id : null);
+
+        if (activeUserRef.current?.id !== otherUser?.id) return;
+
         if (!result.ok) {
             setItems([{type: 'notice', id: 'history-error', notice: {kind: 'error', code: result.error}}]);
             return;
