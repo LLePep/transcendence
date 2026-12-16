@@ -1,4 +1,5 @@
 import type {Server, Socket} from 'socket.io';
+import {prisma} from '../db.js';
 import {verifyToken} from '../utils/jwt.js';
 import {handleConversations, handleHistory, handleSend, userRoom} from './chat.handlers.js';
 import type {ConversationsResult, HistoryResult, SendResult} from './types.js';
@@ -7,7 +8,7 @@ import type {ConversationsResult, HistoryResult, SendResult} from './types.js';
  * Same checks as authenticateToken but for chat sockets
  * The front sends the token with io('/chat', { auth: { token } })
  */
-function authenticateSocket(socket: Socket, next: (err?: Error) => void): void {
+async function authenticateSocket(socket: Socket, next: (err?: Error) => void): Promise<void> {
     const token = socket.handshake.auth?.token;
     if (typeof token !== 'string') {
         next(new Error('unauthorized'));
@@ -16,6 +17,12 @@ function authenticateSocket(socket: Socket, next: (err?: Error) => void): void {
 
     const payload = verifyToken(token);
     if (!payload) {
+        next(new Error('unauthorized'));
+        return;
+    }
+
+    const user = await prisma.user.findUnique({where: {id: payload.userId}, select: {id: true}});
+    if (!user) {
         next(new Error('unauthorized'));
         return;
     }
@@ -34,7 +41,12 @@ function reply(ack: unknown, result: SendResult | HistoryResult | ConversationsR
 export const registerChat = (io: Server): void => {
     const chat = io.of('/chat');
 
-    chat.use(authenticateSocket);
+    chat.use((socket, next) => {
+        authenticateSocket(socket, next).catch((error) => {
+            console.error('[Chat] auth failed:', error);
+            next(new Error('unauthorized'));
+        });
+    });
 
     chat.on('connection', (socket: Socket): void => {
         const userId: string = socket.data.userId;
