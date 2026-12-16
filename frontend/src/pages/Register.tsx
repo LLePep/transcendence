@@ -128,11 +128,16 @@ export const Register: FC = () => {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">
+            <label
+              htmlFor="register-username"
+              className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2"
+            >
               {t('auth.username')}
             </label>
             <input
+              id="register-username"
               type="text"
+              autoComplete="username"
               dir="auto"
               required
               value={username}
@@ -144,11 +149,16 @@ export const Register: FC = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">
+            <label
+              htmlFor="register-email"
+              className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2"
+            >
               {t('auth.email')}
             </label>
             <input
+              id="register-email"
               type="email"
+              autoComplete="email"
               dir="ltr"
               required
               value={email}
@@ -160,11 +170,16 @@ export const Register: FC = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">
+            <label
+              htmlFor="register-password"
+              className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2"
+            >
               {t('auth.password')}
             </label>
             <input
+              id="register-password"
               type="password"
+              autoComplete="new-password"
               dir="ltr"
               required
               minLength={6}

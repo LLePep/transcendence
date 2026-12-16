@@ -16,6 +16,7 @@ import {
 } from '../common/PlayerContextMenu';
 import type { LeaderboardEntry } from '../../types/leaderboard';
 import type { OnlinePlayer, PlayerStatus } from '../../types/social';
+import { handleAvatarError } from '../../utils/avatar';
 
 export const SocialPreviewSection: FC = () => {
   const { t } = useTranslation();
@@ -218,6 +219,7 @@ export const SocialPreviewSection: FC = () => {
                           <img
                             src={entry.avatarUrl}
                             alt=""
+                            onError={handleAvatarError}
                             className="w-9 h-9 rounded-full object-cover border border-slate-700 hover:border-cyan-400 transition-colors"
                             loading="lazy"
                           />
@@ -339,6 +341,7 @@ export const SocialPreviewSection: FC = () => {
                           <img
                             src={player.avatarUrl}
                             alt=""
+                            onError={handleAvatarError}
                             className="w-9 h-9 rounded-full object-cover border border-slate-700 hover:border-cyan-400 transition-colors"
                             loading="lazy"
                           />

@@ -141,7 +141,7 @@ export const Settings: FC = () => {
   };
 
   const handleEnableEmail2FA = async () => {
-    if (requiresPassword && !emailCurrentPassword) return;
+    if (isUpdating2FA || (requiresPassword && !emailCurrentPassword)) return;
     setMessage(null);
     try {
       setIsUpdating2FA(true);
@@ -155,6 +155,51 @@ export const Settings: FC = () => {
       setMessage({
         type: 'error',
         text: translateApiError(err, t, 'settings.enableEmailFailed'),
+      });
+    } finally {
+      setIsUpdating2FA(false);
+    }
+  };
+
+  const handleDisable2FA = async () => {
+    if (isUpdating2FA || disable2FACode.length !== 6) return;
+    setMessage(null);
+    try {
+      setIsUpdating2FA(true);
+      await authService.disable2FA(disable2FACode);
+      await refreshUser();
+      setTotpSetup(null);
+      setConfirmDisable2FA(false);
+      setDisable2FACode('');
+      setMessage({ type: 'success', text: t('settings.disabledSuccess') });
+    } catch (err) {
+      setMessage({
+        type: 'error',
+        text: translateApiError(err, t, 'settings.invalid2faCode'),
+      });
+    } finally {
+      setIsUpdating2FA(false);
+    }
+  };
+
+  const handleEnableTotp2FA = async () => {
+    if (isUpdating2FA || totpCode.length !== 6 || (requiresPassword && !totpCurrentPassword)) return;
+    setMessage(null);
+    try {
+      setIsUpdating2FA(true);
+      await authService.enableTotp2FA(
+        totpCode,
+        requiresPassword ? totpCurrentPassword : undefined
+      );
+      await refreshUser();
+      setTotpSetup(null);
+      setTotpCode('');
+      setTotpCurrentPassword('');
+      setMessage({ type: 'success', text: t('settings.enableTotpSuccess') });
+    } catch (err) {
+      setMessage({
+        type: 'error',
+        text: translateApiError(err, t, 'settings.invalidTotpCode'),
       });
     } finally {
       setIsUpdating2FA(false);
@@ -262,17 +307,29 @@ export const Settings: FC = () => {
               {t('settings.disableButton')}
             </button>
           ) : (
-            <div className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-3">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void handleDisable2FA();
+              }}
+              className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-3"
+            >
               <p className="text-sm text-slate-300">
                 {user.twoFactorMethod === 'EMAIL'
                   ? t('settings.disablePromptEmail')
                   : t('settings.disablePromptTotp')}
               </p>
               <div className="flex flex-wrap items-center gap-3">
+                <label htmlFor="settings-disable-2fa-code" className="sr-only">
+                  {t('auth.twoFactorCodeLabel')}
+                </label>
                 <input
+                  id="settings-disable-2fa-code"
+                  name="code"
                   type="text"
                   dir="ltr"
                   inputMode="numeric"
+                  autoComplete="one-time-code"
                   maxLength={6}
                   value={disable2FACode}
                   onChange={(e) => setDisable2FACode(e.target.value.replace(/\D/g, '').slice(0, 6))}
@@ -280,27 +337,8 @@ export const Settings: FC = () => {
                   className="w-36 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-center font-bold tracking-widest focus:outline-none focus:border-cyan-500"
                 />
                 <button
-                  type="button"
+                  type="submit"
                   disabled={isUpdating2FA || disable2FACode.length !== 6}
-                  onClick={async () => {
-                    setMessage(null);
-                    try {
-                      setIsUpdating2FA(true);
-                      await authService.disable2FA(disable2FACode);
-                      await refreshUser();
-                      setTotpSetup(null);
-                      setConfirmDisable2FA(false);
-                      setDisable2FACode('');
-                      setMessage({ type: 'success', text: t('settings.disabledSuccess') });
-                    } catch (err) {
-                      setMessage({
-                        type: 'error',
-                        text: translateApiError(err, t, 'settings.invalid2faCode'),
-                      });
-                    } finally {
-                      setIsUpdating2FA(false);
-                    }
-                  }}
                   className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-sm cursor-pointer disabled:opacity-50"
                 >
                   {isUpdating2FA ? t('settings.disabling') : t('settings.confirm')}
@@ -329,7 +367,7 @@ export const Settings: FC = () => {
                   {t('settings.cancel')}
                 </button>
               </div>
-            </div>
+            </form>
           )
         ) : (
           <div className="space-y-5">
@@ -399,11 +437,23 @@ export const Settings: FC = () => {
             </div>
 
             {confirmEnableEmail2FA && (
-              <div className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-3">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void handleEnableEmail2FA();
+                }}
+                className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-3"
+              >
                 <p className="text-sm text-slate-300">{t('settings.enableEmailPrompt')}</p>
                 <div className="flex flex-wrap items-center gap-3">
+                  <label htmlFor="settings-enable-email-password" className="sr-only">
+                    {t('settings.currentPasswordLabel')}
+                  </label>
                   <input
+                    id="settings-enable-email-password"
+                    name="currentPassword"
                     type="password"
+                    autoComplete="current-password"
                     dir="ltr"
                     maxLength={72}
                     value={emailCurrentPassword}
@@ -412,9 +462,8 @@ export const Settings: FC = () => {
                     className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:border-cyan-500"
                   />
                   <button
-                    type="button"
+                    type="submit"
                     disabled={isUpdating2FA || !emailCurrentPassword}
-                    onClick={handleEnableEmail2FA}
                     className="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-sm cursor-pointer disabled:opacity-50"
                   >
                     {t('settings.confirm')}
@@ -431,7 +480,7 @@ export const Settings: FC = () => {
                     {t('settings.cancel')}
                   </button>
                 </div>
-              </div>
+              </form>
             )}
 
             {totpSetup && (
@@ -451,22 +500,42 @@ export const Settings: FC = () => {
                     </code>
                     {t('settings.totpInstructionsAfter')}
                   </p>
-                  <div className="flex flex-wrap items-center gap-3">
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void handleEnableTotp2FA();
+                    }}
+                    className="flex flex-wrap items-center gap-3"
+                  >
                     {requiresPassword && (
-                      <input
-                        type="password"
-                        dir="ltr"
-                        maxLength={72}
-                        value={totpCurrentPassword}
-                        onChange={(e) => setTotpCurrentPassword(e.target.value)}
-                        placeholder={t('settings.currentPasswordPlaceholder')}
-                        className="w-48 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:border-cyan-500"
-                      />
+                      <>
+                        <label htmlFor="settings-totp-password" className="sr-only">
+                          {t('settings.currentPasswordLabel')}
+                        </label>
+                        <input
+                          id="settings-totp-password"
+                          name="currentPassword"
+                          type="password"
+                          dir="ltr"
+                          autoComplete="current-password"
+                          maxLength={72}
+                          value={totpCurrentPassword}
+                          onChange={(e) => setTotpCurrentPassword(e.target.value)}
+                          placeholder={t('settings.currentPasswordPlaceholder')}
+                          className="w-48 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:border-cyan-500"
+                        />
+                      </>
                     )}
+                    <label htmlFor="settings-totp-code" className="sr-only">
+                      {t('auth.twoFactorCodeLabel')}
+                    </label>
                     <input
+                      id="settings-totp-code"
+                      name="code"
                       type="text"
                       dir="ltr"
                       inputMode="numeric"
+                      autoComplete="one-time-code"
                       maxLength={6}
                       value={totpCode}
                       onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
@@ -474,34 +543,12 @@ export const Settings: FC = () => {
                       className="w-36 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-center font-bold tracking-widest focus:outline-none focus:border-cyan-500"
                     />
                     <button
-                      type="button"
+                      type="submit"
                       disabled={
                         isUpdating2FA ||
                         totpCode.length !== 6 ||
                         (requiresPassword && !totpCurrentPassword)
                       }
-                      onClick={async () => {
-                        setMessage(null);
-                        try {
-                          setIsUpdating2FA(true);
-                          await authService.enableTotp2FA(
-                            totpCode,
-                            requiresPassword ? totpCurrentPassword : undefined
-                          );
-                          await refreshUser();
-                          setTotpSetup(null);
-                          setTotpCode('');
-                          setTotpCurrentPassword('');
-                          setMessage({ type: 'success', text: t('settings.enableTotpSuccess') });
-                        } catch (err) {
-                          setMessage({
-                            type: 'error',
-                            text: translateApiError(err, t, 'settings.invalidTotpCode'),
-                          });
-                        } finally {
-                          setIsUpdating2FA(false);
-                        }
-                      }}
                       className="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-sm cursor-pointer disabled:opacity-50"
                     >
                       {t('settings.confirm')}
@@ -518,7 +565,7 @@ export const Settings: FC = () => {
                     >
                       {t('settings.cancel')}
                     </button>
-                  </div>
+                  </form>
                 </div>
               </div>
             )}
@@ -563,7 +610,13 @@ export const Settings: FC = () => {
             {t('settings.deleteButton')}
           </button>
         ) : (
-          <div className="p-4 rounded-2xl bg-slate-950/70 border border-red-900/50 space-y-3">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void handleDeleteAccount();
+            }}
+            className="p-4 rounded-2xl bg-slate-950/70 border border-red-900/50 space-y-3"
+          >
             <p className="text-sm text-slate-300">
               {t('settings.deletePromptPrefix')}{' '}
               <strong className="text-red-400">{confirmWord}</strong>{' '}
@@ -576,8 +629,14 @@ export const Settings: FC = () => {
                 : t('settings.deletePromptPlain')}
             </p>
             <div className="flex flex-wrap items-center gap-3">
+              <label htmlFor="settings-delete-confirm-word" className="sr-only">
+                {confirmWord}
+              </label>
               <input
+                id="settings-delete-confirm-word"
+                name="confirmWord"
                 type="text"
+                autoComplete="off"
                 dir="auto"
                 value={deleteConfirmText}
                 onChange={(e) => setDeleteConfirmText(e.target.value)}
@@ -585,33 +644,48 @@ export const Settings: FC = () => {
                 className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:border-red-500"
               />
               {user.twoFactorEnabled ? (
-                <input
-                  type="text"
-                  dir="ltr"
-                  inputMode="numeric"
-                  maxLength={6}
-                  value={delete2FACode}
-                  onChange={(e) => setDelete2FACode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                  placeholder={t('settings.deleteCodePlaceholder')}
-                  className="w-44 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-center font-bold tracking-widest text-sm focus:outline-none focus:border-red-500"
-                />
+                <>
+                  <label htmlFor="settings-delete-2fa-code" className="sr-only">
+                    {t('settings.deleteCodePlaceholder')}
+                  </label>
+                  <input
+                    id="settings-delete-2fa-code"
+                    name="code"
+                    type="text"
+                    dir="ltr"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={6}
+                    value={delete2FACode}
+                    onChange={(e) => setDelete2FACode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    placeholder={t('settings.deleteCodePlaceholder')}
+                    className="w-44 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-center font-bold tracking-widest text-sm focus:outline-none focus:border-red-500"
+                  />
+                </>
               ) : (
                 requiresPassword && (
-                  <input
-                    type="password"
-                    dir="ltr"
-                    maxLength={72}
-                    value={deleteCurrentPassword}
-                    onChange={(e) => setDeleteCurrentPassword(e.target.value)}
-                    placeholder={t('settings.currentPasswordPlaceholder')}
-                    className="w-48 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:border-red-500"
-                  />
+                  <>
+                    <label htmlFor="settings-delete-password" className="sr-only">
+                      {t('settings.currentPasswordLabel')}
+                    </label>
+                    <input
+                      id="settings-delete-password"
+                      name="currentPassword"
+                      type="password"
+                      dir="ltr"
+                      autoComplete="current-password"
+                      maxLength={72}
+                      value={deleteCurrentPassword}
+                      onChange={(e) => setDeleteCurrentPassword(e.target.value)}
+                      placeholder={t('settings.currentPasswordPlaceholder')}
+                      className="w-48 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:border-red-500"
+                    />
+                  </>
                 )
               )}
               <button
-                type="button"
+                type="submit"
                 disabled={!canSubmitDelete}
-                onClick={handleDeleteAccount}
                 className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-sm transition-colors cursor-pointer disabled:opacity-50"
               >
                 {isDeleting ? t('settings.deleting') : t('settings.deleteConfirmButton')}
@@ -642,7 +716,7 @@ export const Settings: FC = () => {
                 {t('settings.cancel')}
               </button>
             </div>
-          </div>
+          </form>
         )}
       </div>
     </div>
