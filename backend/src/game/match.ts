@@ -1,7 +1,7 @@
 import { ARENA_HEIGHT, ARENA_WIDTH, TICK_RATE } from "../shared/constants.js";
 import { stepEntity } from "../shared/movement.js";
 import type { MoveInputLike } from "../shared/movement.js";
-import { applyHits, collectEliminations, resolveAttacks } from "./combat.js";
+import { collectEliminations, meleeDamages, resolveAttacks } from "./combat.js";
 import { COUNTDOWN_TICKS, MAX_HP, MAX_ROUNDS, MATCH_MIN_PLAYERS, ROUNDS_TO_WIN, SPAWN_POINTS } from "./constants.js";
 import { facingFromAim, facingFromInput, facingTowards } from "./facing.js";
 import { buildMatchResult, checkMatchEnd, rankSurvivors } from "./outcome.js";
@@ -189,8 +189,9 @@ export function stepMatch(match: MatchState): TickEvents {
                 f.facing = facingFromInput(f.input, f.facing);
         }
         processSpellRequests(match, out);
-        events.hits = applyHits(match.fighters, resolveAttacks(match.fighters, match.tick));
-        applyOutput(match, out);
+        for (const d of meleeDamages(resolveAttacks(match.fighters, match.tick)))
+            out.damages.push(d);
+        events.hits = applyOutput(match, out);
         events.casts = out.casts;
         events.eliminations = collectEliminations(match.fighters, events.hits, match.tick);
         match.tick++;

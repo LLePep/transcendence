@@ -1,5 +1,5 @@
 import type { EntityState, MoveInputLike} from "../shared/movement.js";
-import type { CastEvent, ChannelState, SpellRequest } from "./spells/types.js";
+import type { CastEvent, ChannelState, DamageSource, SpellRequest } from "./spells/types.js";
 export interface Vec2 { x:number, y:number }
 
 export interface Fighter extends EntityState {
@@ -49,6 +49,8 @@ export interface DamageEvent {
     targetId:string;
     damage:number;
     hp:number;
+    source: DamageSource;
+    spellId?: string;
 }
 
 export interface EliminationEvent {
