@@ -138,6 +138,10 @@ export function useChat(token: string, myId: string) {
         }
         if ('info' in result) {
             addNotice({kind: 'info', code: result.info, target: result.target});
+            if (result.info === 'blocked' || result.info === 'unblocked') {
+                void loadConversations();
+                void loadHistory(activeUserRef.current);
+            }
         }
         if ('profile' in result) {
             addNotice({kind: 'profile', profile: result.profile});
