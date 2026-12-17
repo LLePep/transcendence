@@ -1,0 +1,48 @@
+import * as Phaser from "phaser";
+
+type Direction = "up" | "down" | "left" | "right"
+
+const ATTACK_KEY = "SPACE"
+
+const KEY_BINDINGS: Record<Direction, string[]> = {
+    up: ["W", "Z", "UP"],
+    down: ["S", "DOWN"],
+    left: ["A", "Q", "LEFT"],
+    right: ["D", "RIGHT"],
+  };
+
+export class Controls {
+    private movementKeys: Record<Direction, Phaser.Input.Keyboard.Key[]>;
+    private attackKey: Phaser.Input.Keyboard.Key;
+
+    constructor(scene: Phaser.Scene) {
+        const keyboard = scene.input.keyboard!;
+        const bind = (keyNames: string[]) => keyNames.map((name) => keyboard.addKey(name));
+        this.movementKeys = {
+            up: bind(KEY_BINDINGS.up),
+            down: bind(KEY_BINDINGS.down),
+            left: bind(KEY_BINDINGS.left),
+            right: bind(KEY_BINDINGS.right)
+        };
+        this.attackKey = keyboard.addKey(ATTACK_KEY);
+    }
+
+    readMovement() {
+        return {
+            moveX: axis(anyDown(this.movementKeys.left), anyDown(this.movementKeys.right)),
+            moveY: axis(anyDown(this.movementKeys.up), anyDown(this.movementKeys.down)),
+        };
+    }
+
+    attackPressed(): boolean {
+        return Phaser.Input.Keyboard.JustDown(this.attackKey);
+    }
+}
+
+function axis(negative: boolean, positive: boolean): number {
+    return negative === positive ? 0 : negative ? -1 : 1;
+}
+
+function anyDown(keyList: Phaser.Input.Keyboard.Key[]): boolean {
+    return keyList.some((key) => key.isDown);
+}

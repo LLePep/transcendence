@@ -1,0 +1,11 @@
+// Formats of the events sent by the server.
+// Must match backend/src/game/types.ts
+
+/** Event "state": position and health of each player, by id. */
+export type State = Record<string, {x: number, y: number, hp: number}>;
+
+/** Event "player:hit": a hit landed. */
+export type HitMessage = {attackerId: string; targetId: string; damage: number; hp: number};
+
+/** Event "match:start": the match begins. */
+export type MatchStartMessage = {you: string; countdownTicks: number};
