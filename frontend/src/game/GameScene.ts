@@ -18,6 +18,7 @@ export class GameScene extends Phaser.Scene {
   private status!: Phaser.GameObjects.Text;
   private playerCountText!: Phaser.GameObjects.Text;
   private controls!: Controls;
+  private myPlayerId: string | null = null;
   private lastInput = { moveX: 0, moveY: 0 };
 
   constructor() {
@@ -56,6 +57,7 @@ export class GameScene extends Phaser.Scene {
     socket.on("queue:joined", () => this.status.setText("En attente d'un adversaire..."));
 
     socket.on("match:start", (start: MatchStartMessage) => {
+      this.myPlayerId = start.you;
       this.status.setText("Match trouvé !");
       showCountdown(this, Math.round(start.countdownTicks / TICK_RATE));
     });
@@ -85,7 +87,7 @@ export class GameScene extends Phaser.Scene {
     for (const [id, {x, y, hp}] of Object.entries(state)) {
       let player = this.playersById.get(id);
       if (!player) {
-        const color = id === socket.id ? 0x4ade80 : 0xf87171;
+        const color = id === this.myPlayerId ? 0x4ade80 : 0xf87171;
         player = new Player(this, x, y, color);
         this.playersById.set(id, player);
       }
@@ -96,7 +98,7 @@ export class GameScene extends Phaser.Scene {
 
   /** A hit landed. Our own attack was already played locally, so it is not replayed. */
   private onHit(hit: HitMessage) {
-    if (hit.attackerId !== socket.id) {
+    if (hit.attackerId !== this.myPlayerId) {
       this.playersById.get(hit.attackerId)?.playAttack();
     }
     this.playersById.get(hit.targetId)?.playHit();
@@ -119,8 +121,8 @@ export class GameScene extends Phaser.Scene {
   update() {
     if (this.controls.attackPressed()) {
       socket.emit("attack");
-      if (socket.id)
-        this.playersById.get(socket.id)?.playAttack();
+      if (this.myPlayerId)
+        this.playersById.get(this.myPlayerId)?.playAttack();
     }
     const input = this.controls.readMovement();
     if (input.moveX !== this.lastInput.moveX || input.moveY !== this.lastInput.moveY) {
