@@ -88,6 +88,10 @@ export function useChat(token: string, myId: string) {
             setStatus('disconnected');
         });
 
+        socket.on('connect_error', () => {
+            setStatus('error');
+        });
+
         socket.on('chat:message', (message: ChatMessage) => {
             const current = activeUserRef.current;
 
@@ -141,6 +145,11 @@ export function useChat(token: string, myId: string) {
         return true;
     }
 
+    function retry() {
+        setStatus('connecting');
+        socketRef.current?.connect();
+    }
+
     return {
         status,
         activeUser,
@@ -149,5 +158,6 @@ export function useChat(token: string, myId: string) {
         unreadIds,
         openConversation,
         send,
+        retry,
     };
 }

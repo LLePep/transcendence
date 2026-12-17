@@ -403,7 +403,8 @@
     "status": {
       "connecting": "Connexion au chat…",
       "connected": "Connecté",
-      "disconnected": "Connexion perdue, reconnexion…"
+      "disconnected": "Connexion perdue, reconnexion…",
+      "error": "Impossible de se connecter au chat."
     },
     "errors": {
       "not_text": "Message invalide.",

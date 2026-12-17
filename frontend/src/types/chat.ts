@@ -69,4 +69,4 @@ export type ChatItem =
     | { type: 'message'; id: string; message: ChatMessage }
     | { type: 'notice'; id: string; notice: ChatNotice };
 
-export type ChatStatus = 'connecting' | 'connected' | 'disconnected';
+export type ChatStatus = 'connecting' | 'connected' | 'disconnected' | 'error';

@@ -2,7 +2,7 @@ import {useState} from 'react';
 import type {FC, FormEvent} from 'react';
 import {useTranslation} from 'react-i18next';
 import {Link} from 'react-router-dom';
-import {MessageSquare, Send} from 'lucide-react';
+import {MessageSquare, Send, RefreshCw} from 'lucide-react';
 import {useAuth} from '../context/AuthContext';
 import {useChat} from '../hooks/useChat';
 import {ConversationList} from '../components/chat/ConversationList';
@@ -42,6 +42,12 @@ const ChatRoom: FC<{ token: string; myId: string }> = ({token, myId}) => {
             <header className="flex items-center gap-3 border-b border-slate-800 px-4 py-3">
                 <h2 className="font-bold text-white truncate">{title}</h2>
                 <span className="ml-auto text-xs text-slate-400">{t(`chat.status.${chat.status}`)}</span>
+                {chat.status === 'error' && (
+                    <button type="button" onClick={chat.retry} className="text-slate-300 hover:text-white">
+                        <RefreshCw className="w-4 h-4" aria-hidden="true"/>
+                        <span className="sr-only">{t('common.retry')}</span>
+                    </button>
+                )}
             </header>
 
             <div className="flex-1 overflow-y-auto p-4">
