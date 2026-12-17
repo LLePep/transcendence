@@ -45,9 +45,18 @@ export const ChatFeed: FC<ChatFeedProps> = ({items, myId, emptyText, onOpenConve
                         <img src={message.sender.avatarUrl} alt="" className="w-7 h-7 rounded-full object-cover shrink-0"/>
                         <div className="min-w-0">
                             <div className="flex items-baseline gap-2">
-                                <span className={isMine ? 'font-semibold text-cyan-400' : 'font-semibold text-indigo-300'}>
-                                    {isMine ? t('chat.you') : message.sender.username}
-                                </span>
+                                {isMine ? (
+                                    <span className="font-semibold text-cyan-400">{t('chat.you')}</span>
+                                ) : (
+                                    <button
+                                        type="button"
+                                        className="font-semibold text-indigo-300 hover:underline"
+                                        title={t('chat.openPrivate', {username: message.sender.username})}
+                                        onClick={() => onOpenConversation(message.sender)}
+                                    >
+                                        {message.sender.username}
+                                    </button>
+                                )}
                                 <span className="text-xs text-slate-500">{formatTime(message.createdAt)}</span>
                             </div>
                             <p className="text-slate-200 break-words whitespace-pre-wrap">{message.text}</p>

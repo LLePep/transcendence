@@ -399,6 +399,7 @@
     "placeholderPrivate": "Écrire à {{username}}…",
     "send": "Envoyer",
     "you": "Vous",
+    "openPrivate": "Envoyer un message privé à {{username}}",
     "status": {
       "connecting": "Connexion au chat…",
       "connected": "Connecté",
