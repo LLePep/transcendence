@@ -3,10 +3,23 @@ import { stepEntity } from "../shared/movement.js";
 import type { MoveInputLike } from "../shared/movement.js";
 import { applyHits, collectEliminations, resolveAttacks } from "./combat.js";
 import { COUNTDOWN_TICKS, MAX_HP, MAX_ROUNDS, MATCH_MIN_PLAYERS, ROUNDS_TO_WIN, SPAWN_POINTS } from "./constants.js";
-import { facingFromInput, facingTowards } from "./facing.js";
+import { facingFromAim, facingFromInput, facingTowards } from "./facing.js";
 import { buildMatchResult, checkMatchEnd, rankSurvivors } from "./outcome.js";
 import { endRound, isSeriesOver, rankSeries, startNextRound } from "./rounds.js";
-import type { EliminationEvent, Fighter, MatchState, PlayerSeat, StatePlayer, TickEvents, Vec2 } from "./types.js";
+import type {
+    EliminationEvent,
+    Fighter,
+    MatchState,
+    PlayerSeat,
+    StateChannel,
+    StatePlayer,
+    TickEvents,
+    Vec2
+} from "./types.js";
+import { DEFAULT_LOADOUT, getSpell } from "./spells/catalog.js";
+import { aimPoint, applyOutput, emptyOutput } from "./spells/effects.js";
+import { castContext, processSpellRequests, tickSpellTimers } from "./spells/channel.js";
+import { effectiveInput } from "./spells/status.js";
 
 export function createMatch(id: string, seats: PlayerSeat[]): MatchState {
     if (seats.length > SPAWN_POINTS.length)
@@ -37,6 +50,11 @@ export function createMatch(id: string, seats: PlayerSeat[]): MatchState {
             eliminatedAtTick: null,
             placement: null,
             forfeited: false,
+            aim: null,
+            loadout: [...DEFAULT_LOADOUT],
+            cooldownLeft: DEFAULT_LOADOUT.map(() => 0),
+            channel: null,
+            spellRequest: { startSlot: null, release: false, cancel: false },
         });
     }
     return {
@@ -64,6 +82,15 @@ export function setInput(match: MatchState, playerId: string, input: MoveInputLi
     f.input = input;
 }
 
+export function setAim(match: MatchState, playerId: string, point: Vec2): void {
+    const f = match.fighters.get(playerId);
+    if (match.phase === "ended")
+        return;
+    if (!f || !f.alive)
+        return;
+    f.aim = point;
+}
+
 export function requestAttack(match: MatchState, playerId: string): void {
     const f = match.fighters.get(playerId);
     if (match.phase !== "playing")
@@ -89,6 +116,7 @@ export function forfeit(match: MatchState, playerId: string): EliminationEvent |
         }
     }
     leaver.alive = false;
+    leaver.channel = null;
     leaver.placement = aliveBefore;
     leaver.eliminatedAtTick = match.tick;
     return {
@@ -103,19 +131,35 @@ export function snapshotState(match: MatchState): Record<string, StatePlayer> {
     for (const f of match.fighters.values()) {
         if (!f.alive)
             continue;
+        let channel: StateChannel | null = null;
+        if (f.channel !== null) {
+            const ctx = castContext(f, f.channel);
+            const p = aimPoint(ctx);
+            channel = {
+                spellId: f.channel.spellId,
+                slot: f.channel.slot,
+                range: ctx.range,
+                aimX: p.x,
+                aimY: p.y,
+                ticks: f.channel.ticks,
+                maxTicks: getSpell(f.channel.spellId).charge.maxTicks,
+            };
+        }
         out[f.id] = {
             x: f.x,
             y: f.y,
             hp: f.hp,
             facingX: f.facing.x,
             facingY: f.facing.y,
+            channel: channel,
+            cooldowns: [...f.cooldownLeft],
         };
     }
     return out;
 }
 
 export function stepMatch(match: MatchState): TickEvents {
-    const events: TickEvents = { hits: [], eliminations: [], roundEnd: null, result: null };
+    const events: TickEvents = { hits: [], eliminations: [], roundEnd: null, result: null, casts:[]};
 
     if (match.phase === "ended")
         return events;
@@ -133,13 +177,21 @@ export function stepMatch(match: MatchState): TickEvents {
     } else if (match.phase === "round_end") {
         startNextRound(match);
     } else {
+        const out = emptyOutput();
+        tickSpellTimers(match);
         for (const f of match.fighters.values()) {
             if (!f.alive)
                 continue;
-            f.facing = facingFromInput(f.input, f.facing);
-            stepEntity(f, f.input, 1 / TICK_RATE);
+            stepEntity(f, effectiveInput(f), 1 / TICK_RATE);
+            if (f.aim)
+                f.facing = facingFromAim(f, f.aim, f.facing);
+            else
+                f.facing = facingFromInput(f.input, f.facing);
         }
+        processSpellRequests(match, out);
         events.hits = applyHits(match.fighters, resolveAttacks(match.fighters, match.tick));
+        applyOutput(match, out);
+        events.casts = out.casts;
         events.eliminations = collectEliminations(match.fighters, events.hits, match.tick);
         match.tick++;
     }

@@ -5,6 +5,8 @@ import type { DamageEvent, EliminationEvent, Fighter, HitEvent } from "./types.j
 export function canAttack(fighter: Fighter, tick: number): boolean {
     if (!fighter.alive)
         return false;
+    if (fighter.channel)
+        return false;
     if (fighter.lastAttackTick === null)
         return true;
     return tick - fighter.lastAttackTick >= ATTACK_COOLDOWN_TICKS;
@@ -71,6 +73,7 @@ export function collectEliminations(fighters: Map<string, Fighter>, damages: Dam
             killer.kills++;
         }
         v.alive = false;
+        v.channel = null;
         v.placement = place;
         v.eliminatedAtTick = tick;
         elim.push({ playerId: v.id, by: by, placement: v.placement });
