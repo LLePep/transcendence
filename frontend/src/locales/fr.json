@@ -406,6 +406,7 @@
       "disconnected": "Connexion perdue, reconnexion…",
       "error": "Impossible de se connecter au chat."
     },
+    "help": "Commandes : /pm <pseudo> <message> · /block <pseudo> · /unblock <pseudo> · /invite <pseudo> · /profile <pseudo>",
     "errors": {
       "not_text": "Message invalide.",
       "empty": "Le message est vide.",

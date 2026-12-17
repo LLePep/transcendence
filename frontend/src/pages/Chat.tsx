@@ -8,6 +8,8 @@ import {useChat} from '../hooks/useChat';
 import {ConversationList} from '../components/chat/ConversationList';
 import {ChatFeed} from '../components/chat/ChatFeed';
 
+const MESSAGE_MAX_LENGTH = 500;
+
 const ChatRoom: FC<{ token: string; myId: string }> = ({token, myId}) => {
     const {t} = useTranslation();
     const chat = useChat(token, myId);
@@ -17,9 +19,11 @@ const ChatRoom: FC<{ token: string; myId: string }> = ({token, myId}) => {
         event.preventDefault();
         if (!input.trim()) return;
 
-        const sent = await chat.send(input);
-        if (sent)
-            setInput('');
+        const text = input;
+        setInput('');
+        const sent = await chat.send(text);
+        if (!sent)
+            setInput(text);
     }
 
     const username = chat.activeUser?.username;
@@ -65,6 +69,7 @@ const ChatRoom: FC<{ token: string; myId: string }> = ({token, myId}) => {
                         value={input}
                         onChange={(event) => setInput(event.target.value)}
                         placeholder={placeholder}
+                        maxLength={MESSAGE_MAX_LENGTH + 100}
                         disabled={chat.status !== 'connected'}
                         className="flex-1 min-w-0 rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none disabled:opacity-50"
                     />
@@ -77,6 +82,7 @@ const ChatRoom: FC<{ token: string; myId: string }> = ({token, myId}) => {
                         <span>{t('chat.send')}</span>
                     </button>
                 </div>
+                <p className="mt-2 text-xs text-slate-500">{t('chat.help')}</p>
             </form>
         </section>
         </div>
