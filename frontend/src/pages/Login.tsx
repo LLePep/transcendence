@@ -242,17 +242,23 @@ export const Login: FC = () => {
 
           <form onSubmit={handleTwoFactorSubmit} className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">
+              <label
+                htmlFor="login-two-factor-code"
+                className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2"
+              >
                 {t('auth.twoFactorCodeLabel')}
               </label>
               <input
+                id="login-two-factor-code"
                 type="text"
+                dir="ltr"
                 inputMode="numeric"
+                autoComplete="one-time-code"
                 maxLength={6}
                 required
                 value={twoFactorCode}
                 onChange={(e) => setTwoFactorCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                placeholder="123456"
+                placeholder={t('settings.codePlaceholder')}
                 className="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-slate-100 placeholder-slate-500 text-center text-2xl font-bold tracking-[0.4em] focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition-all"
               />
             </div>
@@ -302,7 +308,7 @@ export const Login: FC = () => {
     <div className="flex-1 flex flex-col items-center justify-center py-12">
       <div className="p-8 sm:p-10 max-w-md w-full bg-slate-900/80 border border-slate-800 rounded-2xl shadow-2xl backdrop-blur-xl">
         <div className="mx-auto w-16 h-16 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400 mb-6 shadow-lg shadow-cyan-500/10">
-          <LogIn className="w-8 h-8" aria-hidden="true" />
+          <LogIn className="w-8 h-8 rtl:-scale-x-100" aria-hidden="true" />
         </div>
 
         <h1 className="text-2xl sm:text-3xl font-black text-center text-white tracking-wide mb-2">
@@ -348,11 +354,17 @@ export const Login: FC = () => {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">
+            <label
+              htmlFor="login-identifier"
+              className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2"
+            >
               {t('auth.identifier')}
             </label>
             <input
+              id="login-identifier"
               type="text"
+              autoComplete="username"
+              dir="auto"
               required
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
@@ -364,7 +376,10 @@ export const Login: FC = () => {
 
           <div>
             <div className="flex items-center justify-between mb-2">
-              <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider">
+              <label
+                htmlFor="login-password"
+                className="block text-xs font-semibold text-slate-300 uppercase tracking-wider"
+              >
                 {t('auth.password')}
               </label>
               <Link
@@ -375,7 +390,10 @@ export const Login: FC = () => {
               </Link>
             </div>
             <input
+              id="login-password"
               type="password"
+              autoComplete="current-password"
+              dir="ltr"
               required
               maxLength={72}
               value={password}
@@ -417,7 +435,7 @@ export const Login: FC = () => {
             to="/"
             className="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-300 transition-colors"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
+            <ArrowLeft className="w-3.5 h-3.5 rtl:rotate-180" />
             <span>{t('common.backHome')}</span>
           </Link>
         </div>

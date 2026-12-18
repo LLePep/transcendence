@@ -31,3 +31,12 @@ export interface FriendRequestsResponse {
   incoming: FriendRequestItem[];
   outgoing: FriendRequestItem[];
 }
+
+export interface BlockedUser {
+  blockId: string;
+  blockedAt: string;
+  id: string;
+  username: string;
+  avatarUrl: string | null;
+  status: UserStatus;
+}

@@ -17,13 +17,16 @@ import {
   X,
   LogIn,
   UserPlus,
+  Users,
   Loader2,
   AlertCircle,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { handleAvatarError } from '../utils/avatar';
+import { translateApiError } from '../utils/authError';
 
 export const Profile: FC = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { user, isAuthenticated, isLoading, updateProfile, uploadAvatar } = useAuth();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -67,7 +70,7 @@ export const Profile: FC = () => {
               to="/login"
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-sm transition-all shadow-md"
             >
-              <LogIn className="w-4 h-4" />
+              <LogIn className="w-4 h-4 rtl:-scale-x-100" />
               <span>{t('auth.login')}</span>
             </Link>
             <Link
@@ -114,10 +117,12 @@ export const Profile: FC = () => {
     setIsUploadingAvatar(true);
     try {
       await uploadAvatar(file);
-      setMessage({ type: 'success', text: 'Avatar mis à jour avec succès !' });
+      setMessage({ type: 'success', text: t('profile.avatarUpdated') });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Échec de l\'upload de l\'avatar';
-      setMessage({ type: 'error', text: msg });
+      setMessage({
+        type: 'error',
+        text: translateApiError(err, t, 'profile.avatarUploadFailed'),
+      });
     } finally {
       setIsUploadingAvatar(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -136,10 +141,12 @@ export const Profile: FC = () => {
     try {
       await updateProfile({ bio: bioText });
       setIsEditingBio(false);
-      setMessage({ type: 'success', text: 'Bio enregistrée !' });
+      setMessage({ type: 'success', text: t('profile.bioSaved') });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Échec de mise à jour';
-      setMessage({ type: 'error', text: msg });
+      setMessage({
+        type: 'error',
+        text: translateApiError(err, t, 'profile.bioSaveFailed'),
+      });
     } finally {
       setIsSavingBio(false);
     }
@@ -184,6 +191,7 @@ export const Profile: FC = () => {
                 <img
                   src={user.avatarUrl}
                   alt={user.username}
+                  onError={handleAvatarError}
                   className="w-full h-full object-cover"
                 />
               ) : (
@@ -203,7 +211,7 @@ export const Profile: FC = () => {
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={isUploadingAvatar}
-              className="absolute -bottom-2 -right-2 p-2 rounded-xl bg-cyan-500 text-slate-950 hover:bg-cyan-400 transition-colors shadow-lg cursor-pointer disabled:opacity-50"
+              className="absolute -bottom-2 -end-2 p-2 rounded-xl bg-cyan-500 text-slate-950 hover:bg-cyan-400 transition-colors shadow-lg cursor-pointer disabled:opacity-50"
               title={t('profile.changeAvatar')}
             >
               <Camera className="w-4 h-4" />
@@ -211,14 +219,14 @@ export const Profile: FC = () => {
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif,image/svg+xml"
+              accept="image/jpeg,image/png,image/webp,image/gif"
               onChange={handleAvatarChange}
               className="hidden"
             />
           </div>
 
           {/* User Details */}
-          <div className="flex-1 text-center sm:text-left space-y-3 w-full">
+          <div className="flex-1 text-center sm:text-start space-y-3 w-full">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <h1 className="text-2xl sm:text-3xl font-black text-white tracking-wide">
@@ -227,36 +235,52 @@ export const Profile: FC = () => {
                 <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3 mt-1 text-xs text-slate-400">
                   <span className="inline-flex items-center gap-1">
                     <Mail className="w-3.5 h-3.5" />
-                    <span>{user.email}</span>
+                    <span dir="ltr">{user.email}</span>
                   </span>
                   <span>•</span>
                   <span className="inline-flex items-center gap-1">
                     <Calendar className="w-3.5 h-3.5" />
                     <span>
-                      Membre depuis {new Date(user.createdAt).toLocaleDateString()}
+                      {t('profile.memberSince', {
+                        date: new Date(user.createdAt).toLocaleDateString(i18n.language),
+                      })}
                     </span>
                   </span>
                 </div>
               </div>
 
-              {/* Status Badge */}
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-800/80 border border-slate-700 text-xs font-semibold self-center sm:self-start">
-                <span
-                  className={`w-2 h-2 rounded-full ${
-                    user.status === 'ONLINE'
-                      ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]'
+              {/* Status Badge & Friends Link */}
+              <div className="flex flex-wrap items-center justify-center sm:justify-end gap-2.5 self-center sm:self-start">
+                <Link
+                  to="/friends"
+                  className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-300 text-xs font-bold transition-colors"
+                >
+                  <Users className="w-3.5 h-3.5" />
+                  <span>{t('profile.friendsButton')}</span>
+                </Link>
+
+                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-800/80 border border-slate-700 text-xs font-semibold">
+                  <span
+                    className={`w-2 h-2 rounded-full ${
+                      user.status === 'ONLINE'
+                        ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]'
+                        : user.status === 'IN_LOBBY'
+                        ? 'bg-cyan-400 shadow-[0_0_8px_#22d3ee]'
+                        : user.status === 'IN_GAME'
+                        ? 'bg-amber-400 shadow-[0_0_8px_#fbbf24]'
+                        : 'bg-slate-500'
+                    }`}
+                  />
+                  <span className="text-slate-200">
+                    {user.status === 'ONLINE'
+                      ? t('common.online')
+                      : user.status === 'IN_LOBBY'
+                      ? t('common.inLobby')
                       : user.status === 'IN_GAME'
-                      ? 'bg-amber-400 shadow-[0_0_8px_#fbbf24]'
-                      : 'bg-slate-500'
-                  }`}
-                />
-                <span className="text-slate-200">
-                  {user.status === 'ONLINE'
-                    ? t('common.online')
-                    : user.status === 'IN_GAME'
-                    ? t('common.inGame')
-                    : t('common.offline')}
-                </span>
+                      ? t('common.inGame')
+                      : t('common.offline')}
+                  </span>
+                </div>
               </div>
             </div>
 
@@ -265,6 +289,7 @@ export const Profile: FC = () => {
               {isEditingBio ? (
                 <form onSubmit={saveBio} className="space-y-2">
                   <textarea
+                    dir="auto"
                     value={bioText}
                     onChange={(e) => setBioText(e.target.value)}
                     maxLength={160}
@@ -296,8 +321,8 @@ export const Profile: FC = () => {
                 </form>
               ) : (
                 <div className="flex items-start gap-2 group">
-                  <p className="text-xs sm:text-sm text-slate-300 italic">
-                    {user.bio ? `« ${user.bio} »` : 'Aucune bio pour le moment.'}
+                  <p dir="auto" className="text-xs sm:text-sm text-slate-300 italic">
+                    {user.bio ? `« ${user.bio} »` : t('profile.noBio')}
                   </p>
                   <button
                     type="button"
@@ -344,7 +369,7 @@ export const Profile: FC = () => {
               <Flame className="w-4 h-4 text-purple-400" />
             </div>
             <div className="text-2xl sm:text-3xl font-black text-white">
-              Niv. {stats.level}
+              {t('profile.levelShort', { level: stats.level })}
             </div>
             <div className="text-[11px] text-purple-300/80 mt-1">
               {stats.xp} {t('profile.xp')}
@@ -363,7 +388,11 @@ export const Profile: FC = () => {
               {winRate}%
             </div>
             <div className="text-[11px] text-cyan-300/80 mt-1">
-              {stats.wins}V / {stats.losses}D / {stats.draws}N
+              {t('profile.recordSummary', {
+                wins: stats.wins,
+                losses: stats.losses,
+                draws: stats.draws,
+              })}
             </div>
           </div>
 
@@ -399,7 +428,7 @@ export const Profile: FC = () => {
               {t('profile.highestScore')}
             </span>
             <div className="text-xl sm:text-2xl font-bold text-white">
-              {stats.highestScore} pts
+              {stats.highestScore} {t('common.pointsShort')}
             </div>
           </div>
         </div>

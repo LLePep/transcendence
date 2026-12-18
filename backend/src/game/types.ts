@@ -1,5 +1,5 @@
 import type { EntityState, MoveInputLike} from "../shared/movement.js";
-
+import type { CastEvent, ChannelState, SpellRequest } from "./spells/types.js";
 export interface Vec2 { x:number, y:number }
 
 export interface Fighter extends EntityState {
@@ -17,6 +17,11 @@ export interface Fighter extends EntityState {
     eliminatedAtTick:number|null;
     placement:number | null;
     forfeited: boolean;
+    aim: Vec2 | null;
+    loadout: string[];
+    cooldownLeft: number[];
+    channel: ChannelState | null;
+    spellRequest: SpellRequest;
 }
 
 export type MatchPhase = "waiting" | "countdown" | "playing" | "ended" | "round_end";
@@ -30,6 +35,8 @@ export interface MatchState {
     round: number;
     roundWins: Record<string, number>;
     elapsedTicks: number;
+    roundsToWin: number;
+    maxRounds: number;
 }
 
 export interface HitEvent {
@@ -84,6 +91,7 @@ export interface TickEvents {
     eliminations: EliminationEvent[];
     roundEnd: RoundEndEvent | null;
     result: MatchResult | null;
+    casts: CastEvent[];
 }
 
 export interface PlayerSeat {
@@ -92,10 +100,22 @@ export interface PlayerSeat {
     username: string;
 }
 
+export interface StateChannel {
+    spellId: string;
+    slot: number;
+    range: number;
+    aimX: number;
+    aimY: number;
+    ticks: number;
+    maxTicks: number;
+}
+
 export interface StatePlayer {
     x: number;
     y: number;
-    hp: number; 
+    hp: number;
     facingX: number;
     facingY: number;
+    channel: StateChannel | null;
+    cooldowns: number[];
 }
