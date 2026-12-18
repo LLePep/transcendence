@@ -3,7 +3,8 @@ import { ENTITY_STEP } from "../constants.js";
 import type { MatchState } from "../types.js";
 import { clampToArena } from "../arena.js";
 import type { ArenaEntity, SpawnRequest, TickOutput } from "./types.js";
-import { hitFighters } from "./contacts.js";
+import { entityContext, hitFighters } from "./contacts.js";
+import { runEffects } from "./effects.js";
 
 // How many small steps a move of `travel` px is cut into: at least 1, each at most ENTITY_STEP.
 export function stepCount(travel: number): number {
@@ -39,11 +40,12 @@ export function spawnEntity(match: MatchState, s: SpawnRequest): ArenaEntity {
     return entity;
 }
 
-// The only place where an entity dies (H8 will add onExpire here).
+// The only place where an entity dies, whatever the cause: it runs the entity's onExpire effects.
 export function killEntity(e: ArenaEntity, out: TickOutput): void {
     if (e.dead)
         return;
     e.dead = true;
+    runEffects(e.def.onExpire, entityContext(e, null), out);
 }
 
 // Moves the entity for one tick, in small steps. It may die at the arena edge or at the end of its range.
