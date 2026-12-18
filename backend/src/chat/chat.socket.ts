@@ -50,7 +50,6 @@ export const registerChat = (io: Server): void => {
 
     chat.on('connection', (socket: Socket): void => {
         const userId: string = socket.data.userId;
-        console.log(`[Chat] connected socket ${socket.id} (user ${userId})`);
 
         socket.join(userRoom(userId));
 
@@ -82,10 +81,6 @@ export const registerChat = (io: Server): void => {
                 console.error('[Chat] chat:conversations failed:', error);
                 reply(ack, {ok: false, error: 'internal'});
             }
-        });
-
-        socket.on('disconnect', (reason: string): void => {
-            console.log(`[Chat] disconnected socket ${socket.id}, reason: ${reason}`);
         });
     });
 };
