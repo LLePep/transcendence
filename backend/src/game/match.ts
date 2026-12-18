@@ -8,10 +8,12 @@ import { buildMatchResult, checkMatchEnd, rankSurvivors } from "./outcome.js";
 import { endRound, isSeriesOver, rankSeries, startNextRound } from "./rounds.js";
 import type {
     EliminationEvent,
+    EntitiesSnapshot,
     Fighter,
     MatchState,
     PlayerSeat,
     StateChannel,
+    StateEntity,
     StatePlayer,
     TickEvents,
     Vec2
@@ -159,6 +161,26 @@ export function snapshotState(match: MatchState): Record<string, StatePlayer> {
         };
     }
     return out;
+}
+
+// What the screen needs to draw the entities: the living ones, in order, with a copy of their shape.
+export function snapshotEntities(match: MatchState): EntitiesSnapshot {
+    const tab: StateEntity[] = [];
+    for (const e of match.entities) {
+        if (e.dead)
+            continue;
+        tab.push({
+            id: e.id,
+            visual: e.def.visual,
+            x: e.x,
+            y: e.y,
+            shape: { ...e.def.shape },
+            dirX: e.dirX,
+            dirY: e.dirY,
+            ownerId: e.ownerId,
+        });
+    }
+    return { tick: match.tick, list: tab };
 }
 
 export function stepMatch(match: MatchState): TickEvents {

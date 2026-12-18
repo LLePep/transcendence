@@ -1,5 +1,5 @@
 import type { EntityState, MoveInputLike} from "../shared/movement.js";
-import type { ArenaEntity, CastEvent, ChannelState, DamageSource, SpellRequest } from "./spells/types.js";
+import type { ArenaEntity, CastEvent, ChannelState, DamageSource, Shape, SpellRequest } from "./spells/types.js";
 export interface Vec2 { x:number, y:number }
 
 export interface Fighter extends EntityState {
@@ -122,4 +122,22 @@ export interface StatePlayer {
     facingY: number;
     channel: StateChannel | null;
     cooldowns: number[];
+}
+
+// One entity as the screen sees it, in the "entities" event.
+export interface StateEntity {
+    id: number;
+    visual: string;
+    x: number;
+    y: number;
+    shape: Shape;
+    dirX: number;
+    dirY: number;
+    ownerId: string;
+}
+
+// The "entities" event, sent to the room each tick right after "state".
+export interface EntitiesSnapshot {
+    tick: number;
+    list: StateEntity[];
 }

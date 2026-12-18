@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Server, Socket } from "socket.io";
 import { COUNTDOWN_TICKS, MATCH_MAX_PLAYERS, MATCH_MIN_PLAYERS, RECONNECT_GRACE_TICKS } from "./constants.js";
-import { createMatch, forfeit, requestAttack, setAim, setInput, snapshotState, stepMatch } from "./match.js";
+import { createMatch, forfeit, requestAttack, setAim, setInput, snapshotEntities, snapshotState, stepMatch } from "./match.js";
 import { onMatchEnd } from "./onMatchEnd.js";
 import { sanitizeAim, sanitizeInput, sanitizeSlot } from "./input.js";
 import { requestSpellCancel, requestSpellRelease, requestSpellStart } from "./spells/channel.js";
@@ -210,6 +210,7 @@ export class MatchManager {
                 this.io.to(room).emit("spell:cast", cast);
             }
             this.io.to(room).emit("state", snapshotState(match));
+            this.io.to(room).emit("entities", snapshotEntities(match));
             if (events.result) {
                 this.io.to(room).emit("match:end", { result: events.result });
                 void this.onEnd(events.result).catch(console.error);
