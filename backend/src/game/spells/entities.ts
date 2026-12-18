@@ -3,6 +3,7 @@ import { ENTITY_STEP } from "../constants.js";
 import type { MatchState } from "../types.js";
 import { clampToArena } from "../arena.js";
 import type { ArenaEntity, SpawnRequest, TickOutput } from "./types.js";
+import { hitFighters } from "./contacts.js";
 
 // How many small steps a move of `travel` px is cut into: at least 1, each at most ENTITY_STEP.
 export function stepCount(travel: number): number {
@@ -46,7 +47,7 @@ export function killEntity(e: ArenaEntity, out: TickOutput): void {
 }
 
 // Moves the entity for one tick, in small steps. It may die at the arena edge or at the end of its range.
-export function moveEntity(e: ArenaEntity, out: TickOutput): void {
+export function moveEntity(e: ArenaEntity, match: MatchState, out: TickOutput): void {
     const dx = e.vx / TICK_RATE;
     const dy = e.vy / TICK_RATE;
     const length = Math.hypot(dx, dy);
@@ -70,6 +71,9 @@ export function moveEntity(e: ArenaEntity, out: TickOutput): void {
             killEntity(e, out);
             return;
         }
+        hitFighters(e, match, out);
+        if (e.dead)
+            return;
     }
     if (e.distanceLeft !== null) {
         e.distanceLeft -= travel;
@@ -86,7 +90,7 @@ export function stepEntities(match: MatchState, out: TickOutput): void {
         if (e.dead) {
             continue;
         }
-        moveEntity(e, out);
+        moveEntity(e, match, out);
         e.age++;
         if (e.ttlLeft !== null && e.ttlLeft > 0) {
             e.ttlLeft--;

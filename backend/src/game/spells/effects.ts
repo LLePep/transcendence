@@ -9,7 +9,7 @@ export function emptyOutput(): TickOutput {
     return { damages: [], teleports: [], spawns: [], casts: [] };
 }
 
-function assertNever(value: never): never {
+export function assertNever(value: never): never {
     throw new Error("Unknown effect: " + JSON.stringify(value));
 }
 
