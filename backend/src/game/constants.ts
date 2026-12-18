@@ -20,3 +20,6 @@ export const RECONNECT_GRACE_TICKS = 300;
 export const CHANNEL_MOVE_SCALE = 0.1;
 
 export const SPELL_SLOTS = 3;
+
+// Longest step of a moving entity, in px (half a player): a fast arrow cannot jump over anyone.
+export const ENTITY_STEP = 12;

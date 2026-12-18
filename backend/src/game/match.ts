@@ -20,6 +20,7 @@ import { DEFAULT_LOADOUT, getSpell } from "./spells/catalog.js";
 import { aimPoint, applyOutput, emptyOutput } from "./spells/effects.js";
 import { castContext, processSpellRequests, tickSpellTimers } from "./spells/channel.js";
 import { effectiveInput } from "./spells/status.js";
+import { stepEntities } from "./spells/entities.js";
 
 export function createMatch(id: string, seats: PlayerSeat[]): MatchState {
     if (seats.length > SPAWN_POINTS.length)
@@ -68,6 +69,8 @@ export function createMatch(id: string, seats: PlayerSeat[]): MatchState {
         elapsedTicks: 0,
         roundsToWin: seats.length > 2 ? 1 : ROUNDS_TO_WIN,
         maxRounds: seats.length > 2 ? 1 : MAX_ROUNDS,
+        entities: [],
+        nextEntityId: 1,
     };
 }
 
@@ -191,6 +194,7 @@ export function stepMatch(match: MatchState): TickEvents {
         processSpellRequests(match, out);
         for (const d of meleeDamages(resolveAttacks(match.fighters, match.tick)))
             out.damages.push(d);
+        stepEntities(match, out);
         events.hits = applyOutput(match, out);
         events.casts = out.casts;
         events.eliminations = collectEliminations(match.fighters, events.hits, match.tick);

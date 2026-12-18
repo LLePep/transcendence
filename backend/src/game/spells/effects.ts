@@ -1,11 +1,12 @@
 import { PLAYER_HALF } from "../../shared/constants.js";
 import { clampToArena } from "../arena.js";
 import { applyDamages } from "../combat.js";
+import { spawnEntity } from "./entities.js";
 import type { DamageEvent, MatchState, Vec2 } from "../types.js";
 import type { Effect, EffectContext, TickOutput } from "./types.js";
 
 export function emptyOutput(): TickOutput {
-    return { damages: [], teleports: [], casts: [] };
+    return { damages: [], teleports: [], spawns: [], casts: [] };
 }
 
 function assertNever(value: never): never {
@@ -34,6 +35,24 @@ export function runEffects(effects: Effect[], ctx: EffectContext, out: TickOutpu
                 out.damages.push({ attackerId: ctx.ownerId, targetId: targetId, amount: e.amount, source: "spell", spellId: ctx.spellId });
                 break;
             }
+            case "spawn": {
+                let arrival: Vec2;
+                if (e.at === "here")
+                    arrival = ctx;
+                else
+                    arrival = aimPoint(ctx);
+                out.spawns.push({
+                    def: e.entity,
+                    ownerId: ctx.ownerId,
+                    spellId: ctx.spellId,
+                    x: arrival.x,
+                    y: arrival.y,
+                    dirX: ctx.dirX,
+                    dirY: ctx.dirY,
+                    range: ctx.range,
+                });
+                break;
+            }
             default:
                 assertNever(e);
         }
@@ -49,6 +68,9 @@ export function applyOutput(match: MatchState, out: TickOutput): DamageEvent[] {
             fighter.x = t.x;
             fighter.y = t.y;
         }
+    }
+    for (const s of out.spawns) {
+        spawnEntity(match, s);
     }
     return hits;
 }

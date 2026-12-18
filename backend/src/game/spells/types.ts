@@ -19,7 +19,65 @@ export interface PendingDamage {
 
 export type Effect =
     | { type: "teleport" }
-    | { type: "damage"; amount: number; to: "target" | "caster" };
+    | { type: "damage"; amount: number; to: "target" | "caster" }
+    | { type: "spawn"; entity: EntityDef; at: "here" | "aimPoint" };
+
+// The hitbox of an entity. Milestone 5 will add { kind: "rect", ... }.
+export type Shape = { kind: "circle"; radius: number };
+
+// How an entity moves. speed in px/s, 0 = it stays where it is.
+export type Motion = { kind: "straight"; speed: number };
+
+// Who an entity hits: each player once (a projectile), or each player every N ticks (a zone).
+export type HitRule = { kind: "once" } | { kind: "every"; ticks: number };
+
+// The model of an entity, written in a spell sheet. Read only.
+export interface EntityDef {
+    visual: string;
+    shape: Shape;
+    motion: Motion;
+    maxDistance: "charge" | number | null;
+    ttlTicks: number | null;
+    hit: HitRule | null;
+    armTicks: number;
+    stopOnHit: boolean;
+    ignoreOwner: boolean;
+    onHit: Effect[];
+    onExpire: Effect[];
+}
+
+// An entity living in the arena.
+export interface ArenaEntity {
+    id: number;
+    def: EntityDef;
+    ownerId: string;
+    spellId: string;
+    x: number;
+    y: number;
+    dirX: number;
+    dirY: number;
+    vx: number;
+    vy: number;
+    range: number;
+    age: number;
+    ttlLeft: number | null;
+    distanceLeft: number | null;
+    touched: Map<string, number>;
+    attachedTo: string | null;
+    dead: boolean;
+}
+
+// An entity to create when the tick is written (applyOutput).
+export interface SpawnRequest {
+    def: EntityDef;
+    ownerId: string;
+    spellId: string;
+    x: number;
+    y: number;
+    dirX: number;
+    dirY: number;
+    range: number;
+}
 
 export interface SpellDef {
     id: string;
@@ -55,6 +113,7 @@ export interface CastEvent {
 export interface TickOutput {
     damages: PendingDamage[];
     teleports: { fighterId: string; x: number; y: number }[];
+    spawns: SpawnRequest[];
     casts: CastEvent[];
 }
 
