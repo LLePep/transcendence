@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import { createServer } from 'node:http';
 import { Server } from 'socket.io';
+import { registerChat } from './chat/chat.socket.js';
 import { createApp } from './app.js';
 import { prisma } from './db.js';
 import { TICK_RATE } from './shared/constants.js';
@@ -24,6 +25,9 @@ const io = new Server(httpServer, {
   pingInterval: 15000,
   pingTimeout: 10000,
 });
+
+// Chat lives in its own namespace /chat
+registerChat(io);
 
 initPresence(io);
 

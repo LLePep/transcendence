@@ -1,39 +1,100 @@
-import type { FC } from 'react';
-import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
-import { MessageSquare, ArrowLeft, Construction } from 'lucide-react';
+import {useState} from 'react';
+import type {FC, FormEvent} from 'react';
+import {useTranslation} from 'react-i18next';
+import {Link} from 'react-router-dom';
+import {useAuth} from '../context/AuthContext';
+import {useChat} from '../hooks/useChat';
+import {ConversationList} from '../components/chat/ConversationList';
+import {ChatFeed} from '../components/chat/ChatFeed';
+
+const MESSAGE_MAX_LENGTH = 500;
+
+const ChatRoom: FC<{ token: string; myId: string }> = ({token, myId}) => {
+    const {t} = useTranslation();
+    const chat = useChat(token, myId);
+    const [input, setInput] = useState('');
+
+    async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        if (!input.trim()) return;
+
+        const text = input;
+        setInput('');
+        const sent = await chat.send(text);
+        if (!sent)
+            setInput(text);
+    }
+
+    const username = chat.activeUser?.username;
+    const title = username ? `@ ${username}` : `# ${t('chat.globalChannel')}`;
+    const emptyText = username ? t('chat.emptyPrivate', {username}) : t('chat.emptyGlobal');
+    const placeholder = username ? t('chat.placeholderPrivate', {username}) : t('chat.placeholderGlobal');
+
+    return (
+        <div className="flex h-[calc(100vh-16rem)] min-h-80 border border-slate-800">
+            <aside className="w-40 shrink-0 overflow-y-auto border-r border-slate-800 p-2">
+                <ConversationList
+                    conversations={chat.conversations}
+                    activeUser={chat.activeUser}
+                    unreadIds={chat.unreadIds}
+                    onOpen={chat.openConversation}
+                />
+            </aside>
+
+            <section className="flex-1 min-w-0 flex flex-col">
+                <header className="flex gap-2 border-b border-slate-800 px-2 py-1">
+                    <span className="text-white">{title}</span>
+                    <span className="ml-auto text-slate-600">{t(`chat.status.${chat.status}`)}</span>
+                    {chat.status === 'error' && (
+                        <button type="button" onClick={chat.retry} className="underline">
+                            {t('common.retry')}
+                        </button>
+                    )}
+                </header>
+
+                <ChatFeed
+                    items={chat.items}
+                    myId={myId}
+                    emptyText={emptyText}
+                    onOpenConversation={chat.openConversation}
+                />
+
+                <form onSubmit={handleSubmit} className="flex gap-2 border-t border-slate-800 px-2 py-1">
+                    <span className="text-slate-600">&gt;</span>
+                    <input
+                        value={input}
+                        onChange={(event) => setInput(event.target.value)}
+                        placeholder={placeholder}
+                        maxLength={MESSAGE_MAX_LENGTH + 100}
+                        disabled={chat.status !== 'connected'}
+                        className="flex-1 min-w-0 bg-transparent text-white placeholder-slate-700 outline-none"
+                    />
+                </form>
+            </section>
+        </div>
+    );
+};
 
 export const Chat: FC = () => {
-  const { t } = useTranslation();
+    const {t} = useTranslation();
+    const {user, token, isLoading} = useAuth();
 
-  return (
-    <div className="flex-1 flex flex-col items-center justify-center py-12 text-center">
-      <div className="p-8 sm:p-12 max-w-lg w-full bg-slate-900/60 border border-slate-800 rounded-2xl shadow-2xl backdrop-blur-xl">
-        <div className="mx-auto w-16 h-16 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 flex items-center justify-center text-indigo-400 mb-6 shadow-lg shadow-indigo-500/10">
-          <MessageSquare className="w-8 h-8" aria-hidden="true" />
+    return (
+        <div className="w-full max-w-4xl mx-auto font-mono text-sm text-slate-300">
+            <p className="mb-2 text-slate-600">{t('chat.help')}</p>
+
+            {isLoading && <p>{t('common.loading')}</p>}
+
+            {!isLoading && (!user || !token) && (
+                <p>
+                    {t('chat.loginRequired')}{' '}
+                    <Link to="/login" className="underline">
+                        {t('nav.login')}
+                    </Link>
+                </p>
+            )}
+
+            {!isLoading && user && token && <ChatRoom key={user.id} token={token} myId={user.id}/>}
         </div>
-
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-semibold mb-4">
-          <Construction className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>{t('common.placeholderBadge')}</span>
-        </div>
-
-        <h1 className="text-2xl sm:text-3xl font-black text-white tracking-wide mb-3">
-          {t('placeholders.chat.title')}
-        </h1>
-
-        <p className="text-slate-400 text-sm sm:text-base leading-relaxed mb-8">
-          {t('placeholders.chat.description')}
-        </p>
-
-        <Link
-          to="/"
-          className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-medium text-sm transition-all shadow-md focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
-        >
-          <ArrowLeft className="w-4 h-4 rtl:rotate-180" aria-hidden="true" />
-          <span>{t('common.backHome')}</span>
-        </Link>
-      </div>
-    </div>
-  );
+    );
 };

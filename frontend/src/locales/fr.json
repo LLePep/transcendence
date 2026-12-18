@@ -556,5 +556,61 @@
       "alreadyBlocked": "Ce joueur est déjà bloqué.",
       "blockNotFound": "Joueur bloqué introuvable."
     }
+  },
+  "chat": {
+    "title": "Chat",
+    "subtitle": "Discutez avec les autres joueurs en direct.",
+    "loginRequired": "Connectez-vous pour accéder au chat.",
+    "globalChannel": "Général",
+    "globalDescription": "Salon public, visible par tous les joueurs connectés.",
+    "privateMessages": "Messages privés",
+    "noConversations": "Aucune conversation privée. Cliquez sur un pseudo ou utilisez /pm.",
+    "privateWith": "Conversation privée avec {{username}}",
+    "emptyGlobal": "Aucun message pour l'instant. Lancez la discussion !",
+    "emptyPrivate": "Aucun message avec {{username}} pour l'instant.",
+    "placeholderGlobal": "Écrire dans le salon général…",
+    "placeholderPrivate": "Écrire à {{username}}…",
+    "send": "Envoyer",
+    "you": "Vous",
+    "openPrivate": "Envoyer un message privé à {{username}}",
+    "status": {
+      "connecting": "Connexion au chat…",
+      "connected": "Connecté",
+      "disconnected": "Connexion perdue, reconnexion…",
+      "error": "Impossible de se connecter au chat."
+    },
+    "help": "Commandes : /pm <pseudo> <message> · /block <pseudo> · /unblock <pseudo> · /invite <pseudo> · /profile <pseudo>",
+    "errors": {
+      "not_text": "Message invalide.",
+      "empty": "Le message est vide.",
+      "too_long": "Le message est trop long (500 caractères maximum).",
+      "unknown_command": "Commande inconnue.",
+      "missing_target": "Il manque le pseudo du joueur.",
+      "missing_text": "Il manque le message.",
+      "rate_limited": "Vous envoyez trop de messages, patientez quelques secondes.",
+      "user_not_found": "Joueur introuvable.",
+      "self_target": "Vous ne pouvez pas faire ça sur vous-même.",
+      "blocked": "Impossible : un blocage existe entre vous et ce joueur.",
+      "already_blocked": "Ce joueur est déjà bloqué.",
+      "not_blocked": "Ce joueur n'est pas bloqué.",
+      "offline": "Ce joueur n'est pas connecté au chat.",
+      "invalid_payload": "Requête invalide.",
+      "internal": "Une erreur est survenue, réessayez."
+    },
+    "info": {
+      "blocked": "{{target}} est maintenant bloqué.",
+      "unblocked": "{{target}} n'est plus bloqué.",
+      "invite_sent": "Invitation envoyée à {{target}}."
+    },
+    "invite": {
+      "received": "{{username}} vous invite à jouer !",
+      "goToArena": "Aller à l'arène",
+      "reply": "Répondre"
+    },
+    "profile": {
+      "level": "Niveau {{level}}",
+      "rating": "{{rating}} ELO",
+      "record": "{{wins}} V / {{losses}} D"
+    }
   }
 }
