@@ -390,6 +390,7 @@
     "subtitle": "Discutez avec les autres joueurs en direct.",
     "loginRequired": "Connectez-vous pour accéder au chat.",
     "globalChannel": "Général",
+    "globalDescription": "Salon public, visible par tous les joueurs connectés.",
     "privateMessages": "Messages privés",
     "noConversations": "Aucune conversation privée. Cliquez sur un pseudo ou utilisez /pm.",
     "privateWith": "Conversation privée avec {{username}}",

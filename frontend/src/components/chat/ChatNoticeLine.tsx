@@ -12,39 +12,34 @@ export const ChatNoticeLine: FC<ChatNoticeLineProps> = ({notice, onOpenConversat
     const {t} = useTranslation();
 
     if (notice.kind === 'error') {
-        return <p className="text-sm text-red-400">{t(`chat.errors.${notice.code}`)}</p>;
+        return <span className="text-red-400">* {t(`chat.errors.${notice.code}`)}</span>;
     }
 
     if (notice.kind === 'info') {
-        return <p className="text-sm text-emerald-400">{t(`chat.info.${notice.code}`, {target: notice.target})}</p>;
+        return <span className="text-slate-400">* {t(`chat.info.${notice.code}`, {target: notice.target})}</span>;
     }
 
     if (notice.kind === 'invite') {
         return (
-            <div className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm">
-                <span className="text-amber-300">{t('chat.invite.received', {username: notice.from.username})}</span>
-                <Link to="/play" className="font-semibold text-white underline">
+            <span className="text-yellow-300">
+                * {t('chat.invite.received', {username: notice.from.username})}{' '}
+                <Link to="/play" className="underline">
                     {t('chat.invite.goToArena')}
-                </Link>
-                <button type="button" className="text-slate-300 underline" onClick={() => onOpenConversation(notice.from)}>
+                </Link>{' '}
+                <button type="button" className="underline" onClick={() => onOpenConversation(notice.from)}>
                     {t('chat.invite.reply')}
                 </button>
-            </div>
+            </span>
         );
     }
 
     const profile = notice.profile;
     return (
-        <div className="flex items-center gap-3 rounded-lg border border-slate-700 bg-slate-800/60 px-3 py-2 text-sm">
-            <img src={profile.avatarUrl} alt="" className="w-10 h-10 rounded-full object-cover"/>
-            <div>
-                <p className="font-semibold text-white">{profile.username}</p>
-                <p className="text-slate-400">
-                    {t('chat.profile.level', {level: profile.level})} · {t('chat.profile.rating', {rating: profile.rating})}{' '}
-                    · {t('chat.profile.record', {wins: profile.wins, losses: profile.losses})}
-                </p>
-                {profile.bio && <p className="text-slate-500 italic">{profile.bio}</p>}
-            </div>
-        </div>
+        <span className="text-slate-400">
+            * {profile.username} · {t('chat.profile.level', {level: profile.level})} ·{' '}
+            {t('chat.profile.rating', {rating: profile.rating})} ·{' '}
+            {t('chat.profile.record', {wins: profile.wins, losses: profile.losses})}
+            {profile.bio && ` · ${profile.bio}`}
+        </span>
     );
 };
