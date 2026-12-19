@@ -17,6 +17,7 @@ import { onMatchEnd } from "./onMatchEnd.js";
 import { sanitizeAim, sanitizeInput, sanitizeSlot } from "./input.js";
 import { requestSpellCancel, requestSpellRelease, requestSpellStart } from "./spells/channel.js";
 import type { MatchResult, MatchState, PlayerSeat } from "./types.js";
+import { sanitizeBotDifficulty } from "../bot/bots.js";
 import { spawnMatchBot } from "../bot/spawnBot.js";
 
 export class MatchManager {
@@ -65,6 +66,9 @@ export class MatchManager {
         }
         return this.playerMatch.has(userId);
     }
+    hasPendingBotToken(token: string): boolean {
+        return this.pendingBotSlots.has(token);
+    }
     joinQueue(socket: Socket): void {
         if (this.queue.some((s) => s.id === socket.id))
             return;
@@ -85,7 +89,7 @@ export class MatchManager {
         this.queue = this.queue.filter((s) => s.id !== socketId);
         socket.emit("queue:left", { size: this.queue.length });
     }
-    joinBotMatch(socket: Socket): void {
+    joinBotMatch(socket: Socket, data?: unknown): void {
         if (this.queue.some((s) => s.id === socket.id))
             return;
         if (this.players.has(socket.id))
@@ -96,13 +100,15 @@ export class MatchManager {
             if (pending.socket.id === socket.id)
                 return;
         }
+        const d = (typeof data === "object" && data !== null ? data : {}) as Record<string, unknown>;
+        const difficulty = sanitizeBotDifficulty(d.difficulty);
         const botToken = randomUUID();
         const timeout = setTimeout(() => {
             this.pendingBotSlots.delete(botToken);
         }, 5000);
         this.pendingBotSlots.set(botToken, { socket, timeout });
-        socket.emit("queue:joined", { size: 1, mode: "ai" });
-        spawnMatchBot(botToken, this.botPort);
+        socket.emit("queue:joined", { size: 1, mode: "ai", difficulty });
+        spawnMatchBot(botToken, this.botPort, difficulty);
     }
     handleBotJoin(botSocket: Socket, data: unknown): void {
         const d = (typeof data === "object" && data !== null ? data : {}) as Record<string, unknown>;

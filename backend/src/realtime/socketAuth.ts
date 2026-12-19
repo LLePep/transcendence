@@ -30,8 +30,15 @@ export function getSocketUser(socket: Socket): SocketUser | null {
  */
 export async function socketAuthMiddleware(
   socket: Socket,
-  next: (err?: Error) => void
+  next: (err?: Error) => void,
+  isValidBotToken?: (token: string) => boolean
 ): Promise<void> {
+  const botToken = socket.handshake.auth?.botToken;
+  if (typeof botToken === 'string' && isValidBotToken?.(botToken)) {
+    socket.data.isBot = true;
+    return next();
+  }
+
   const token = extractToken(socket);
   if (!token) return next(new Error('AUTH_NO_TOKEN'));
 

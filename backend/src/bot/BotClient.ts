@@ -1,51 +1,18 @@
 import { io, type Socket } from "socket.io-client";
-import type { DamageEvent, EliminationEvent, MatchResult, RoundEndEvent } from "../game/types.js";
-import type { CastEvent } from "../game/spells/types.js";
-import {
-  BotWorldState,
-  type MatchStartPayload,
-  type RawStatePayload,
-  type RoundStartPayload,
-} from "./WorldState.js";
-
-export interface BotMoveDecision {
-  moveX: -1 | 0 | 1;
-  moveY: -1 | 0 | 1;
-}
-
-export interface BotBrain {
-  decide(world: BotWorldState, nowMs: number): BotMoveDecision;
-}
-
-/**
- * Placeholder brain: patrols left and right across the arena while observing game state.
- */
-export class PatrolLeftRightBrain implements BotBrain {
-  private direction: -1 | 1 = 1;
-  private lastSwitchMs = 0;
-  private readonly switchIntervalMs = 1100;
-  private readonly wallMargin = 90;
-
-  decide(world: BotWorldState, nowMs: number): BotMoveDecision {
-    const self = world.getSelf();
-    if (!self || !self.alive) {
-      return { moveX: 0, moveY: 0 };
-    }
-
-    if (self.x <= this.wallMargin) {
-      this.direction = 1;
-      this.lastSwitchMs = nowMs;
-    } else if (self.x >= world.arena.width - this.wallMargin) {
-      this.direction = -1;
-      this.lastSwitchMs = nowMs;
-    } else if (nowMs - this.lastSwitchMs >= this.switchIntervalMs) {
-      this.direction = this.direction === 1 ? -1 : 1;
-      this.lastSwitchMs = nowMs;
-    }
-
-    return { moveX: this.direction, moveY: 0 };
-  }
-}
+import type {
+  AttackEvent,
+  ClockSnapshot,
+  DamageEvent,
+  EliminationEvent,
+  EntitiesSnapshot,
+  MatchResult,
+  RoundEndEvent,
+  RoundStartEvent,
+  StatePlayer,
+} from "../game/types.js";
+import type { CancelEvent, CastEvent } from "../game/spells/types.js";
+import { BeginnerBot, type BotBrain, type BotMoveDecision } from "./bots.js";
+import { BotWorldState, type MatchStartPayload } from "./WorldState.js";
 
 export interface BotClientOptions {
   serverUrl: string;
@@ -68,7 +35,7 @@ export class BotClient {
 
   constructor(private options: BotClientOptions) {
     this.botName = options.botName ?? "Bot";
-    this.brain = options.brain ?? new PatrolLeftRightBrain();
+    this.brain = options.brain ?? new BeginnerBot();
     this.logIntervalMs = options.logIntervalMs ?? 2000;
 
     this.socket = io(options.serverUrl, {
@@ -76,7 +43,7 @@ export class BotClient {
       transports: ["websocket"],
       reconnection: false,
       auth: {
-        botToken: options.botToken,
+        botToken: this.options.botToken,
         botName: this.botName,
       },
     });
@@ -103,7 +70,7 @@ export class BotClient {
       this.world.onMatchStart(payload);
       this.lastSentInput = { moveX: 0, moveY: 0 };
       this.log(
-        `Match ${payload.matchId} started (you=${payload.you}, players=${payload.players.map((p) => p.username).join(" vs ")})`
+        `Match ${payload.matchId} started (you=${payload.you}, players=${payload.players.map((p) => p.username).join(" vs ")}, spells=${this.world.spells.map((s) => s.id).join(",")})`
       );
       this.startLoop();
     });
@@ -113,19 +80,32 @@ export class BotClient {
       this.startLoop();
     });
 
-    this.socket.on("round:start", (payload: RoundStartPayload) => {
-      this.world.onRoundStart(payload);
-      this.log(`Round ${payload.round} starting`);
+    this.socket.on("match:clock", (clock: ClockSnapshot) => {
+      this.world.onClock(clock);
     });
 
-    this.socket.on("state", (payload: RawStatePayload) => {
+    this.socket.on("round:start", (payload: RoundStartEvent) => {
+      this.world.onRoundStart(payload);
+      this.lastSentInput = { moveX: 0, moveY: 0 };
+      this.log(`Round ${payload.round} starting (countdown=${payload.countdownTicks})`);
+    });
+
+    this.socket.on("state", (payload: Record<string, StatePlayer>) => {
       this.world.onState(payload);
       this.maybeLogObservation();
     });
 
+    this.socket.on("entities", (snapshot: EntitiesSnapshot) => {
+      this.world.onEntities(snapshot);
+    });
+
+    this.socket.on("player:attack", (attack: AttackEvent) => {
+      this.world.onAttack(attack);
+    });
+
     this.socket.on("player:hit", (hit: DamageEvent) => {
       this.world.onHit(hit);
-      this.log(`Hit: ${hit.attackerId} -> ${hit.targetId} (-${hit.damage} HP, hp=${hit.hp})`);
+      this.log(`Hit (${hit.source}): ${hit.attackerId} -> ${hit.targetId} (-${hit.damage} HP, hp=${hit.hp})`);
     });
 
     this.socket.on("player:eliminated", (elim: EliminationEvent) => {
@@ -136,6 +116,11 @@ export class BotClient {
     this.socket.on("spell:cast", (cast: CastEvent) => {
       this.world.onCast(cast);
       this.log(`Spell cast: ${cast.playerId} used ${cast.spellId} (range=${Math.round(cast.range)})`);
+    });
+
+    this.socket.on("spell:cancel", (cancel: CancelEvent) => {
+      this.world.onCancel(cancel);
+      this.log(`Spell cancelled: ${cancel.playerId} (${cancel.spellId}, reason=${cancel.reason})`);
     });
 
     this.socket.on("round:end", (roundEnd: RoundEndEvent) => {
@@ -170,16 +155,15 @@ export class BotClient {
     if (!self) return;
 
     const enemyText = nearest
-      ? `enemy=${nearest.enemy.username}(x=${Math.round(nearest.enemy.x)},y=${Math.round(nearest.enemy.y)},hp=${nearest.enemy.hp},dist=${Math.round(nearest.distance)})`
+      ? `enemy=${nearest.enemy.username}(x=${Math.round(nearest.enemy.x)},y=${Math.round(nearest.enemy.y)},vx=${Math.round(nearest.enemy.vx)},vy=${Math.round(nearest.enemy.vy)},hp=${nearest.enemy.hp},dist=${Math.round(nearest.distance)})`
       : "enemy=none";
     this.log(
-      `[obs phase=${this.world.phase} r=${this.world.round}] self=(x=${Math.round(self.x)},y=${Math.round(self.y)},hp=${self.hp}) ${enemyText}`
+      `[obs phase=${this.world.phase} r=${this.world.round} t=${this.world.tick}] self=(x=${Math.round(self.x)},y=${Math.round(self.y)},hp=${self.hp},atkCd=${self.attackCooldown}) ${enemyText} entities=${this.world.entities.length}`
     );
   }
 
   private startLoop(): void {
     if (this.thinkTimer || this.closed) return;
-    // Run at ~15 Hz to decide movement without spamming identical input packets.
     this.thinkTimer = setInterval(() => this.step(), 66);
   }
 

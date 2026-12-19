@@ -25,10 +25,12 @@ const io = new Server(httpServer, {
 // /presence namespace for live ONLINE/OFFLINE status & friend notifications
 initPresence(io);
 
-// Main "/" namespace: JWT authentication + authoritative MatchManager
-io.use(socketAuthMiddleware);
+// Main "/" namespace: JWT authentication (plus one-time internal bot tokens) + authoritative MatchManager
 const manager = new MatchManager(io, (result) =>
   finishMatchRoom(result, (userId) => manager.isBusy(userId))
+);
+io.use((socket, next) =>
+  socketAuthMiddleware(socket, next, (token) => manager.hasPendingBotToken(token))
 );
 
 io.on('connection', (socket) => {
@@ -53,6 +55,22 @@ io.on('connection', (socket) => {
       void updatePlayerStatus(user.userId, 'IN_LOBBY');
       return;
     }
+    for (const fighter of match.fighters.values()) {
+      if (fighter.userId) {
+        void updatePlayerStatus(fighter.userId, 'IN_GAME');
+      }
+    }
+  });
+
+  socket.on('queue:join_bot', () => {
+    if (user && !manager.matchOf(socket.id)) {
+      void updatePlayerStatus(user.userId, 'IN_LOBBY');
+    }
+  });
+
+  socket.on('bot:join', () => {
+    const match = manager.matchOf(socket.id);
+    if (!match) return;
     for (const fighter of match.fighters.values()) {
       if (fighter.userId) {
         void updatePlayerStatus(fighter.userId, 'IN_GAME');

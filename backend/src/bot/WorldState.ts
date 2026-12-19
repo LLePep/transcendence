@@ -11,31 +11,22 @@ import {
   TICK_RATE,
 } from "../shared/constants.js";
 import type {
+  AttackEvent,
+  ClockSnapshot,
   DamageEvent,
   EliminationEvent,
+  EntitiesSnapshot,
+  MatchInfo,
   MatchPhase,
   MatchResult,
   RoundEndEvent,
+  RoundStartEvent,
+  SpellInfo,
   StateChannel,
+  StateEntity,
+  StatePlayer,
 } from "../game/types.js";
-import type { CastEvent } from "../game/spells/types.js";
-
-export interface ObservedArena {
-  width: number;
-  height: number;
-}
-
-export interface ObservedRules {
-  tickRate: number;
-  playerHalf: number;
-  playerSpeed: number;
-  maxHp: number;
-  hitOffset: number;
-  hitRadius: number;
-  roundDurationTicks: number;
-  attackDamage?: number;
-  attackCooldownTicks?: number;
-}
+import type { CancelEvent, CastEvent } from "../game/spells/types.js";
 
 export interface ObservedPlayer {
   id: string;
@@ -46,67 +37,24 @@ export interface ObservedPlayer {
   alive: boolean;
   facingX: number;
   facingY: number;
-  vx?: number;
-  vy?: number;
-  attackCooldown?: number;
+  vx: number;
+  vy: number;
+  attackCooldown: number;
   channel: StateChannel | null;
   cooldowns: number[];
 }
 
-export interface MatchStartPayload {
+export interface MatchStartPayload extends Partial<MatchInfo> {
   matchId: string;
   you: string;
   players: { id: string; username: string; x: number; y: number }[];
   countdownTicks: number;
   roundsToWin: number;
-  arena?: ObservedArena;
-  rules?: Partial<ObservedRules>;
-  loadout?: unknown[];
-}
-
-export interface RoundStartPayload {
-  round: number;
-  countdownTicks?: number;
-}
-
-export interface RawStatePlayer {
-  x: number;
-  y: number;
-  hp: number;
-  facingX?: number;
-  facingY?: number;
-  vx?: number;
-  vy?: number;
-  attackCooldown?: number;
-  alive?: boolean;
-  channel?: StateChannel | null;
-  cooldowns?: number[];
-}
-
-export interface EnrichedStatePayload {
-  phase?: MatchPhase;
-  round?: number;
-  tick?: number;
-  countdownLeft?: number;
-  players: Record<string, RawStatePlayer>;
-}
-
-export type RawStatePayload = Record<string, RawStatePlayer> | EnrichedStatePayload;
-
-function isEnrichedState(payload: RawStatePayload): payload is EnrichedStatePayload {
-  return (
-    typeof payload === "object" &&
-    payload !== null &&
-    "players" in payload &&
-    typeof (payload as EnrichedStatePayload).players === "object" &&
-    (payload as EnrichedStatePayload).players !== null &&
-    !("x" in (payload as EnrichedStatePayload).players)
-  );
 }
 
 /**
- * Maintains the bot's real-time view of the match from server events,
- * tolerating optional protocol fields that may not be sent yet.
+ * Maintains the bot's real-time view of the match from the authoritative server events
+ * introduced in main (match:start, match:clock, state, entities, combat & spell events).
  */
 export class BotWorldState {
   matchId: string | null = null;
@@ -117,28 +65,32 @@ export class BotWorldState {
   tick = 0;
   countdownLeft = 0;
   roundWins: Record<string, number> = {};
-  arena: ObservedArena = { width: ARENA_WIDTH, height: ARENA_HEIGHT };
-  rules: ObservedRules = {
+  arena: MatchInfo["arena"] = { width: ARENA_WIDTH, height: ARENA_HEIGHT };
+  rules: MatchInfo["rules"] = {
     tickRate: TICK_RATE,
     playerHalf: PLAYER_HALF,
     playerSpeed: PLAYER_SPEED,
     maxHp: MAX_HP,
     hitOffset: HIT_OFFSET,
     hitRadius: HIT_RADIUS,
+    attackDamage: 25,
+    attackCooldownTicks: 15,
     roundDurationTicks: ROUND_DURATION_TICKS,
+    channelMoveScale: 0.1,
   };
-  loadout: unknown[] = [];
+  spells: SpellInfo[] = [];
 
   players = new Map<string, ObservedPlayer>();
+  entities: StateEntity[] = [];
+  entitiesTick = 0;
+  recentAttacks: AttackEvent[] = [];
   recentHits: DamageEvent[] = [];
   recentCasts: CastEvent[] = [];
+  recentCancels: CancelEvent[] = [];
   recentEliminations: EliminationEvent[] = [];
   lastRoundEnd: RoundEndEvent | null = null;
   result: MatchResult | null = null;
   cancelledReason: string | null = null;
-
-  private matchStartTimeMs = 0;
-  private countdownDurationMs = (COUNTDOWN_TICKS / TICK_RATE) * 1000;
 
   onMatchStart(payload: MatchStartPayload): void {
     this.matchId = payload.matchId;
@@ -147,14 +99,16 @@ export class BotWorldState {
     this.round = 1;
     this.tick = 0;
     this.countdownLeft = payload.countdownTicks;
-    this.countdownDurationMs = (payload.countdownTicks / this.rules.tickRate) * 1000;
-    this.matchStartTimeMs = Date.now();
     this.phase = payload.countdownTicks > 0 ? "countdown" : "playing";
     this.result = null;
     this.cancelledReason = null;
     this.lastRoundEnd = null;
+    this.entities = [];
+    this.entitiesTick = 0;
+    this.recentAttacks = [];
     this.recentHits = [];
     this.recentCasts = [];
+    this.recentCancels = [];
     this.recentEliminations = [];
 
     if (payload.arena) {
@@ -163,8 +117,8 @@ export class BotWorldState {
     if (payload.rules) {
       this.rules = { ...this.rules, ...payload.rules };
     }
-    if (payload.loadout) {
-      this.loadout = payload.loadout;
+    if (payload.spells) {
+      this.spells = payload.spells.map((s) => ({ ...s }));
     }
 
     this.players.clear();
@@ -180,52 +134,44 @@ export class BotWorldState {
         alive: true,
         facingX: 1,
         facingY: 0,
+        vx: 0,
+        vy: 0,
+        attackCooldown: 0,
         channel: null,
-        cooldowns: [],
+        cooldowns: this.spells.map(() => 0),
       });
     }
   }
 
-  onRoundStart(payload: RoundStartPayload): void {
+  onClock(clock: ClockSnapshot): void {
+    this.phase = clock.phase;
+    this.round = clock.round;
+    this.countdownLeft = clock.countdownLeft;
+    this.tick = clock.tick;
+  }
+
+  onRoundStart(payload: RoundStartEvent): void {
     this.round = payload.round;
     this.tick = 0;
-    const ticks = payload.countdownTicks ?? COUNTDOWN_TICKS;
-    this.countdownLeft = ticks;
-    this.countdownDurationMs = (ticks / this.rules.tickRate) * 1000;
-    this.matchStartTimeMs = Date.now();
-    this.phase = ticks > 0 ? "countdown" : "playing";
+    this.countdownLeft = payload.countdownTicks ?? COUNTDOWN_TICKS;
+    this.phase = this.countdownLeft > 0 ? "countdown" : "playing";
+    this.entities = [];
     for (const p of this.players.values()) {
       p.alive = true;
       p.hp = this.rules.maxHp;
+      p.vx = 0;
+      p.vy = 0;
+      p.attackCooldown = 0;
       p.channel = null;
     }
   }
 
-  onState(payload: RawStatePayload): void {
-    let playerMap: Record<string, RawStatePlayer>;
-
-    if (isEnrichedState(payload)) {
-      playerMap = payload.players;
-      if (payload.phase) this.phase = payload.phase;
-      if (typeof payload.round === "number") this.round = payload.round;
-      if (typeof payload.tick === "number") this.tick = payload.tick;
-      if (typeof payload.countdownLeft === "number") this.countdownLeft = payload.countdownLeft;
-    } else {
-      playerMap = payload;
-      this.tick++;
-      // Fallback inference until the server includes match phase in state updates.
-      if (
-        this.phase === "countdown" &&
-        Date.now() - this.matchStartTimeMs >= this.countdownDurationMs
-      ) {
-        this.phase = "playing";
-        this.countdownLeft = 0;
-      }
-    }
-
+  onState(playerMap: Record<string, StatePlayer>): void {
     for (const [id, existing] of this.players) {
       if (!(id in playerMap)) {
         existing.alive = false;
+        existing.vx = 0;
+        existing.vy = 0;
         existing.channel = null;
       }
     }
@@ -238,16 +184,26 @@ export class BotWorldState {
         x: state.x,
         y: state.y,
         hp: state.hp,
-        alive: state.alive ?? true,
-        facingX: state.facingX ?? prev?.facingX ?? 1,
-        facingY: state.facingY ?? prev?.facingY ?? 0,
+        alive: true,
+        facingX: state.facingX,
+        facingY: state.facingY,
         vx: state.vx,
         vy: state.vy,
         attackCooldown: state.attackCooldown,
-        channel: state.channel ?? null,
-        cooldowns: state.cooldowns ?? prev?.cooldowns ?? [],
+        channel: state.channel,
+        cooldowns: [...state.cooldowns],
       });
     }
+  }
+
+  onEntities(snapshot: EntitiesSnapshot): void {
+    this.entitiesTick = snapshot.tick;
+    this.entities = snapshot.list;
+  }
+
+  onAttack(attack: AttackEvent): void {
+    this.recentAttacks.push(attack);
+    if (this.recentAttacks.length > 20) this.recentAttacks.shift();
   }
 
   onHit(hit: DamageEvent): void {
@@ -272,6 +228,11 @@ export class BotWorldState {
   onCast(cast: CastEvent): void {
     this.recentCasts.push(cast);
     if (this.recentCasts.length > 20) this.recentCasts.shift();
+  }
+
+  onCancel(cancel: CancelEvent): void {
+    this.recentCancels.push(cancel);
+    if (this.recentCancels.length > 20) this.recentCancels.shift();
   }
 
   onRoundEnd(roundEnd: RoundEndEvent): void {
