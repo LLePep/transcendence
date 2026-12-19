@@ -1,15 +1,30 @@
-import { ARENA_HEIGHT, ARENA_WIDTH, TICK_RATE } from "../shared/constants.js";
+import { ARENA_HEIGHT, ARENA_WIDTH, PLAYER_HALF, PLAYER_SPEED, TICK_RATE } from "../shared/constants.js";
 import { stepEntity } from "../shared/movement.js";
 import type { MoveInputLike } from "../shared/movement.js";
 import { collectEliminations, meleeDamages, resolveAttacks } from "./combat.js";
-import { COUNTDOWN_TICKS, MAX_HP, MAX_ROUNDS, MATCH_MIN_PLAYERS, ROUNDS_TO_WIN, SPAWN_POINTS } from "./constants.js";
+import {
+    ATTACK_COOLDOWN_TICKS,
+    ATTACK_DAMAGE,
+    CHANNEL_MOVE_SCALE,
+    COUNTDOWN_TICKS,
+    HIT_OFFSET,
+    HIT_RADIUS,
+    MAX_HP,
+    MAX_ROUNDS,
+    MATCH_MIN_PLAYERS,
+    ROUND_DURATION_TICKS,
+    ROUNDS_TO_WIN,
+    SPAWN_POINTS,
+} from "./constants.js";
 import { facingFromAim, facingFromInput, facingTowards } from "./facing.js";
 import { buildMatchResult, checkMatchEnd, rankSurvivors } from "./outcome.js";
 import { endRound, isSeriesOver, rankSeries, startNextRound } from "./rounds.js";
 import type {
+    ClockSnapshot,
     EliminationEvent,
     EntitiesSnapshot,
     Fighter,
+    MatchInfo,
     MatchState,
     PlayerSeat,
     StateChannel,
@@ -158,6 +173,9 @@ export function snapshotState(match: MatchState): Record<string, StatePlayer> {
             facingY: f.facing.y,
             channel: channel,
             cooldowns: [...f.cooldownLeft],
+            vx: f.vx,
+            vy: f.vy,
+            attackCooldown: attackCooldownLeft(f, match.tick),
         };
     }
     return out;
@@ -183,8 +201,54 @@ export function snapshotEntities(match: MatchState): EntitiesSnapshot {
     return { tick: match.tick, list: tab };
 }
 
+// Ticks left before the fighter's sword can strike again (0 = ready), counted like canAttack.
+export function attackCooldownLeft(f: Fighter, tick: number): number {
+    if (f.lastAttackTick === null)
+        return 0;
+    return Math.max(0, ATTACK_COOLDOWN_TICKS - (tick - f.lastAttackTick));
+}
+
+// Where the match stands: sent first at every tick, as "match:clock".
+export function snapshotClock(match: MatchState): ClockSnapshot {
+    return { phase: match.phase, round: match.round, countdownLeft: match.countdownLeft, tick: match.tick };
+}
+
+// What does not change during the match, for match:start and match:resume: the arena, the rules, and the spells of this player.
+export function matchInfo(match: MatchState, playerId: string): MatchInfo {
+    const f = match.fighters.get(playerId);
+    const loadout = f ? f.loadout : [];
+    return {
+        arena: { width: ARENA_WIDTH, height: ARENA_HEIGHT },
+        rules: {
+            tickRate: TICK_RATE,
+            playerHalf: PLAYER_HALF,
+            playerSpeed: PLAYER_SPEED,
+            maxHp: MAX_HP,
+            hitOffset: HIT_OFFSET,
+            hitRadius: HIT_RADIUS,
+            attackDamage: ATTACK_DAMAGE,
+            attackCooldownTicks: ATTACK_COOLDOWN_TICKS,
+            roundDurationTicks: ROUND_DURATION_TICKS,
+            channelMoveScale: CHANNEL_MOVE_SCALE,
+        },
+        spells: loadout.map((id, slot) => {
+            const spell = getSpell(id);
+            return {
+                slot: slot,
+                id: spell.id,
+                cooldownTicks: spell.cooldownTicks,
+                cancelCooldownTicks: spell.cancelCooldownTicks,
+                minRange: spell.charge.minRange,
+                maxRange: spell.charge.maxRange,
+                fullTicks: spell.charge.fullTicks,
+                maxTicks: spell.charge.maxTicks,
+            };
+        }),
+    };
+}
+
 export function stepMatch(match: MatchState): TickEvents {
-    const events: TickEvents = { hits: [], eliminations: [], roundEnd: null, result: null, casts:[]};
+    const events: TickEvents = { hits: [], eliminations: [], roundEnd: null, result: null, casts: [], roundStart: null, attacks: [], cancels: [] };
 
     if (match.phase === "ended")
         return events;
@@ -201,9 +265,10 @@ export function stepMatch(match: MatchState): TickEvents {
         }
     } else if (match.phase === "round_end") {
         startNextRound(match);
+        events.roundStart = { round: match.round, countdownTicks: match.countdownLeft };
     } else {
         const out = emptyOutput();
-        tickSpellTimers(match);
+        tickSpellTimers(match, out);
         for (const f of match.fighters.values()) {
             if (!f.alive)
                 continue;
@@ -216,9 +281,15 @@ export function stepMatch(match: MatchState): TickEvents {
         processSpellRequests(match, out);
         for (const d of meleeDamages(resolveAttacks(match.fighters, match.tick)))
             out.damages.push(d);
+        // Every swing of this tick, hit or miss: resolveAttacks wrote this tick in lastAttackTick.
+        for (const f of match.fighters.values()) {
+            if (f.lastAttackTick === match.tick)
+                events.attacks.push({ attackerId: f.id });
+        }
         stepEntities(match, out);
         events.hits = applyOutput(match, out);
         events.casts = out.casts;
+        events.cancels = out.cancels;
         events.eliminations = collectEliminations(match.fighters, events.hits, match.tick);
         match.tick++;
     }

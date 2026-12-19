@@ -1,7 +1,18 @@
 import { randomUUID } from "node:crypto";
 import type { Server, Socket } from "socket.io";
 import { COUNTDOWN_TICKS, MATCH_MAX_PLAYERS, MATCH_MIN_PLAYERS, RECONNECT_GRACE_TICKS } from "./constants.js";
-import { createMatch, forfeit, requestAttack, setAim, setInput, snapshotEntities, snapshotState, stepMatch } from "./match.js";
+import {
+    createMatch,
+    forfeit,
+    matchInfo,
+    requestAttack,
+    setAim,
+    setInput,
+    snapshotClock,
+    snapshotEntities,
+    snapshotState,
+    stepMatch,
+} from "./match.js";
 import { onMatchEnd } from "./onMatchEnd.js";
 import { sanitizeAim, sanitizeInput, sanitizeSlot } from "./input.js";
 import { requestSpellCancel, requestSpellRelease, requestSpellStart } from "./spells/channel.js";
@@ -89,7 +100,7 @@ export class MatchManager {
             const socket = sockets[i];
             const playerId = seats[i].id;
             socket.join("match:" + newId); //WARNING Hardcoded word check for LUT later
-            socket.emit("match:start", { matchId: newId, you: playerId, players, countdownTicks: COUNTDOWN_TICKS, roundsToWin: match.roundsToWin });
+            socket.emit("match:start", { matchId: newId, you: playerId, players, countdownTicks: COUNTDOWN_TICKS, roundsToWin: match.roundsToWin, ...matchInfo(match, playerId) });
             this.players.set(socket.id, playerId);
             this.playerMatch.set(playerId, newId);
         }
@@ -177,7 +188,7 @@ export class MatchManager {
             players.push({ id: f.id, username: f.username, x: f.x, y: f.y });
         }
         const countdownTicks = match.phase === "countdown" ? match.countdownLeft : 0;
-        socket.emit("match:resume", { matchId: match.id, you: userId, players, countdownTicks, roundsToWin: match.roundsToWin });
+        socket.emit("match:resume", { matchId: match.id, you: userId, players, countdownTicks, roundsToWin: match.roundsToWin, ...matchInfo(match, userId) });
         return true;
     }
     tick(): void {
@@ -197,6 +208,10 @@ export class MatchManager {
         for (const match of this.matches.values()) {
             const room = "match:" + match.id;
             const events = stepMatch(match);
+            this.io.to(room).emit("match:clock", snapshotClock(match));
+            for (const attack of events.attacks) {
+                this.io.to(room).emit("player:attack", attack);
+            }
             for (const hit of events.hits) {
                 this.io.to(room).emit("player:hit", hit);
             }
@@ -205,6 +220,12 @@ export class MatchManager {
             }
             if (events.roundEnd) {
                 this.io.to(room).emit("round:end", events.roundEnd);
+            }
+            if (events.roundStart) {
+                this.io.to(room).emit("round:start", events.roundStart);
+            }
+            for (const cancel of events.cancels) {
+                this.io.to(room).emit("spell:cancel", cancel);
             }
             for (const cast of events.casts) {
                 this.io.to(room).emit("spell:cast", cast);

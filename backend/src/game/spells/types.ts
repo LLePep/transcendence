@@ -115,6 +115,15 @@ export interface TickOutput {
     teleports: { fighterId: string; x: number; y: number }[];
     spawns: SpawnRequest[];
     casts: CastEvent[];
+    cancels: CancelEvent[];
+}
+
+// "spell:cancel": a charge ended without a cast, asked by the player ("cancel") or held too long ("overcharge").
+export interface CancelEvent {
+    playerId: string;
+    spellId: string;
+    slot: number;
+    reason: "cancel" | "overcharge";
 }
 
 export interface EffectContext {

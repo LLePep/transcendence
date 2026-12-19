@@ -6,7 +6,7 @@ import type { DamageEvent, MatchState, Vec2 } from "../types.js";
 import type { Effect, EffectContext, TickOutput } from "./types.js";
 
 export function emptyOutput(): TickOutput {
-    return { damages: [], teleports: [], spawns: [], casts: [] };
+    return { damages: [], teleports: [], spawns: [], casts: [], cancels: [] };
 }
 
 export function assertNever(value: never): never {
