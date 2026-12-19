@@ -10,6 +10,7 @@ import {
     saveMessage,
 } from '../services/chat.service.js';
 import {blockUser, getBlockedUserIds, isBlockedBetween, unblockUser} from '../services/block.service.js';
+import {emitToUser} from '../services/presence.service.js';
 import {historyPayloadSchema, sendPayloadSchema} from './chat.schema.js';
 import {parseChatCommand} from './parseCommand.js';
 import {validateMessageText} from './validate.js';
@@ -123,6 +124,11 @@ async function block(userId: string, username: string): Promise<SendResult> {
     if (!done) {
         return {ok: false, error: 'already_blocked'};
     }
+
+    // same events as POST /api/friends/block, so the friends pages update too
+    emitToUser(target.id, 'notifications:refresh', {reason: 'blocked'});
+    emitToUser(userId, 'notifications:refresh', {reason: 'blocked'});
+
     return {ok: true, info: 'blocked', target: target.username};
 }
 
@@ -137,6 +143,10 @@ async function unblock(userId: string, username: string): Promise<SendResult> {
     if (!done) {
         return {ok: false, error: 'not_blocked'};
     }
+
+    emitToUser(target.id, 'notifications:refresh', {reason: 'unblocked'});
+    emitToUser(userId, 'notifications:refresh', {reason: 'unblocked'});
+
     return {ok: true, info: 'unblocked', target: target.username};
 }
 
