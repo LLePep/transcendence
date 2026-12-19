@@ -1,7 +1,7 @@
 import type { FC } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
-import { Swords, ArrowLeft, Construction } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Swords, Bot, ArrowLeft, Construction } from 'lucide-react';
 import { GameScene, ARENA_WIDTH, ARENA_HEIGHT} from '../game/GameScene';
 import { useEffect, useRef} from 'react';
 import * as Phaser from 'phaser';
@@ -9,7 +9,10 @@ import { socket } from '../game/network';
 
 export const Play: FC = () => {
   const { t } = useTranslation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const mode = searchParams.get('mode') === 'ai' ? 'ai' : 'online';
   const containerRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     const game = new Phaser.Game({
       type: Phaser.AUTO,
@@ -19,6 +22,11 @@ export const Play: FC = () => {
       pixelArt: true,
       backgroundColor: "#00000000",
       scene: [GameScene],
+      callbacks: {
+        preBoot: (bootedGame: Phaser.Game) => {
+          bootedGame.registry.set('mode', mode);
+        },
+      },
     });
 
     return () => {
@@ -26,10 +34,39 @@ export const Play: FC = () => {
       socket.disconnect();
       game.destroy(true);
     };
-  }, []);
+  }, [mode]);
+
   return (
-    <div className="flex-1 flex flex-col items-center justify-center py-12 text-center">
-    <div ref={containerRef} style={{width: ARENA_WIDTH, height: ARENA_HEIGHT}} className="border-2 border-cyan-500" />
+    <div className="flex-1 flex flex-col items-center justify-center py-12 text-center gap-6">
+      <div className="flex flex-wrap items-center justify-center gap-3">
+        <button
+          type="button"
+          onClick={() => setSearchParams({ mode: 'online' })}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium border transition-colors ${
+            mode === 'online'
+              ? 'bg-cyan-500/20 border-cyan-500 text-cyan-300'
+              : 'bg-slate-900/60 border-slate-800 text-slate-300 hover:border-slate-700'
+          }`}
+        >
+          <Swords className="w-4 h-4" aria-hidden="true" />
+          <span>{t('home.gameModes.online.title')}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setSearchParams({ mode: 'ai' })}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium border transition-colors ${
+            mode === 'ai'
+              ? 'bg-emerald-500/20 border-emerald-500 text-emerald-300'
+              : 'bg-slate-900/60 border-slate-800 text-slate-300 hover:border-slate-700'
+          }`}
+        >
+          <Bot className="w-4 h-4" aria-hidden="true" />
+          <span>{t('home.gameModes.ai.action')}</span>
+        </button>
+      </div>
+
+      <div ref={containerRef} style={{width: ARENA_WIDTH, height: ARENA_HEIGHT}} className="border-2 border-cyan-500" />
       <div className="relative p-8 sm:p-12 max-w-lg w-full bg-slate-900/60 border border-slate-800 rounded-2xl shadow-2xl backdrop-blur-xl">
         <div className="mx-auto w-16 h-16 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400 mb-6 shadow-lg shadow-cyan-500/10">
           <Swords className="w-8 h-8" aria-hidden="true" />

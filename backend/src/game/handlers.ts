@@ -4,6 +4,8 @@ import type { MatchManager } from "./manager.js";
 export function registerGameHandlers(socket: Socket, manager: MatchManager): void {
     manager.handleReconnect(socket);
     socket.on("queue:join", () => manager.joinQueue(socket));
+    socket.on("queue:join_bot", () => manager.joinBotMatch(socket));
+    socket.on("bot:join", (data: unknown) => manager.handleBotJoin(socket, data));
     socket.on("queue:leave", () => manager.leaveQueue(socket.id));
     socket.on("attack", () => manager.handleAttack(socket.id));
     socket.on("aim", (data: unknown) => manager.handleAim(socket.id, data));

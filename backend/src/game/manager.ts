@@ -6,13 +6,16 @@ import { onMatchEnd } from "./onMatchEnd.js";
 import { sanitizeAim, sanitizeInput, sanitizeSlot } from "./input.js";
 import { requestSpellCancel, requestSpellRelease, requestSpellStart } from "./spells/channel.js";
 import type { MatchResult, MatchState, PlayerSeat } from "./types.js";
+import { spawnMatchBot } from "../bot/spawnBot.js";
 
 export class MatchManager {
     private queue: Socket[] = [];
+    private pendingBotSlots = new Map<string, { socket: Socket; timeout: NodeJS.Timeout }>();
     private matches = new Map<string, MatchState>();   // matchId → partie
     private playerMatch = new Map<string, string>();   // playerId → matchId
     private players = new Map<string, string>();       // socket.id → playerId
     private grace = new Map<string, number>();         // playerId → ticks left
+    private readonly botPort = Number(process.env.BACKEND_PORT || process.env.PORT) || 3000;
 
     constructor(private io: Server, private onEnd: (result: MatchResult) => Promise<void> = onMatchEnd) {}
 
@@ -45,6 +48,10 @@ export class MatchManager {
     isBusy(userId: string): boolean {
         if (this.queue.some((s) => s.data.user?.userId === userId))
             return true;
+        for (const pending of this.pendingBotSlots.values()) {
+            if (pending.socket.data.user?.userId === userId)
+                return true;
+        }
         return this.playerMatch.has(userId);
     }
     joinQueue(socket: Socket): void {
@@ -67,12 +74,58 @@ export class MatchManager {
         this.queue = this.queue.filter((s) => s.id !== socketId);
         socket.emit("queue:left", { size: this.queue.length });
     }
+    joinBotMatch(socket: Socket): void {
+        if (this.queue.some((s) => s.id === socket.id))
+            return;
+        if (this.players.has(socket.id))
+            return;
+        if (socket.data.user && this.isBusy(socket.data.user.userId))
+            return;
+        for (const pending of this.pendingBotSlots.values()) {
+            if (pending.socket.id === socket.id)
+                return;
+        }
+        const botToken = randomUUID();
+        const timeout = setTimeout(() => {
+            this.pendingBotSlots.delete(botToken);
+        }, 5000);
+        this.pendingBotSlots.set(botToken, { socket, timeout });
+        socket.emit("queue:joined", { size: 1, mode: "ai" });
+        spawnMatchBot(botToken, this.botPort);
+    }
+    handleBotJoin(botSocket: Socket, data: unknown): void {
+        const d = (typeof data === "object" && data !== null ? data : {}) as Record<string, unknown>;
+        const token = typeof d.token === "string" ? d.token : null;
+        if (!token) {
+            botSocket.disconnect();
+            return;
+        }
+        const pending = this.pendingBotSlots.get(token);
+        if (!pending) {
+            botSocket.disconnect();
+            return;
+        }
+        clearTimeout(pending.timeout);
+        this.pendingBotSlots.delete(token);
+
+        const humanSocket = pending.socket;
+        if (!humanSocket.connected || this.players.has(humanSocket.id)) {
+            botSocket.disconnect();
+            return;
+        }
+        if (humanSocket.data.user && this.isBusy(humanSocket.data.user.userId)) {
+            botSocket.disconnect();
+            return;
+        }
+        this.startMatchFor([humanSocket, botSocket]);
+    }
     startMatchFor(sockets: Socket[]): string {
         const newId = randomUUID();
         const seats: PlayerSeat[] = [];
         for (const socket of sockets) {
             const user = socket.data.user;
-            const username = user?.username ?? "guest-" + socket.id.slice(0, 4); //WARNING Hardcoded word check for LUT later
+            const botName = typeof socket.handshake.auth?.botName === "string" ? socket.handshake.auth.botName : null;
+            const username = user?.username ?? botName ?? "guest-" + socket.id.slice(0, 4); //WARNING Hardcoded word check for LUT later
             seats.push({
                 id: user?.userId ?? socket.id,
                 userId: user?.userId ?? null,
@@ -139,6 +192,12 @@ export class MatchManager {
     }
     handleDisconnect(socketId: string): void {
         this.leaveQueue(socketId);
+        for (const [token, pending] of this.pendingBotSlots) {
+            if (pending.socket.id === socketId) {
+                clearTimeout(pending.timeout);
+                this.pendingBotSlots.delete(token);
+            }
+        }
         const match = this.matchOf(socketId);
         if (!match)
             return;

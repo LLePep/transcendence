@@ -49,12 +49,18 @@ export class GameScene extends Phaser.Scene {
 
   /** Registers the reactions to the events sent by the server. */
   private listenToServer() {
+    const mode = this.registry.get("mode");
+
     socket.on("connect", () => {
       this.status.setText(`Connecté : ${socket.id}`);
-      socket.emit("queue:join");
+      socket.emit(mode === "ai" ? "queue:join_bot" : "queue:join");
     });
 
-    socket.on("queue:joined", () => this.status.setText("En attente d'un adversaire..."));
+    socket.on("queue:joined", () =>
+      this.status.setText(
+        mode === "ai" ? "Lancement du match contre l'IA..." : "En attente d'un adversaire..."
+      )
+    );
 
     socket.on("match:start", (start: MatchStartMessage) => {
       this.myPlayerId = start.you;
