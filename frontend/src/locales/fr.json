@@ -556,5 +556,24 @@
       "alreadyBlocked": "Ce joueur est déjà bloqué.",
       "blockNotFound": "Joueur bloqué introuvable."
     }
+  },
+  "play": {
+    "me": "Moi",
+    "aiDifficulty": {
+      "title": "Choisissez le niveau de l'IA",
+      "subtitle": "Sélectionnez la difficulté de votre adversaire avant d'entrer dans l'arène.",
+      "beginner": {
+        "label": "NOVA — Easy",
+        "description": "Déplacements lents avec de courtes pauses, idéal pour s'échauffer."
+      },
+      "intermediate": {
+        "label": "ORION — Medium",
+        "description": "Déplacements continus et réguliers dans l'arène."
+      },
+      "expert": {
+        "label": "ATLAS — Hard",
+        "description": "Esquives et changements de direction rapides."
+      }
+    }
   }
 }

@@ -556,5 +556,24 @@
       "alreadyBlocked": "This player is already blocked.",
       "blockNotFound": "Blocked player not found."
     }
+  },
+  "play": {
+    "me": "Me",
+    "aiDifficulty": {
+      "title": "Choose AI Difficulty",
+      "subtitle": "Select your opponent's level before entering the arena.",
+      "beginner": {
+        "label": "NOVA — Easy",
+        "description": "Slow patrol with short pauses, ideal for warming up."
+      },
+      "intermediate": {
+        "label": "ORION — Medium",
+        "description": "Steady and continuous movement across the arena."
+      },
+      "expert": {
+        "label": "ATLAS — Hard",
+        "description": "Fast strafing and quick direction changes."
+      }
+    }
   }
 }

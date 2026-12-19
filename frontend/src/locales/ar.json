@@ -556,5 +556,24 @@
       "alreadyBlocked": "هذا اللاعب محظور بالفعل.",
       "blockNotFound": "اللاعب المحظور غير موجود."
     }
+  },
+  "play": {
+    "me": "أنا",
+    "aiDifficulty": {
+      "title": "اختر مستوى الذكاء الاصطناعي",
+      "subtitle": "حدد مستوى خصمك قبل دخول الساحة.",
+      "beginner": {
+        "label": "NOVA — Easy",
+        "description": "حركة بطيئة مع توقفات قصيرة، مثالية للإحماء."
+      },
+      "intermediate": {
+        "label": "ORION — Medium",
+        "description": "حركة مستمرة ومنتظمة داخل الساحة."
+      },
+      "expert": {
+        "label": "ATLAS — Hard",
+        "description": "مراوغة سريعة وتغيير سريع في الاتجاه."
+      }
+    }
   }
 }
