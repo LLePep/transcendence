@@ -1,4 +1,5 @@
 import * as Phaser from "phaser";
+import i18n from "../i18n";
 import { createAnimations } from "./animations/stickman";
 import { preloadCountdown, showCountdown } from "./animations/countdown";
 import { socket } from "./network";
@@ -15,6 +16,7 @@ const TICK_RATE = 30;
 
 export class GameScene extends Phaser.Scene {
   private playersById = new Map<string, Player>();
+  private namesById = new Map<string, string>();
   private status!: Phaser.GameObjects.Text;
   private playerCountText!: Phaser.GameObjects.Text;
   private controls!: Controls;
@@ -50,10 +52,15 @@ export class GameScene extends Phaser.Scene {
   /** Registers the reactions to the events sent by the server. */
   private listenToServer() {
     const mode = this.registry.get("mode");
+    const difficulty = this.registry.get("difficulty");
 
     socket.on("connect", () => {
       this.status.setText(`Connecté : ${socket.id}`);
-      socket.emit(mode === "ai" ? "queue:join_bot" : "queue:join");
+      if (mode === "ai") {
+        socket.emit("queue:join_bot", { difficulty });
+      } else {
+        socket.emit("queue:join");
+      }
     });
 
     socket.on("queue:joined", () =>
@@ -62,18 +69,33 @@ export class GameScene extends Phaser.Scene {
       )
     );
 
-    socket.on("match:start", (start: MatchStartMessage) => {
+    const syncMatchStart = (start: MatchStartMessage) => {
       this.myPlayerId = start.you;
+      this.namesById.clear();
+      for (const p of start.players ?? []) {
+        this.namesById.set(p.id, p.username);
+      }
       this.status.setText("Match trouvé !");
-      showCountdown(this, Math.round(start.countdownTicks / TICK_RATE));
-    });
+      if (start.countdownTicks > 0) {
+        showCountdown(this, Math.round(start.countdownTicks / TICK_RATE));
+      }
+    };
+
+    socket.on("match:start", syncMatchStart);
+    socket.on("match:resume", syncMatchStart);
 
     socket.on("disconnect", () => {
       this.status.setText("Déconnecté, reconnexion...");
       this.clearArena();
     });
 
-    socket.on("connect_error", () => this.status.setText("Impossible de joindre le serveur"));
+    socket.on("connect_error", (err: Error) => {
+      if (err?.message?.startsWith("AUTH_")) {
+        this.status.setText("Connectez-vous pour jouer");
+      } else {
+        this.status.setText("Impossible de joindre le serveur");
+      }
+    });
     
     // Game events
     socket.on("state", (state: State) => this.applyState(state));
@@ -93,8 +115,10 @@ export class GameScene extends Phaser.Scene {
     for (const [id, {x, y, hp}] of Object.entries(state)) {
       let player = this.playersById.get(id);
       if (!player) {
-        const color = id === this.myPlayerId ? 0x4ade80 : 0xf87171;
-        player = new Player(this, x, y, color);
+        const isSelf = id === this.myPlayerId;
+        const color = isSelf ? 0x4ade80 : 0xf87171;
+        const label = isSelf ? i18n.t("play.me") : (this.namesById.get(id) ?? id);
+        player = new Player(this, x, y, color, label, isSelf);
         this.playersById.set(id, player);
       }
       player.update(x, y, hp);
@@ -116,6 +140,7 @@ export class GameScene extends Phaser.Scene {
       player.destroy();
     }
     this.playersById.clear();
+    this.namesById.clear();
     this.updatePlayerCount();
   }
 
