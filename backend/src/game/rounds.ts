@@ -29,6 +29,7 @@ export function startNextRound(match: MatchState): void {
         f.spellRequest = { startSlot: null, release: false, cancel: false };
         i++;
     }
+    match.entities = [];
 }
 
 export function endRound(match: MatchState): RoundEndEvent {
