@@ -1,13 +1,15 @@
 import { PLAYER_HALF } from "../../shared/constants.js";
 import { clampToArena } from "../arena.js";
-import type { MatchState, Vec2 } from "../types.js";
+import { applyDamages } from "../combat.js";
+import { spawnEntity } from "./entities.js";
+import type { DamageEvent, MatchState, Vec2 } from "../types.js";
 import type { Effect, EffectContext, TickOutput } from "./types.js";
 
 export function emptyOutput(): TickOutput {
-    return { teleports: [], casts: [] };
+    return { damages: [], teleports: [], spawns: [], casts: [], cancels: [] };
 }
 
-function assertNever(value: never): never {
+export function assertNever(value: never): never {
     throw new Error("Unknown effect: " + JSON.stringify(value));
 }
 
@@ -25,13 +27,41 @@ export function runEffects(effects: Effect[], ctx: EffectContext, out: TickOutpu
                 out.teleports.push({ fighterId: ctx.ownerId, x: arrival.x, y: arrival.y });
                 break;
             }
+            case "damage": {
+                // "caster" hurts the owner; "target" needs someone who was touched, else it does nothing.
+                const targetId = e.to === "caster" ? ctx.ownerId : ctx.targetId;
+                if (targetId === null)
+                    break;
+                out.damages.push({ attackerId: ctx.ownerId, targetId: targetId, amount: e.amount, source: "spell", spellId: ctx.spellId });
+                break;
+            }
+            case "spawn": {
+                let arrival: Vec2;
+                if (e.at === "here")
+                    arrival = ctx;
+                else
+                    arrival = aimPoint(ctx);
+                out.spawns.push({
+                    def: e.entity,
+                    ownerId: ctx.ownerId,
+                    spellId: ctx.spellId,
+                    x: arrival.x,
+                    y: arrival.y,
+                    dirX: ctx.dirX,
+                    dirY: ctx.dirY,
+                    range: ctx.range,
+                });
+                break;
+            }
             default:
-                assertNever(e.type);
+                assertNever(e);
         }
     }
 }
 
-export function applyOutput(match: MatchState, out: TickOutput): void {
+// Writes the tick: damages first, then teleports. Returns the damages actually dealt.
+export function applyOutput(match: MatchState, out: TickOutput): DamageEvent[] {
+    const hits = applyDamages(match.fighters, out.damages);
     for (const t of out.teleports) {
         const fighter = match.fighters.get(t.fighterId);
         if (fighter && fighter.alive) {
@@ -39,4 +69,8 @@ export function applyOutput(match: MatchState, out: TickOutput): void {
             fighter.y = t.y;
         }
     }
+    for (const s of out.spawns) {
+        spawnEntity(match, s);
+    }
+    return hits;
 }

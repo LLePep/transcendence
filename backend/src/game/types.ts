@@ -1,5 +1,5 @@
 import type { EntityState, MoveInputLike} from "../shared/movement.js";
-import type { CastEvent, ChannelState, SpellRequest } from "./spells/types.js";
+import type { ArenaEntity, CancelEvent, CastEvent, ChannelState, DamageSource, Shape, SpellRequest } from "./spells/types.js";
 export interface Vec2 { x:number, y:number }
 
 export interface Fighter extends EntityState {
@@ -37,6 +37,8 @@ export interface MatchState {
     elapsedTicks: number;
     roundsToWin: number;
     maxRounds: number;
+    entities: ArenaEntity[];
+    nextEntityId: number;
 }
 
 export interface HitEvent {
@@ -49,6 +51,8 @@ export interface DamageEvent {
     targetId:string;
     damage:number;
     hp:number;
+    source: DamageSource;
+    spellId?: string;
 }
 
 export interface EliminationEvent {
@@ -92,6 +96,58 @@ export interface TickEvents {
     roundEnd: RoundEndEvent | null;
     result: MatchResult | null;
     casts: CastEvent[];
+    roundStart: RoundStartEvent | null;
+    attacks: AttackEvent[];
+    cancels: CancelEvent[];
+}
+
+// "round:start": a new round begins (round 2 and later; round 1 is announced by match:start).
+export interface RoundStartEvent {
+    round: number;
+    countdownTicks: number;
+}
+
+// "player:attack": a sword swing, sent whether it hits or not.
+export interface AttackEvent {
+    attackerId: string;
+}
+
+// "match:clock": where the match stands, sent first at every tick.
+export interface ClockSnapshot {
+    phase: MatchPhase;
+    round: number;
+    countdownLeft: number;
+    tick: number;
+}
+
+// What does not change during a match, sent once in match:start and match:resume (for the bot).
+export interface MatchInfo {
+    arena: { width: number; height: number };
+    rules: {
+        tickRate: number;
+        playerHalf: number;
+        playerSpeed: number;
+        maxHp: number;
+        hitOffset: number;
+        hitRadius: number;
+        attackDamage: number;
+        attackCooldownTicks: number;
+        roundDurationTicks: number;
+        channelMoveScale: number;
+    };
+    spells: SpellInfo[];
+}
+
+// One spell of the player's loadout, as the bot sees it.
+export interface SpellInfo {
+    slot: number;
+    id: string;
+    cooldownTicks: number;
+    cancelCooldownTicks: number;
+    minRange: number;
+    maxRange: number;
+    fullTicks: number;
+    maxTicks: number;
 }
 
 export interface PlayerSeat {
@@ -118,4 +174,26 @@ export interface StatePlayer {
     facingY: number;
     channel: StateChannel | null;
     cooldowns: number[];
+    // Velocity in px/s (0 on an axis blocked by a wall), and ticks left before the sword can strike again.
+    vx: number;
+    vy: number;
+    attackCooldown: number;
+}
+
+// One entity as the screen sees it, in the "entities" event.
+export interface StateEntity {
+    id: number;
+    visual: string;
+    x: number;
+    y: number;
+    shape: Shape;
+    dirX: number;
+    dirY: number;
+    ownerId: string;
+}
+
+// The "entities" event, sent to the room each tick right after "state".
+export interface EntitiesSnapshot {
+    tick: number;
+    list: StateEntity[];
 }
