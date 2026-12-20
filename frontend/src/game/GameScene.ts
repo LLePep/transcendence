@@ -6,13 +6,15 @@ import { socket } from "./network";
 import { LifeBar } from "./LifeBar";
 import { Player } from "./Player";
 import { Controls } from "./Controls";
-import type {HitMessage, State, MatchStartMessage} from "./protocol";
+import type { HitMessage, State, MatchStartMessage } from "./protocol";
 
 // Must match backend/src/shared/constants.ts
 // TODO: move shared/ to the repo root so front and back import the same constants
 export const ARENA_WIDTH = 800;
 export const ARENA_HEIGHT = 600;
 const TICK_RATE = 30;
+
+export type PlaySceneError = "auth" | "connection" | "cancelled" | null;
 
 export class GameScene extends Phaser.Scene {
   private playersById = new Map<string, Player>();
@@ -22,6 +24,10 @@ export class GameScene extends Phaser.Scene {
   private controls!: Controls;
   private myPlayerId: string | null = null;
   private lastInput = { moveX: 0, moveY: 0 };
+  private cleanupSocket: (() => void) | null = null;
+  private cancelCountdown: (() => void) | null = null;
+  private isTornDown = false;
+  private hasStartedMatch = false;
 
   constructor() {
     super("game");
@@ -36,71 +42,199 @@ export class GameScene extends Phaser.Scene {
 
   /** Builds the HUD, the controls and the server listeners, then connects. */
   create() {
-    this.status = this.add.text(10, 10, "Connexion...", { color: "#ffffff" });
+    const isDisposed = this.registry.get("isDisposed") as (() => boolean) | undefined;
+    if (isDisposed?.()) {
+      this.isTornDown = true;
+      return;
+    }
+
+    this.isTornDown = false;
+    this.hasStartedMatch = false;
+    this.myPlayerId = null;
+    this.lastInput = { moveX: 0, moveY: 0 };
+
+    this.status = this.add.text(10, 10, i18n.t("play.hud.connecting"), { color: "#ffffff" }).setDepth(20);
 
     createAnimations(this);
 
     this.controls = new Controls(this);
 
-    this.playerCountText = this.add.text(10, 30, "Number of players: 0",  { color: "#ffffff" });
+    this.playerCountText = this.add
+      .text(10, 30, i18n.t("play.hud.playersCount", { count: 0 }), { color: "#ffffff" })
+      .setDepth(20);
+
+    this.registry.set("teardownScene", () => this.teardown());
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.teardown());
+    this.events.once(Phaser.Scenes.Events.DESTROY, () => this.teardown());
 
     this.listenToServer();
 
-    socket.connect();
+    if (!socket.connected) {
+      socket.connect();
+    }
+  }
+
+  private setSceneError(error: PlaySceneError) {
+    const onSceneError = this.registry.get("onSceneError") as ((err: PlaySceneError) => void) | undefined;
+    onSceneError?.(error);
+  }
+
+  private stopCountdown() {
+    this.cancelCountdown?.();
+    this.cancelCountdown = null;
   }
 
   /** Registers the reactions to the events sent by the server. */
   private listenToServer() {
+    this.cleanupSocket?.();
+
     const mode = this.registry.get("mode");
     const difficulty = this.registry.get("difficulty");
+    const isDisposed = this.registry.get("isDisposed") as (() => boolean) | undefined;
+    let activeMode: "online" | "ai" = mode === "ai" ? "ai" : "online";
 
-    socket.on("connect", () => {
-      this.status.setText(`Connecté : ${socket.id}`);
-      if (mode === "ai") {
+    const isAlive = () => !this.isTornDown && !isDisposed?.() && this.scene.isActive();
+
+    const onConnect = () => {
+      if (!isAlive()) return;
+      this.setSceneError(null);
+      this.status.setText(i18n.t("play.hud.connected", { id: socket.id }));
+      if (activeMode === "ai") {
         socket.emit("queue:join_bot", { difficulty });
       } else {
         socket.emit("queue:join");
       }
-    });
+    };
 
-    socket.on("queue:joined", () =>
+    const onQueueJoined = () => {
+      if (!isAlive()) return;
       this.status.setText(
-        mode === "ai" ? "Lancement du match contre l'IA..." : "En attente d'un adversaire..."
-      )
-    );
+        i18n.t(activeMode === "ai" ? "play.hud.startingAi" : "play.hud.waitingOpponent")
+      );
+    };
 
     const syncMatchStart = (start: MatchStartMessage) => {
+      if (!isAlive()) return;
+      this.hasStartedMatch = true;
+      this.setSceneError(null);
+      if (start.gameMode === "ARENA" || start.gameMode === "AI") {
+        activeMode = start.gameMode === "AI" ? "ai" : "online";
+        const onModeSync = this.registry.get("onModeSync") as ((syncedMode: "online" | "ai") => void) | undefined;
+        onModeSync?.(activeMode);
+      }
       this.myPlayerId = start.you;
       this.namesById.clear();
       for (const p of start.players ?? []) {
         this.namesById.set(p.id, p.username);
       }
-      this.status.setText("Match trouvé !");
+      this.status.setText(i18n.t("play.hud.matchFound"));
+      this.stopCountdown();
       if (start.countdownTicks > 0) {
-        showCountdown(this, Math.round(start.countdownTicks / TICK_RATE));
+        this.cancelCountdown = showCountdown(this, Math.round(start.countdownTicks / TICK_RATE));
       }
     };
 
+    const onDisconnect = () => {
+      if (!isAlive()) return;
+      this.stopCountdown();
+      this.clearArena();
+      if (activeMode === "ai" && this.hasStartedMatch) {
+        // AI matches have no server-side reconnect grace; stop auto-reconnect from starting a new match.
+        socket.disconnect();
+        this.status.setText(i18n.t("play.hud.matchCancelled"));
+        this.setSceneError("cancelled");
+        return;
+      }
+      this.status.setText(i18n.t("play.hud.disconnected"));
+    };
+
+    const onMatchCancelled = (payload?: { reason?: string }) => {
+      if (!isAlive()) return;
+      this.stopCountdown();
+      this.clearArena();
+      this.setSceneError("cancelled");
+      if (payload?.reason === "bot_timeout" || payload?.reason === "bot_unavailable") {
+        this.status.setText(i18n.t("play.hud.botUnavailable"));
+      } else {
+        this.status.setText(i18n.t("play.hud.matchCancelled"));
+      }
+    };
+
+    const onQueueError = (payload?: { code?: string }) => {
+      if (!isAlive()) return;
+      this.stopCountdown();
+      this.clearArena();
+      this.setSceneError("cancelled");
+      if (payload?.code === "already_in_game") {
+        this.status.setText(i18n.t("play.hud.alreadyInGame"));
+      } else {
+        this.status.setText(i18n.t("play.hud.serverError"));
+      }
+    };
+
+    const onConnectError = (err: Error) => {
+      if (!isAlive()) return;
+      this.stopCountdown();
+      if (err?.message?.startsWith("AUTH_")) {
+        socket.disconnect();
+        this.setSceneError("auth");
+        this.status.setText(i18n.t("play.hud.authRequired"));
+      } else {
+        this.setSceneError("connection");
+        this.status.setText(i18n.t("play.hud.serverError"));
+      }
+    };
+
+    const onState = (state: State) => {
+      if (!isAlive()) return;
+      this.applyState(state);
+    };
+
+    const onHit = (hit: HitMessage) => {
+      if (!isAlive()) return;
+      this.onHit(hit);
+    };
+
+    socket.on("connect", onConnect);
+    socket.on("queue:joined", onQueueJoined);
     socket.on("match:start", syncMatchStart);
     socket.on("match:resume", syncMatchStart);
+    socket.on("disconnect", onDisconnect);
+    socket.on("match:cancelled", onMatchCancelled);
+    socket.on("queue:error", onQueueError);
+    socket.on("connect_error", onConnectError);
+    socket.on("state", onState);
+    socket.on("player:hit", onHit);
 
-    socket.on("disconnect", () => {
-      this.status.setText("Déconnecté, reconnexion...");
-      this.clearArena();
-    });
+    this.cleanupSocket = () => {
+      socket.off("connect", onConnect);
+      socket.off("queue:joined", onQueueJoined);
+      socket.off("match:start", syncMatchStart);
+      socket.off("match:resume", syncMatchStart);
+      socket.off("disconnect", onDisconnect);
+      socket.off("match:cancelled", onMatchCancelled);
+      socket.off("queue:error", onQueueError);
+      socket.off("connect_error", onConnectError);
+      socket.off("state", onState);
+      socket.off("player:hit", onHit);
+    };
 
-    socket.on("connect_error", (err: Error) => {
-      if (err?.message?.startsWith("AUTH_")) {
-        this.status.setText("Connectez-vous pour jouer");
-      } else {
-        this.status.setText("Impossible de joindre le serveur");
-      }
-    });
-    
-    // Game events
-    socket.on("state", (state: State) => this.applyState(state));
-  
-    socket.on("player:hit", (hit: HitMessage) => this.onHit(hit));
+    if (socket.connected) {
+      onConnect();
+    }
+  }
+
+  /** Removes all Socket.IO listeners, countdown timers, and arena objects on shutdown/destroy. */
+  private teardown() {
+    if (this.isTornDown) return;
+    this.isTornDown = true;
+    this.hasStartedMatch = false;
+    this.stopCountdown();
+    this.cleanupSocket?.();
+    this.cleanupSocket = null;
+    this.clearArena();
+    this.myPlayerId = null;
+    this.lastInput = { moveX: 0, moveY: 0 };
   }
 
   /** Syncs with the server: removes players who left, creates new ones, moves everyone. */
@@ -112,7 +246,7 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
-    for (const [id, {x, y, hp}] of Object.entries(state)) {
+    for (const [id, { x, y, hp }] of Object.entries(state)) {
       let player = this.playersById.get(id);
       if (!player) {
         const isSelf = id === this.myPlayerId;
@@ -134,7 +268,7 @@ export class GameScene extends Phaser.Scene {
     this.playersById.get(hit.targetId)?.playHit();
   }
 
-  /** Removes every player from the screen (on disconnect). */
+  /** Removes every player from the screen (on disconnect or teardown). */
   private clearArena() {
     for (const player of this.playersById.values()) {
       player.destroy();
@@ -145,11 +279,13 @@ export class GameScene extends Phaser.Scene {
   }
 
   private updatePlayerCount() {
-    this.playerCountText.setText(`Number of players: ${this.playersById.size}`);
+    if (this.isTornDown || !this.playerCountText?.scene) return;
+    this.playerCountText.setText(i18n.t("play.hud.playersCount", { count: this.playersById.size }));
   }
 
   /** Called every frame: sends the attack, and the movement only when it changes. */
   update() {
+    if (this.isTornDown) return;
     if (this.controls.attackPressed()) {
       socket.emit("attack");
       if (this.myPlayerId)
