@@ -20,6 +20,7 @@ export class GameScene extends Phaser.Scene {
   private controls!: Controls;
   private myPlayerId: string | null = null;
   private lastInput = { moveX: 0, moveY: 0 };
+  private lastAim = { x: -1, y: -1 };
 
   constructor() {
     super("game");
@@ -59,6 +60,7 @@ export class GameScene extends Phaser.Scene {
     socket.on("match:start", (start: MatchStartMessage) => {
       this.myPlayerId = start.you;
       this.status.setText("Match trouvé !");
+      this.lastAim = { x: -1, y: -1 };
       showCountdown(this, Math.round(start.countdownTicks / TICK_RATE));
     });
 
@@ -128,6 +130,11 @@ export class GameScene extends Phaser.Scene {
     if (input.moveX !== this.lastInput.moveX || input.moveY !== this.lastInput.moveY) {
       this.lastInput = input;
       socket.emit("input", input);
+    }
+    const aim = this.controls.readAim();
+    if (aim.x !== this.lastAim.x || aim.y !== this.lastAim.y) {
+      this.lastAim = aim;
+      socket.emit("aim", aim);
     }
   }
 }

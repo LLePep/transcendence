@@ -33,8 +33,8 @@ export class Player {
         const isBusy = this.sprite.anims.isPlaying && (currentAnimation === "attack" || currentAnimation === "hit");
         if (!isBusy)
             this.sprite.play(isMoving ? "walk": "idle", true);
-        if (facingX !== 0)
-            this.sprite.setFlipX(facingX < 0);
+        if (dx !== 0)
+            this.sprite.setFlipX(dx < 0);
         this.sprite.setPosition(x, y);
         this.lifeBar.draw(x, y, hp);
         this.weapon.setPosition(x + facingX * WEAPON_DISTANCE, y + facingY * WEAPON_DISTANCE);
