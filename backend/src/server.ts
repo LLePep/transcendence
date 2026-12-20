@@ -26,8 +26,15 @@ const io = new Server(httpServer, {
 initPresence(io);
 
 // Main "/" namespace: JWT authentication (plus one-time internal bot tokens) + authoritative MatchManager
-const manager = new MatchManager(io, (result) =>
-  finishMatchRoom(result, (userId) => manager.isBusy(userId))
+const manager = new MatchManager(
+  io,
+  (result) => finishMatchRoom(result, (userId) => manager.isBusy(userId)),
+  (socket) => {
+    const user = getSocketUser(socket);
+    if (user && !manager.isBusy(user.userId)) {
+      void updatePlayerStatus(user.userId, 'ONLINE');
+    }
+  }
 );
 io.use((socket, next) =>
   socketAuthMiddleware(socket, next, (token) => manager.hasPendingBotToken(token))
@@ -36,10 +43,14 @@ io.use((socket, next) =>
 io.on('connection', (socket) => {
   const user = getSocketUser(socket);
   let matchBeforeDisconnect: ReturnType<typeof manager.matchOf>;
+  let matchBeforeLeave: ReturnType<typeof manager.matchOf>;
 
-  // Capture match before MatchManager.handleDisconnect clears a cancelled pre-game match
+  // Capture match before MatchManager clears a cancelled pre-game match
   socket.on('disconnect', () => {
     matchBeforeDisconnect = manager.matchOf(socket.id);
+  });
+  socket.on('match:leave', () => {
+    matchBeforeLeave = manager.matchOf(socket.id);
   });
 
   registerGameHandlers(socket, manager);
@@ -48,22 +59,44 @@ io.on('connection', (socket) => {
   }
   console.log(`[Socket.IO] ${user?.username ?? socket.id} connected`);
 
+  const restoreCancelledMatchStatuses = (
+    match: ReturnType<typeof manager.matchOf>,
+    leavingUser: typeof user
+  ) => {
+    if (
+      match &&
+      match.round === 1 &&
+      (match.phase === 'waiting' || match.phase === 'countdown')
+    ) {
+      for (const fighter of match.fighters.values()) {
+        if (fighter.userId && !manager.isBusy(fighter.userId)) {
+          void updatePlayerStatus(fighter.userId, 'ONLINE');
+        }
+      }
+    } else if (leavingUser && !manager.isBusy(leavingUser.userId)) {
+      void updatePlayerStatus(leavingUser.userId, 'ONLINE');
+    }
+  };
+
   socket.on('queue:join', () => {
     if (!user) return;
     const match = manager.matchOf(socket.id);
-    if (!match) {
-      void updatePlayerStatus(user.userId, 'IN_LOBBY');
+    if (match) {
+      for (const fighter of match.fighters.values()) {
+        if (fighter.userId) {
+          void updatePlayerStatus(fighter.userId, 'IN_GAME');
+        }
+      }
       return;
     }
-    for (const fighter of match.fighters.values()) {
-      if (fighter.userId) {
-        void updatePlayerStatus(fighter.userId, 'IN_GAME');
-      }
+    if (manager.isInQueue(socket.id)) {
+      void updatePlayerStatus(user.userId, 'IN_LOBBY');
     }
   });
 
   socket.on('queue:join_bot', () => {
-    if (user && !manager.matchOf(socket.id)) {
+    if (!user) return;
+    if (!manager.matchOf(socket.id) && manager.hasPendingBot(socket.id)) {
       void updatePlayerStatus(user.userId, 'IN_LOBBY');
     }
   });
@@ -84,20 +117,16 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('disconnect', (reason) => {
-    if (
-      matchBeforeDisconnect &&
-      matchBeforeDisconnect.round === 1 &&
-      (matchBeforeDisconnect.phase === 'waiting' || matchBeforeDisconnect.phase === 'countdown')
-    ) {
-      for (const fighter of matchBeforeDisconnect.fighters.values()) {
-        if (fighter.userId && !manager.isBusy(fighter.userId)) {
-          void updatePlayerStatus(fighter.userId, 'ONLINE');
-        }
-      }
-    } else if (user && !manager.isBusy(user.userId)) {
-      void updatePlayerStatus(user.userId, 'ONLINE');
+  socket.on('match:leave', (...args: unknown[]) => {
+    restoreCancelledMatchStatuses(matchBeforeLeave, user);
+    const ack = args[args.length - 1];
+    if (typeof ack === 'function') {
+      ack();
     }
+  });
+
+  socket.on('disconnect', (reason) => {
+    restoreCancelledMatchStatuses(matchBeforeDisconnect, user);
     console.log(`[Socket.IO] ${user?.username ?? socket.id} disconnected (${reason})`);
   });
 });
