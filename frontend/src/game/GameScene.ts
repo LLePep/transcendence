@@ -84,14 +84,14 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
-    for (const [id, {x, y, hp}] of Object.entries(state)) {
+    for (const [id, {x, y, hp, facingX, facingY}] of Object.entries(state)) {
       let player = this.playersById.get(id);
       if (!player) {
         const color = id === this.myPlayerId ? 0x4ade80 : 0xf87171;
         player = new Player(this, x, y, color);
         this.playersById.set(id, player);
       }
-      player.update(x, y, hp);
+      player.update(x, y, hp, facingX, facingY);
     }
     this.updatePlayerCount();
   }
