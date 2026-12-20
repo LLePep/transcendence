@@ -20,6 +20,7 @@ export interface BotClientOptions {
   botName?: string;
   brain?: BotBrain;
   logIntervalMs?: number;
+  onFail?: () => void;
 }
 
 export class BotClient {
@@ -32,6 +33,7 @@ export class BotClient {
   private readonly logIntervalMs: number;
   private readonly botName: string;
   private closed = false;
+  private matchStarted = false;
 
   constructor(private options: BotClientOptions) {
     this.botName = options.botName ?? "Bot";
@@ -63,10 +65,15 @@ export class BotClient {
 
     this.socket.on("connect_error", (err) => {
       this.log(`Connection error: ${err.message}`);
+      const shouldNotifyFail = !this.closed && !this.matchStarted;
       this.disconnect();
+      if (shouldNotifyFail) {
+        this.options.onFail?.();
+      }
     });
 
     this.socket.on("match:start", (payload: MatchStartPayload) => {
+      this.matchStarted = true;
       this.world.onMatchStart(payload);
       this.lastSentInput = { moveX: 0, moveY: 0 };
       this.log(
@@ -76,6 +83,7 @@ export class BotClient {
     });
 
     this.socket.on("match:resume", (payload: MatchStartPayload) => {
+      this.matchStarted = true;
       this.world.onMatchStart(payload);
       this.startLoop();
     });
@@ -141,7 +149,11 @@ export class BotClient {
     });
 
     this.socket.on("disconnect", () => {
-      this.stopLoop();
+      const shouldNotifyFail = !this.closed && !this.matchStarted;
+      this.disconnect();
+      if (shouldNotifyFail) {
+        this.options.onFail?.();
+      }
     });
   }
 
@@ -176,13 +188,18 @@ export class BotClient {
 
   private step(): void {
     if (this.closed || !this.socket.connected) return;
-    const decision = this.brain.decide(this.world, Date.now());
-    if (
-      decision.moveX !== this.lastSentInput.moveX ||
-      decision.moveY !== this.lastSentInput.moveY
-    ) {
-      this.lastSentInput = decision;
-      this.sendInput(decision.moveX, decision.moveY);
+    try {
+      const decision = this.brain.decide(this.world, Date.now());
+      if (
+        decision.moveX !== this.lastSentInput.moveX ||
+        decision.moveY !== this.lastSentInput.moveY
+      ) {
+        this.lastSentInput = decision;
+        this.sendInput(decision.moveX, decision.moveY);
+      }
+    } catch (error) {
+      console.error(`[Bot:${this.botName}] Brain error:`, error);
+      this.disconnect();
     }
   }
 

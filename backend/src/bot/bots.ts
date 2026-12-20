@@ -18,19 +18,50 @@ export function sanitizeBotDifficulty(value: unknown): BotDifficulty {
   return "beginner";
 }
 
+interface PatrolState {
+  direction: -1 | 1 | null;
+  lastSwitchMs: number;
+  pausedUntilMs: number;
+}
+
+function createPatrolState(): PatrolState {
+  return { direction: null, lastSwitchMs: 0, pausedUntilMs: 0 };
+}
+
+function resetPatrolState(state: PatrolState): void {
+  state.direction = null;
+  state.lastSwitchMs = 0;
+  state.pausedUntilMs = 0;
+}
+
 function patrolHorizontal(
   world: BotWorldState,
   nowMs: number,
-  state: { direction: -1 | 1; lastSwitchMs: number; pausedUntilMs: number },
+  state: PatrolState,
   switchIntervalMs: number,
   wallMargin: number,
   pauseMs: number
 ): -1 | 0 | 1 {
   const self = world.getSelf();
-  if (!self) return 0;
-
-  if (pauseMs > 0 && nowMs < state.pausedUntilMs) {
+  if (!self || !self.alive || world.phase !== "playing") {
+    resetPatrolState(state);
     return 0;
+  }
+
+  // Initialize lazily on the first playing tick, heading away from the nearest side wall.
+  if (state.direction === null) {
+    state.direction = self.x > world.arena.width / 2 ? -1 : 1;
+    state.lastSwitchMs = nowMs;
+    return state.direction;
+  }
+
+  if (state.pausedUntilMs > 0) {
+    if (nowMs < state.pausedUntilMs) {
+      return 0;
+    }
+    // Count the next patrol leg from when movement resumes after the turn pause.
+    state.pausedUntilMs = 0;
+    state.lastSwitchMs = nowMs;
   }
 
   let switched = false;
@@ -57,57 +88,45 @@ function patrolHorizontal(
 }
 
 /**
- * Beginner bot: slow left/right patrol with short pauses at turns.
+ * Beginner bot (NOVA): slow left/right patrol with short pauses at turns.
  */
 export class BeginnerBot implements BotBrain {
-  private patrol = { direction: -1 as -1 | 1, lastSwitchMs: 0, pausedUntilMs: 0 };
+  private patrol = createPatrolState();
 
   decide(world: BotWorldState, nowMs: number): BotMoveDecision {
-    const self = world.getSelf();
-    if (!self || !self.alive || world.phase !== "playing") {
-      return { moveX: 0, moveY: 0 };
-    }
-    const moveX = patrolHorizontal(world, nowMs, this.patrol, 1300, 100, 250);
+    const moveX = patrolHorizontal(world, nowMs, this.patrol, 1300, 55, 250);
     return { moveX, moveY: 0 };
   }
 }
 
 /**
- * Intermediate bot: continuous left/right patrol without pauses.
+ * Intermediate bot (ORION): continuous left/right patrol without pauses.
  */
 export class IntermediateBot implements BotBrain {
-  private patrol = { direction: -1 as -1 | 1, lastSwitchMs: 0, pausedUntilMs: 0 };
+  private patrol = createPatrolState();
 
   decide(world: BotWorldState, nowMs: number): BotMoveDecision {
-    const self = world.getSelf();
-    if (!self || !self.alive || world.phase !== "playing") {
-      return { moveX: 0, moveY: 0 };
-    }
-    const moveX = patrolHorizontal(world, nowMs, this.patrol, 950, 80, 0);
+    const moveX = patrolHorizontal(world, nowMs, this.patrol, 950, 50, 0);
     return { moveX, moveY: 0 };
   }
 }
 
 /**
- * Expert bot: fast left/right strafing adapted to wall proximity.
+ * Expert bot (ATLAS): fast left/right strafing adapted to wall proximity.
  */
 export class ExpertBot implements BotBrain {
-  private patrol = { direction: -1 as -1 | 1, lastSwitchMs: 0, pausedUntilMs: 0 };
+  private patrol = createPatrolState();
 
   decide(world: BotWorldState, nowMs: number): BotMoveDecision {
-    const self = world.getSelf();
-    if (!self || !self.alive || world.phase !== "playing") {
-      return { moveX: 0, moveY: 0 };
-    }
-    const moveX = patrolHorizontal(world, nowMs, this.patrol, 650, 60, 0);
+    const moveX = patrolHorizontal(world, nowMs, this.patrol, 650, 45, 0);
     return { moveX, moveY: 0 };
   }
 }
 
 const BOT_LABELS: Record<BotDifficulty, string> = {
-  beginner: "NOVA",
-  intermediate: "ORION",
-  expert: "ATLAS",
+  beginner: "Nova",
+  intermediate: "Orion",
+  expert: "Atlas",
 };
 
 export function createBotBrain(difficulty: BotDifficulty): { brain: BotBrain; botName: string } {
