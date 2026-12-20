@@ -3,13 +3,17 @@ import { LifeBar } from "./LifeBar";
 
 const TEXTURE_PLAYER = "stickman"
 const TEXTURE_WEAPON = "sword"
+const TEXTURE_SLASH = "slash"
 const WEAPON_DISTANCE = 24;
 const FRAME_SIZE = 42;
+const SWING_ANGLE = 1;
 
 export class Player {
     private sprite: Phaser.GameObjects.Sprite;
     private lifeBar: LifeBar;
     private weapon: Phaser.GameObjects.Image;
+    private aimAngle = 0;
+    private swingAngle = 0;
 
     static preload(scene: Phaser.Scene) {
         scene.load.image(TEXTURE_WEAPON, "/assets/weapon/sword.png");
@@ -17,6 +21,7 @@ export class Player {
             frameWidth: FRAME_SIZE,
             frameHeight: FRAME_SIZE,
         });
+        scene.load.spritesheet(TEXTURE_SLASH, "/assets/weapon/slash.png", {frameWidth: 32, frameHeight: 32});
     }
 
     constructor(scene: Phaser.Scene, x: number, y: number, color: number) {
@@ -38,12 +43,29 @@ export class Player {
         this.sprite.setPosition(x, y);
         this.lifeBar.draw(x, y, hp);
         this.weapon.setPosition(x + facingX * WEAPON_DISTANCE, y + facingY * WEAPON_DISTANCE);
-        this.weapon.setRotation(Math.atan2(facingY, facingX));
+        this.aimAngle = Math.atan2(facingY, facingX);
+        this.weapon.setRotation(this.aimAngle + this.swingAngle);
         this.weapon.setFlipY(facingX < 0);
     }
 
     playAttack() {
         this.sprite.play("attack");
+        const scene = this.weapon.scene;
+
+        scene.tweens.add({
+            targets: this,
+            swingAngle: {from: -SWING_ANGLE, to:SWING_ANGLE},
+            duration: 150,
+            ease: "Sine.easeOut",
+            onUpdate: () => this.weapon.setRotation(this.aimAngle + this.swingAngle),
+            onComplete: () => {
+                this.swingAngle = 0;
+                this.weapon.setRotation(this.aimAngle);
+            },
+        });
+
+        const slash = scene.add.sprite(this.weapon.x, this.weapon.y, TEXTURE_SLASH).setRotation(this.aimAngle).play("slash");
+        slash.once("animationcomplete", () => slash.destroy());
     }
 
     playHit() {
@@ -51,6 +73,7 @@ export class Player {
     }
 
     destroy() {
+        this.weapon.scene.tweens.killTweensOf(this);
         this.lifeBar.destroy();
         this.sprite.destroy();
         this.weapon.destroy();
