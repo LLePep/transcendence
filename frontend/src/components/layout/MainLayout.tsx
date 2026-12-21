@@ -2,6 +2,7 @@ import type { FC } from 'react';
 import { Outlet } from 'react-router-dom';
 import { Navbar } from './Navbar';
 import { Footer } from './Footer';
+import { InviteToast } from '../chat/InviteToast';
 
 export const MainLayout: FC = () => {
   return (
@@ -11,6 +12,7 @@ export const MainLayout: FC = () => {
         <Outlet />
       </main>
       <Footer />
+      <InviteToast />
     </div>
   );
 };
