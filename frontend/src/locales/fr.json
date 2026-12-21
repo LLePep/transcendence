@@ -593,7 +593,7 @@
       "blocked": "Impossible : un blocage existe entre vous et ce joueur.",
       "already_blocked": "Ce joueur est déjà bloqué.",
       "not_blocked": "Ce joueur n'est pas bloqué.",
-      "offline": "Ce joueur n'est pas connecté au chat.",
+      "offline": "Ce joueur n'est pas connecté.",
       "invalid_payload": "Requête invalide.",
       "internal": "Une erreur est survenue, réessayez."
     },

@@ -1,6 +1,7 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import type {Socket} from 'socket.io-client';
 import {chatService} from '../services/chatService';
+import {presenceService} from '../services/presenceService';
 import type {ChatItem, ChatMessage, ChatNotice, ChatStatus, ChatUser} from '../types/chat';
 
 // activeUser : null means the global channel
@@ -111,15 +112,14 @@ export function useChat(token: string, myId: string) {
             }
         });
 
-        socket.on('chat:invite', (payload: { from: ChatUser }) => {
-            addNotice({kind: 'invite', from: payload.from});
-        });
-
         return () => {
             socket.disconnect();
             socketRef.current = null;
         };
-    }, [token, myId, loadHistory, loadConversations, openConversation, addNotice]);
+    }, [token, myId, loadHistory, loadConversations, openConversation]);
+
+    // invites come from the presence socket, which is open on every page
+    useEffect(() => presenceService.onChatInvite((from) => addNotice({kind: 'invite', from})), [addNotice]);
 
     async function send(text: string): Promise<boolean> {
         const socket = socketRef.current;

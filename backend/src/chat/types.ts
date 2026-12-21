@@ -5,7 +5,7 @@
 //
 // Server -> client:
 //   chat:message  (ChatMessageDto)
-//   chat:invite   ({ from: ChatUser })
+//   chat:invite   ({ from: ChatUser }) on the /presence namespace
 
 // Public info of a player
 export interface ChatUser {

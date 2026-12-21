@@ -122,6 +122,13 @@ export async function markUserOfflineImmediately(userId: string): Promise<void> 
 }
 
 /**
+ * True if the user has at least one tab open on the site.
+ */
+export function isUserOnline(userId: string): boolean {
+  return userSockets.has(userId);
+}
+
+/**
  * Emit a real-time event to a specific user's connected presence sockets.
  */
 export function emitToUser(userId: string, event: string, payload: unknown): void {

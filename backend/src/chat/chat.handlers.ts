@@ -10,7 +10,7 @@ import {
     saveMessage,
 } from '../services/chat.service.js';
 import {blockUser, getBlockedUserIds, isBlockedBetween, unblockUser} from '../services/block.service.js';
-import {emitToUser} from '../services/presence.service.js';
+import {emitToUser, isUserOnline} from '../services/presence.service.js';
 import {historyPayloadSchema, sendPayloadSchema} from './chat.schema.js';
 import {parseChatCommand} from './parseCommand.js';
 import {validateMessageText} from './validate.js';
@@ -64,7 +64,7 @@ export async function handleSend(chat: Namespace, userId: string, payload: unkno
         case 'unblock':
             return unblock(userId, command.target);
         case 'invite':
-            return invite(chat, userId, command.target);
+            return invite(userId, command.target);
         case 'profile':
             return showProfile(command.target);
     }
@@ -125,7 +125,7 @@ async function block(userId: string, username: string): Promise<SendResult> {
         return {ok: false, error: 'already_blocked'};
     }
 
-    // same events as POST /api/friends/block, so the friends pages update too
+    // same events as POST /api/friends/block so the friends pages update too
     emitToUser(target.id, 'notifications:refresh', {reason: 'blocked'});
     emitToUser(userId, 'notifications:refresh', {reason: 'blocked'});
 
@@ -151,7 +151,7 @@ async function unblock(userId: string, username: string): Promise<SendResult> {
 }
 
 // /invite <username>
-async function invite(chat: Namespace, userId: string, username: string): Promise<SendResult> {
+async function invite(userId: string, username: string): Promise<SendResult> {
     const target = await findTarget(userId, username);
     if (typeof target === 'string') {
         return {ok: false, error: target};
@@ -160,13 +160,13 @@ async function invite(chat: Namespace, userId: string, username: string): Promis
         return {ok: false, error: 'blocked'};
     }
 
-    const targetSockets = await chat.in(userRoom(target.id)).fetchSockets();
-    if (targetSockets.length === 0) {
+    if (!isUserOnline(target.id)) {
         return {ok: false, error: 'offline'};
     }
 
+    // sent on /presence because the target may not be on the chat page
     const sender = await findUserById(userId);
-    chat.to(userRoom(target.id)).emit('chat:invite', {from: sender});
+    emitToUser(target.id, 'chat:invite', {from: sender});
 
     return {ok: true, info: 'invite_sent', target: target.username};
 }
