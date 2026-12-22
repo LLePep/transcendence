@@ -9,3 +9,6 @@ export type HitMessage = {attackerId: string; targetId: string; damage: number; 
 
 /** Event "match:start": the match begins. */
 export type MatchStartMessage = {you: string; countdownTicks: number};
+
+/** Event "player:attack":  sent whether it hits or not.*/
+export type AttackMessage = {attackerId: string};

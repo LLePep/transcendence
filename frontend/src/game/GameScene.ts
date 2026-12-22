@@ -5,7 +5,7 @@ import { socket } from "./network";
 import { LifeBar } from "./LifeBar";
 import { Player } from "./Player";
 import { Controls } from "./Controls";
-import type {HitMessage, State, MatchStartMessage} from "./protocol";
+import type {HitMessage, State, MatchStartMessage, AttackMessage} from "./protocol";
 
 // Must match backend/src/shared/constants.ts
 // TODO: move shared/ to the repo root so front and back import the same constants
@@ -55,6 +55,11 @@ export class GameScene extends Phaser.Scene {
       socket.emit("queue:join");
     });
 
+    socket.on("player:attack", (attack: AttackMessage) => {
+      if (attack.attackerId !== this.myPlayerId)
+        this.playersById.get(attack.attackerId)?.playAttack();
+    });
+
     socket.on("queue:joined", () => this.status.setText("En attente d'un adversaire..."));
 
     socket.on("match:start", (start: MatchStartMessage) => {
@@ -100,9 +105,6 @@ export class GameScene extends Phaser.Scene {
 
   /** A hit landed. Our own attack was already played locally, so it is not replayed. */
   private onHit(hit: HitMessage) {
-    if (hit.attackerId !== this.myPlayerId) {
-      this.playersById.get(hit.attackerId)?.playAttack();
-    }
     this.playersById.get(hit.targetId)?.playHit();
   }
 
