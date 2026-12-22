@@ -36,7 +36,7 @@ import type {
 import { DEFAULT_LOADOUT, getSpell } from "./spells/catalog.js";
 import { aimPoint, applyOutput, emptyOutput } from "./spells/effects.js";
 import { castContext, processSpellRequests, tickSpellTimers } from "./spells/channel.js";
-import { effectiveInput } from "./spells/status.js";
+import { effectiveInput, tickStatuses } from "./spells/status.js";
 import { stepEntities } from "./spells/entities.js";
 
 export function createMatch(id: string, seats: PlayerSeat[]): MatchState {
@@ -73,6 +73,7 @@ export function createMatch(id: string, seats: PlayerSeat[]): MatchState {
             cooldownLeft: seat.loadout ? seat.loadout.map(() => 0) : DEFAULT_LOADOUT.map(() => 0),
             channel: null,
             spellRequest: { startSlot: null, release: false, cancel: false },
+            statuses: [],
         });
     }
     return {
@@ -176,6 +177,7 @@ export function snapshotState(match: MatchState): Record<string, StatePlayer> {
             vx: f.vx,
             vy: f.vy,
             attackCooldown: attackCooldownLeft(f, match.tick),
+            statuses: f.statuses.map((st) => st.def.kind === "speed" ? { kind: st.def.kind, left: st.left, factor: st.def.factor } : { kind: st.def.kind, left: st.left }),
         };
     }
     return out;
@@ -287,6 +289,7 @@ export function stepMatch(match: MatchState): TickEvents {
                 events.attacks.push({ attackerId: f.id });
         }
         stepEntities(match, out);
+        tickStatuses(match, out);
         events.hits = applyOutput(match, out);
         events.casts = out.casts;
         events.cancels = out.cancels;

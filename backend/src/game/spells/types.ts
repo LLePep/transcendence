@@ -20,7 +20,31 @@ export interface PendingDamage {
 export type Effect =
     | { type: "teleport" }
     | { type: "damage"; amount: number; to: "target" | "caster" }
-    | { type: "spawn"; entity: EntityDef; at: "here" | "aimPoint" };
+    | { type: "spawn"; entity: EntityDef; at: "here" | "aimPoint" }
+    | { type: "status"; status: StatusDef; to: "target" | "caster" };
+
+// A status put on a player. One of each kind at most: putting it again refreshes it.
+export type StatusDef =
+    | { kind: "dot"; damage: number; everyTicks: number; durationTicks: number }
+    // Speed: the move speed is multiplied by factor (below 1 slows, above 1 hastes).
+    | { kind: "speed"; factor: number; durationTicks: number };
+
+// A status living on a player: who put it, how long it still lasts, and its own clock.
+export interface ActiveStatus {
+    def: StatusDef;
+    ownerId: string;
+    spellId: string;
+    left: number;
+    age: number;
+}
+
+// A status to put when the tick is written (applyOutput).
+export interface StatusRequest {
+    targetId: string;
+    ownerId: string;
+    spellId: string;
+    def: StatusDef;
+}
 
 // The hitbox of an entity. Milestone 5 will add { kind: "rect", ... }.
 export type Shape = { kind: "circle"; radius: number };
@@ -116,6 +140,7 @@ export interface TickOutput {
     spawns: SpawnRequest[];
     casts: CastEvent[];
     cancels: CancelEvent[];
+    statuses: StatusRequest[];
 }
 
 // "spell:cancel": a charge ended without a cast, asked by the player ("cancel") or held too long ("overcharge").
