@@ -7,32 +7,85 @@ import { TICK_RATE } from './shared/constants.js';
 import { MatchManager } from './game/manager.js';
 import { registerGameHandlers } from './game/handlers.js';
 import { initPresence, resetAllUsersOffline } from './services/presence.service.js';
+import { socketAuthMiddleware, getSocketUser } from './realtime/socketAuth.js';
+import { finishMatchRoom, updatePlayerStatus } from './realtime/rooms.js';
 
 const PORT = Number(process.env.BACKEND_PORT || process.env.PORT) || 3000;
 
-// --- Express: REST API routes (/api/health, /api/auth, /api/users, /api/friends) ---
+// --- Express + Socket.IO on port 3000 ---
 const app = createApp();
-
-// Express and Socket.IO share the same HTTP server (port 3000)
 const httpServer = createServer(app);
 const io = new Server(httpServer, {
-  cors: {
-    origin: true,
-    credentials: true
-  },
+  cors: { origin: true, credentials: true },
   path: '/socket.io/',
   pingInterval: 15000,
   pingTimeout: 10000,
 });
 
+// /presence namespace for live ONLINE/OFFLINE status & friend notifications
 initPresence(io);
 
-// --- Game: queue, matches and the authoritative tick loop ---
-const manager = new MatchManager(io);
-io.on('connection', (socket) => registerGameHandlers(socket, manager));
+// Main "/" namespace: JWT authentication + authoritative MatchManager
+io.use(socketAuthMiddleware);
+const manager = new MatchManager(io, (result) =>
+  finishMatchRoom(result, (userId) => manager.isBusy(userId))
+);
+
+io.on('connection', (socket) => {
+  const user = getSocketUser(socket);
+  let matchBeforeDisconnect: ReturnType<typeof manager.matchOf>;
+
+  // Capture match before MatchManager.handleDisconnect clears a cancelled pre-game match
+  socket.on('disconnect', () => {
+    matchBeforeDisconnect = manager.matchOf(socket.id);
+  });
+
+  registerGameHandlers(socket, manager);
+  if (user && manager.matchOf(socket.id)) {
+    void updatePlayerStatus(user.userId, 'IN_GAME');
+  }
+  console.log(`[Socket.IO] ${user?.username ?? socket.id} connected`);
+
+  socket.on('queue:join', () => {
+    if (!user) return;
+    const match = manager.matchOf(socket.id);
+    if (!match) {
+      void updatePlayerStatus(user.userId, 'IN_LOBBY');
+      return;
+    }
+    for (const fighter of match.fighters.values()) {
+      if (fighter.userId) {
+        void updatePlayerStatus(fighter.userId, 'IN_GAME');
+      }
+    }
+  });
+
+  socket.on('queue:leave', () => {
+    if (user && !manager.isBusy(user.userId)) {
+      void updatePlayerStatus(user.userId, 'ONLINE');
+    }
+  });
+
+  socket.on('disconnect', (reason) => {
+    if (
+      matchBeforeDisconnect &&
+      matchBeforeDisconnect.round === 1 &&
+      (matchBeforeDisconnect.phase === 'waiting' || matchBeforeDisconnect.phase === 'countdown')
+    ) {
+      for (const fighter of matchBeforeDisconnect.fighters.values()) {
+        if (fighter.userId && !manager.isBusy(fighter.userId)) {
+          void updatePlayerStatus(fighter.userId, 'ONLINE');
+        }
+      }
+    } else if (user && !manager.isBusy(user.userId)) {
+      void updatePlayerStatus(user.userId, 'ONLINE');
+    }
+    console.log(`[Socket.IO] ${user?.username ?? socket.id} disconnected (${reason})`);
+  });
+});
 
 // --- Game Loop: TICK_RATE ticks per second ---
-setInterval(() => manager.tick(), 1000 / TICK_RATE);
+const gameLoop = setInterval(() => manager.tick(), 1000 / TICK_RATE);
 
 // --- Startup & Database Connection ---
 async function main() {
@@ -56,6 +109,7 @@ main();
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.on(signal, async () => {
     console.log(`[Server] ${signal} received, shutting down gracefully...`);
+    clearInterval(gameLoop);
     await resetAllUsersOffline();
     await prisma.$disconnect();
     io.close(() => process.exit(0));

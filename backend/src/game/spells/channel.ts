@@ -75,7 +75,7 @@ export function requestSpellCancel(match: MatchState, playerId: string): void {
     player.spellRequest.cancel = true;
 }
 
-export function tickSpellTimers(match: MatchState): void {
+export function tickSpellTimers(match: MatchState, out: TickOutput): void {
     for (const f of match.fighters.values()) {
         for (let s = 0; s < f.cooldownLeft.length; s++) {
             if (f.cooldownLeft[s] > 0)
@@ -86,6 +86,7 @@ export function tickSpellTimers(match: MatchState): void {
             const spell = getSpell(f.channel.spellId);
             if (f.channel.ticks > spell.charge.maxTicks) {
                 f.cooldownLeft[f.channel.slot] = spell.cancelCooldownTicks;
+                out.cancels.push({ playerId: f.id, spellId: spell.id, slot: f.channel.slot, reason: "overcharge" });
                 f.channel = null;
             }
         }
@@ -107,6 +108,7 @@ export function processSpellRequests(match: MatchState, out: TickOutput): void {
         if (f.channel && f.spellRequest.cancel){
             const spell = getSpell(f.channel.spellId);
             f.cooldownLeft[f.channel.slot] = spell.cancelCooldownTicks;
+            out.cancels.push({ playerId: f.id, spellId: spell.id, slot: f.channel.slot, reason: "cancel" });
             f.channel = null;
         }
         if (f.channel && f.spellRequest.release){
