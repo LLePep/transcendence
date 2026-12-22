@@ -154,6 +154,8 @@ export interface PlayerSeat {
     id: string;
     userId: string | null;
     username: string;
+    // The spells chosen with loadout:set; DEFAULT_LOADOUT when missing.
+    loadout?: string[];
 }
 
 export interface StateChannel {

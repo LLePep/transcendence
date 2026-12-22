@@ -69,8 +69,8 @@ export function createMatch(id: string, seats: PlayerSeat[]): MatchState {
             placement: null,
             forfeited: false,
             aim: null,
-            loadout: [...DEFAULT_LOADOUT],
-            cooldownLeft: DEFAULT_LOADOUT.map(() => 0),
+            loadout: seat.loadout ? [...seat.loadout] : [...DEFAULT_LOADOUT],
+            cooldownLeft: seat.loadout ? seat.loadout.map(() => 0) : DEFAULT_LOADOUT.map(() => 0),
             channel: null,
             spellRequest: { startSlot: null, release: false, cancel: false },
         });
