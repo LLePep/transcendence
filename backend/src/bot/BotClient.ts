@@ -28,6 +28,7 @@ export class BotClient {
   private world = new BotWorldState();
   private brain: BotBrain;
   private lastSentInput: BotMoveDecision = { moveX: 0, moveY: 0 };
+  private lastSentAim: { x: number; y: number } | null = null;
   private thinkTimer: NodeJS.Timeout | null = null;
   private lastLogMs = 0;
   private readonly logIntervalMs: number;
@@ -76,6 +77,7 @@ export class BotClient {
       this.matchStarted = true;
       this.world.onMatchStart(payload);
       this.lastSentInput = { moveX: 0, moveY: 0 };
+      this.lastSentAim = null;
       this.log(
         `Match ${payload.matchId} started (you=${payload.you}, players=${payload.players.map((p) => p.username).join(" vs ")}, spells=${this.world.spells.map((s) => s.id).join(",")})`
       );
@@ -95,6 +97,7 @@ export class BotClient {
     this.socket.on("round:start", (payload: RoundStartEvent) => {
       this.world.onRoundStart(payload);
       this.lastSentInput = { moveX: 0, moveY: 0 };
+      this.lastSentAim = null;
       this.log(`Round ${payload.round} starting (countdown=${payload.countdownTicks})`);
     });
 
@@ -194,8 +197,37 @@ export class BotClient {
         decision.moveX !== this.lastSentInput.moveX ||
         decision.moveY !== this.lastSentInput.moveY
       ) {
-        this.lastSentInput = decision;
+        this.lastSentInput = { moveX: decision.moveX, moveY: decision.moveY };
         this.sendInput(decision.moveX, decision.moveY);
+      }
+
+      if (decision.aim) {
+        const aimX = Math.round(decision.aim.x);
+        const aimY = Math.round(decision.aim.y);
+        if (
+          !this.lastSentAim ||
+          Math.abs(aimX - this.lastSentAim.x) > 1 ||
+          Math.abs(aimY - this.lastSentAim.y) > 1
+        ) {
+          this.lastSentAim = { x: aimX, y: aimY };
+          this.sendAim(aimX, aimY);
+        }
+      }
+
+      if (decision.spell) {
+        switch (decision.spell.type) {
+          case "start":
+            this.sendSpellStart(decision.spell.slot);
+            break;
+          case "release":
+            this.sendSpellRelease();
+            break;
+          case "cancel":
+            this.sendSpellCancel();
+            break;
+        }
+      } else if (decision.attack) {
+        this.sendAttack();
       }
     } catch (error) {
       console.error(`[Bot:${this.botName}] Brain error:`, error);

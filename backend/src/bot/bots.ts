@@ -1,4 +1,5 @@
-import type { BotWorldState } from "./WorldState.js";
+import type { SpellInfo, StateEntity } from "../game/types.js";
+import type { BotWorldState, ObservedPlayer } from "./WorldState.js";
 
 export type BotDifficulty = "beginner" | "intermediate" | "expert";
 
@@ -7,8 +8,19 @@ export interface BotMoveDecision {
   moveY: -1 | 0 | 1;
 }
 
+export type BotSpellAction =
+  | { type: "start"; slot: number }
+  | { type: "release" }
+  | { type: "cancel" };
+
+export interface BotDecision extends BotMoveDecision {
+  aim?: { x: number; y: number } | null;
+  attack?: boolean;
+  spell?: BotSpellAction | null;
+}
+
 export interface BotBrain {
-  decide(world: BotWorldState, nowMs: number): BotMoveDecision;
+  decide(world: BotWorldState, nowMs: number): BotDecision;
 }
 
 export function sanitizeBotDifficulty(value: unknown): BotDifficulty {
@@ -18,108 +30,389 @@ export function sanitizeBotDifficulty(value: unknown): BotDifficulty {
   return "beginner";
 }
 
-interface PatrolState {
-  direction: -1 | 1 | null;
-  lastSwitchMs: number;
-  pausedUntilMs: number;
+interface BotConfig {
+  reactionMs: number;
+  attackDelayMs: number;
+  leadFactor: number;
+  dodgeWeight: number;
+  strafeWeight: number;
+  preferredRange: number;
+  arrowChance: number;
+  useFireball: boolean;
+  useTeleport: boolean;
 }
 
-function createPatrolState(): PatrolState {
-  return { direction: null, lastSwitchMs: 0, pausedUntilMs: 0 };
+const DIFFICULTY_CONFIG: Record<BotDifficulty, BotConfig> = {
+  beginner: {
+    reactionMs: 380,
+    attackDelayMs: 1450,
+    leadFactor: 0,
+    dodgeWeight: 0.15,
+    strafeWeight: 0.15,
+    preferredRange: 54,
+    arrowChance: 0,
+    useFireball: false,
+    useTeleport: false,
+  },
+  intermediate: {
+    reactionMs: 140,
+    attackDelayMs: 750,
+    leadFactor: 0.45,
+    dodgeWeight: 0.75,
+    strafeWeight: 0.55,
+    preferredRange: 175,
+    arrowChance: 0.75,
+    useFireball: true,
+    useTeleport: false,
+  },
+  expert: {
+    reactionMs: 0,
+    attackDelayMs: 0,
+    leadFactor: 0.9,
+    dodgeWeight: 1.15,
+    strafeWeight: 0.85,
+    preferredRange: 195,
+    arrowChance: 1.0,
+    useFireball: true,
+    useTeleport: true,
+  },
+};
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
 }
 
-function resetPatrolState(state: PatrolState): void {
-  state.direction = null;
-  state.lastSwitchMs = 0;
-  state.pausedUntilMs = 0;
+function toAxis(value: number, threshold = 0.32): -1 | 0 | 1 {
+  if (value > threshold) return 1;
+  if (value < -threshold) return -1;
+  return 0;
 }
 
-function patrolHorizontal(
-  world: BotWorldState,
-  nowMs: number,
-  state: PatrolState,
-  switchIntervalMs: number,
-  wallMargin: number,
-  pauseMs: number
-): -1 | 0 | 1 {
-  const self = world.getSelf();
-  if (!self || !self.alive || world.phase !== "playing") {
-    resetPatrolState(state);
-    return 0;
+function findSpell(world: BotWorldState, spellId: string): SpellInfo | undefined {
+  return world.spells.find((s) => s.id === spellId);
+}
+
+function isSpellReady(self: ObservedPlayer, spell: SpellInfo | undefined): spell is SpellInfo {
+  return Boolean(spell && (self.cooldowns[spell.slot] ?? 1) === 0);
+}
+
+function isNearFireZone(x: number, y: number, entities: StateEntity[]): boolean {
+  for (const e of entities) {
+    if (e.visual !== "fire_zone") continue;
+    const dangerRadius = (e.shape.radius || 40) + 26;
+    if (Math.hypot(x - e.x, y - e.y) < dangerRadius) return true;
   }
+  return false;
+}
 
-  // Initialize lazily on the first playing tick, heading away from the nearest side wall.
-  if (state.direction === null) {
-    state.direction = self.x > world.arena.width / 2 ? -1 : 1;
-    state.lastSwitchMs = nowMs;
-    return state.direction;
-  }
+/**
+ * Computes a steering vector pushing the bot away from fire zones, incoming enemy
+ * projectiles, and arena walls.
+ */
+function computeDodgeVector(
+  self: ObservedPlayer,
+  world: BotWorldState
+): { x: number; y: number; inImmediateDanger: boolean } {
+  let dx = 0;
+  let dy = 0;
+  let inImmediateDanger = false;
 
-  if (state.pausedUntilMs > 0) {
-    if (nowMs < state.pausedUntilMs) {
-      return 0;
+  for (const e of world.entities) {
+    const relX = self.x - e.x;
+    const relY = self.y - e.y;
+    const dist = Math.hypot(relX, relY);
+
+    if (e.visual === "fire_zone") {
+      const safeRadius = (e.shape.radius || 40) + world.rules.playerHalf + 24;
+      if (dist < safeRadius) {
+        inImmediateDanger = true;
+        const nx = dist > 0.01 ? relX / dist : 1;
+        const ny = dist > 0.01 ? relY / dist : 0;
+        const strength = (safeRadius - dist) / safeRadius;
+        dx += nx * (1.8 + strength);
+        dy += ny * (1.8 + strength);
+      }
+      continue;
     }
-    // Count the next patrol leg from when movement resumes after the turn pause.
-    state.pausedUntilMs = 0;
-    state.lastSwitchMs = nowMs;
-  }
 
-  let switched = false;
-  if (self.x <= wallMargin && state.direction === -1) {
-    state.direction = 1;
-    switched = true;
-  } else if (self.x >= world.arena.width - wallMargin && state.direction === 1) {
-    state.direction = -1;
-    switched = true;
-  } else if (nowMs - state.lastSwitchMs >= switchIntervalMs) {
-    state.direction = state.direction === 1 ? -1 : 1;
-    switched = true;
-  }
+    if (e.ownerId === self.id || (e.dirX === 0 && e.dirY === 0)) continue;
 
-  if (switched) {
-    state.lastSwitchMs = nowMs;
-    if (pauseMs > 0) {
-      state.pausedUntilMs = nowMs + pauseMs;
-      return 0;
+    // Project bot position onto projectile forward ray
+    const along = relX * e.dirX + relY * e.dirY;
+    if (along < -12 || along > 260) continue;
+
+    const perp = relX * -e.dirY + relY * e.dirX;
+    const dangerWidth = (e.shape.radius || 8) + world.rules.playerHalf + 28;
+    if (Math.abs(perp) < dangerWidth) {
+      inImmediateDanger = true;
+      const side = perp >= 0 ? 1 : -1;
+      dx += -e.dirY * side * 2.0;
+      dy += e.dirX * side * 2.0;
     }
   }
 
-  return state.direction;
+  // Soft wall repulsion to avoid corner traps
+  const margin = 44;
+  if (self.x < margin) dx += (margin - self.x) / margin;
+  if (self.x > world.arena.width - margin) dx -= (self.x - (world.arena.width - margin)) / margin;
+  if (self.y < margin) dy += (margin - self.y) / margin;
+  if (self.y > world.arena.height - margin) dy -= (self.y - (world.arena.height - margin)) / margin;
+
+  return { x: dx, y: dy, inImmediateDanger };
+}
+
+function computePredictedAim(
+  self: ObservedPlayer,
+  enemy: ObservedPlayer,
+  projectileSpeed: number,
+  leadFactor: number,
+  world: BotWorldState
+): { x: number; y: number } {
+  if (leadFactor <= 0 || projectileSpeed <= 0) {
+    return { x: enemy.x, y: enemy.y };
+  }
+  const dist = Math.hypot(enemy.x - self.x, enemy.y - self.y);
+  const travelSec = clamp((dist / projectileSpeed) * leadFactor, 0, 0.45);
+  return {
+    x: clamp(enemy.x + enemy.vx * travelSec, 24, world.arena.width - 24),
+    y: clamp(enemy.y + enemy.vy * travelSec, 24, world.arena.height - 24),
+  };
 }
 
 /**
- * Beginner bot (NOVA): slow left/right patrol with short pauses at turns.
+ * Shared configurable AI brain driven exclusively by BotWorldState events.
  */
-export class BeginnerBot implements BotBrain {
-  private patrol = createPatrolState();
+class ArenaBot implements BotBrain {
+  private lastDecisionMs = 0;
+  private lastAttackMs = 0;
+  private cachedDecision: BotDecision = { moveX: 0, moveY: 0, aim: null };
+  private strafeSign: 1 | -1 = 1;
+  private lastStrafeFlipMs = 0;
+  private pendingCastUntilMs = 0;
+  private teleportTarget: { x: number; y: number } | null = null;
 
-  decide(world: BotWorldState, nowMs: number): BotMoveDecision {
-    const moveX = patrolHorizontal(world, nowMs, this.patrol, 1300, 55, 250);
-    return { moveX, moveY: 0 };
+  constructor(private readonly config: BotConfig) {}
+
+  decide(world: BotWorldState, nowMs: number): BotDecision {
+    const self = world.getSelf();
+    const nearest = world.getNearestEnemy();
+
+    if (!self || !self.alive || world.phase !== "playing") {
+      this.lastDecisionMs = 0;
+      this.lastAttackMs = 0;
+      this.pendingCastUntilMs = 0;
+      this.teleportTarget = null;
+      this.cachedDecision = {
+        moveX: 0,
+        moveY: 0,
+        aim: nearest ? { x: nearest.enemy.x, y: nearest.enemy.y } : null,
+      };
+      return this.cachedDecision;
+    }
+
+    // While actively channeling a spell, always evaluate release/cancel at full tick precision
+    if (!self.channel && this.config.reactionMs > 0 && nowMs - this.lastDecisionMs < this.config.reactionMs) {
+      return {
+        moveX: this.cachedDecision.moveX,
+        moveY: this.cachedDecision.moveY,
+        aim: this.cachedDecision.aim,
+      };
+    }
+    this.lastDecisionMs = nowMs;
+
+    if (nowMs - this.lastStrafeFlipMs > 1400) {
+      this.lastStrafeFlipMs = nowMs;
+      this.strafeSign = this.strafeSign === 1 ? -1 : 1;
+    }
+
+    if (!nearest) {
+      this.cachedDecision = { moveX: 0, moveY: 0 };
+      return this.cachedDecision;
+    }
+
+    const { enemy, distance, dx, dy } = nearest;
+    const meleeReach =
+      world.rules.hitOffset + world.rules.hitRadius + world.rules.playerHalf - 4;
+    const dodge = computeDodgeVector(self, world);
+
+    // 1. Handle active spell channel (aim + release/cancel before overcharge)
+    if (self.channel) {
+      this.pendingCastUntilMs = 0;
+      const spell = findSpell(world, self.channel.spellId);
+      const isTeleport = self.channel.spellId === "teleport";
+      const speed = self.channel.spellId === "fireball" ? 500 : 900;
+      const aim = isTeleport
+        ? (this.teleportTarget ?? { x: enemy.x, y: enemy.y })
+        : computePredictedAim(self, enemy, speed, this.config.leadFactor, world);
+
+      const desiredRange = isTeleport
+        ? Math.hypot(aim.x - self.x, aim.y - self.y)
+        : clamp(distance + 18, spell?.minRange ?? 100, spell?.maxRange ?? 450);
+
+      let spellAction: BotSpellAction | null = null;
+      const maxSafeTicks = (spell?.maxTicks ?? self.channel.maxTicks) - 4;
+      const fullTicks = spell?.fullTicks ?? 30;
+
+      if (!isTeleport && distance <= meleeReach && self.channel.ticks < 8) {
+        spellAction = { type: "cancel" };
+      } else if (
+        self.channel.ticks >= maxSafeTicks ||
+        self.channel.ticks >= fullTicks ||
+        (self.channel.ticks >= 2 && self.channel.range >= desiredRange)
+      ) {
+        spellAction = { type: "release" };
+        if (isTeleport) this.teleportTarget = null;
+      }
+
+      const moveX = toAxis(dodge.x * this.config.dodgeWeight);
+      const moveY = toAxis(dodge.y * this.config.dodgeWeight);
+      this.cachedDecision = { moveX, moveY, aim, spell: spellAction };
+      return this.cachedDecision;
+    }
+
+    // 2. Movement: combine combat spacing, strafe, and danger avoidance
+    const dirX = distance > 0.01 ? dx / distance : 1;
+    const dirY = distance > 0.01 ? dy / distance : 0;
+
+    const arrowSpell = findSpell(world, "arrow");
+    const fireballSpell = findSpell(world, "fireball");
+    const teleportSpell = findSpell(world, "teleport");
+
+    const hasRangedReady =
+      (this.config.arrowChance > 0 && isSpellReady(self, arrowSpell)) ||
+      (this.config.useFireball && isSpellReady(self, fireballSpell));
+    const targetDist =
+      !hasRangedReady || enemy.hp <= world.rules.attackDamage
+        ? meleeReach - 10
+        : this.config.preferredRange;
+
+    let moveGoalX = 0;
+    let moveGoalY = 0;
+    if (distance > targetDist + 24) {
+      moveGoalX += dirX;
+      moveGoalY += dirY;
+    } else if (distance < targetDist - 28 && targetDist > meleeReach) {
+      moveGoalX -= dirX * 0.85;
+      moveGoalY -= dirY * 0.85;
+    }
+
+    // Perpendicular strafe to stay harder to hit
+    moveGoalX += -dirY * this.strafeSign * this.config.strafeWeight;
+    moveGoalY += dirX * this.strafeSign * this.config.strafeWeight;
+
+    const totalX = moveGoalX + dodge.x * this.config.dodgeWeight;
+    const totalY = moveGoalY + dodge.y * this.config.dodgeWeight;
+    const moveX = toAxis(totalX);
+    const moveY = toAxis(totalY);
+
+    // 3. Decide melee attack or spell cast
+    const aim = computePredictedAim(self, enemy, 900, this.config.leadFactor, world);
+
+    if (
+      distance <= meleeReach &&
+      self.attackCooldown === 0 &&
+      nowMs - this.lastAttackMs >= this.config.attackDelayMs
+    ) {
+      this.lastAttackMs = nowMs;
+      this.cachedDecision = { moveX, moveY, aim: { x: enemy.x, y: enemy.y }, attack: true };
+      return this.cachedDecision;
+    }
+
+    // Avoid spamming spell:start while waiting for server state confirmation
+    if (nowMs >= this.pendingCastUntilMs) {
+      let chosenSpell: SpellInfo | null = null;
+      let chosenAim = aim;
+
+      // Expert defensive/aggressive teleport
+      if (this.config.useTeleport && isSpellReady(self, teleportSpell)) {
+        if (dodge.inImmediateDanger || (self.hp <= 35 && distance < 95)) {
+          const escapeX = clamp(
+            self.x + (dodge.x !== 0 ? Math.sign(dodge.x) : -dirX) * 200,
+            48,
+            world.arena.width - 48
+          );
+          const escapeY = clamp(
+            self.y + (dodge.y !== 0 ? Math.sign(dodge.y) : -dirY) * 200,
+            48,
+            world.arena.height - 48
+          );
+          if (
+            Math.hypot(escapeX - self.x, escapeY - self.y) >= teleportSpell.minRange &&
+            !isNearFireZone(escapeX, escapeY, world.entities)
+          ) {
+            chosenSpell = teleportSpell;
+            chosenAim = { x: escapeX, y: escapeY };
+            this.teleportTarget = chosenAim;
+          }
+        } else if (distance > 230 && enemy.hp <= 30 && self.hp >= 60) {
+          const gapX = clamp(enemy.x - dirX * 36, 48, world.arena.width - 48);
+          const gapY = clamp(enemy.y - dirY * 36, 48, world.arena.height - 48);
+          if (!isNearFireZone(gapX, gapY, world.entities)) {
+            chosenSpell = teleportSpell;
+            chosenAim = { x: gapX, y: gapY };
+            this.teleportTarget = chosenAim;
+          }
+        }
+      }
+
+      if (
+        !chosenSpell &&
+        this.config.useFireball &&
+        isSpellReady(self, fireballSpell) &&
+        distance >= 95 &&
+        distance <= fireballSpell.maxRange - 20
+      ) {
+        chosenSpell = fireballSpell;
+        chosenAim = computePredictedAim(self, enemy, 500, this.config.leadFactor, world);
+      }
+
+      if (
+        !chosenSpell &&
+        this.config.arrowChance > 0 &&
+        isSpellReady(self, arrowSpell) &&
+        distance >= 115 &&
+        distance <= arrowSpell.maxRange - 20 &&
+        Math.random() <= this.config.arrowChance
+      ) {
+        chosenSpell = arrowSpell;
+        chosenAim = computePredictedAim(self, enemy, 900, this.config.leadFactor, world);
+      }
+
+      if (chosenSpell) {
+        this.pendingCastUntilMs = nowMs + 250;
+        this.cachedDecision = {
+          moveX,
+          moveY,
+          aim: chosenAim,
+          spell: { type: "start", slot: chosenSpell.slot },
+        };
+        return this.cachedDecision;
+      }
+    }
+
+    this.cachedDecision = { moveX, moveY, aim };
+    return this.cachedDecision;
   }
 }
 
-/**
- * Intermediate bot (ORION): continuous left/right patrol without pauses.
- */
-export class IntermediateBot implements BotBrain {
-  private patrol = createPatrolState();
-
-  decide(world: BotWorldState, nowMs: number): BotMoveDecision {
-    const moveX = patrolHorizontal(world, nowMs, this.patrol, 950, 50, 0);
-    return { moveX, moveY: 0 };
+/** Beginner bot (NOVA): slow reactions, melee + occasional arrow, minimal dodging. */
+export class BeginnerBot extends ArenaBot {
+  constructor() {
+    super(DIFFICULTY_CONFIG.beginner);
   }
 }
 
-/**
- * Expert bot (ATLAS): fast left/right strafing adapted to wall proximity.
- */
-export class ExpertBot implements BotBrain {
-  private patrol = createPatrolState();
+/** Intermediate bot (ORION): active spacing, arrow + fireball, dodges fire and projectiles. */
+export class IntermediateBot extends ArenaBot {
+  constructor() {
+    super(DIFFICULTY_CONFIG.intermediate);
+  }
+}
 
-  decide(world: BotWorldState, nowMs: number): BotMoveDecision {
-    const moveX = patrolHorizontal(world, nowMs, this.patrol, 650, 45, 0);
-    return { moveX, moveY: 0 };
+/** Expert bot (ATLAS): predictive aim, full loadout including teleport, strong dodging. */
+export class ExpertBot extends ArenaBot {
+  constructor() {
+    super(DIFFICULTY_CONFIG.expert);
   }
 }
 
