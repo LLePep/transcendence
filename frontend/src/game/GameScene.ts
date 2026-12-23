@@ -5,6 +5,7 @@ import { socket } from "./network";
 import { LifeBar } from "./LifeBar";
 import { Player } from "./Player";
 import { Controls } from "./Controls";
+import { Hud } from "./Hud";
 import type {HitMessage, State, MatchStartMessage, AttackMessage} from "./protocol";
 
 // Must match backend/src/shared/constants.ts
@@ -15,9 +16,8 @@ const TICK_RATE = 30;
 
 export class GameScene extends Phaser.Scene {
   private playersById = new Map<string, Player>();
-  private status!: Phaser.GameObjects.Text;
-  private playerCountText!: Phaser.GameObjects.Text;
   private controls!: Controls;
+  private hud!: Hud;
   private myPlayerId: string | null = null;
   private lastInput = { moveX: 0, moveY: 0 };
   private lastAim = { x: -1, y: -1 };
@@ -35,13 +35,12 @@ export class GameScene extends Phaser.Scene {
 
   /** Builds the HUD, the controls and the server listeners, then connects. */
   create() {
-    this.status = this.add.text(10, 10, "Connexion...", { color: "#ffffff" });
 
     createAnimations(this);
 
     this.controls = new Controls(this);
 
-    this.playerCountText = this.add.text(10, 30, "Number of players: 0",  { color: "#ffffff" });
+    this.hud = new Hud(this);
 
     this.listenToServer();
 
@@ -51,7 +50,7 @@ export class GameScene extends Phaser.Scene {
   /** Registers the reactions to the events sent by the server. */
   private listenToServer() {
     socket.on("connect", () => {
-      this.status.setText(`Connecté : ${socket.id}`);
+      this.hud.setStatus("Connected");
       socket.emit("queue:join");
     });
 
@@ -60,21 +59,21 @@ export class GameScene extends Phaser.Scene {
         this.playersById.get(attack.attackerId)?.playAttack();
     });
 
-    socket.on("queue:joined", () => this.status.setText("En attente d'un adversaire..."));
 
     socket.on("match:start", (start: MatchStartMessage) => {
       this.myPlayerId = start.you;
-      this.status.setText("Match trouvé !");
       this.lastAim = { x: -1, y: -1 };
       showCountdown(this, Math.round(start.countdownTicks / TICK_RATE));
+      this.hud.setStatus("Match found!");
     });
 
     socket.on("disconnect", () => {
-      this.status.setText("Déconnecté, reconnexion...");
+      this.hud.setStatus("Disconnect, reconnection in progress...");
       this.clearArena();
     });
 
-    socket.on("connect_error", () => this.status.setText("Impossible de joindre le serveur"));
+    socket.on("queue:joined", () => this.hud.setStatus("Waiting for an opponent..."));
+    socket.on("connect_error", () => this.hud.setStatus("Unable to reach the server"));
     
     // Game events
     socket.on("state", (state: State) => this.applyState(state));
@@ -118,7 +117,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private updatePlayerCount() {
-    this.playerCountText.setText(`Number of players: ${this.playersById.size}`);
+    this.hud.setPlayerCount(this.playersById.size);
   }
 
   /** Called every frame: sends the attack, and the movement only when it changes. */
