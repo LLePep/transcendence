@@ -46,8 +46,11 @@ export interface StatusRequest {
     def: StatusDef;
 }
 
-// The hitbox of an entity. Milestone 5 will add { kind: "rect", ... }.
-export type Shape = { kind: "circle"; radius: number };
+// The hitbox of an entity. A rect is turned by the entity's direction:
+// halfWidth across that direction (its thickness), halfLength along the perpendicular (its length).
+export type Shape =
+    | { kind: "circle"; radius: number }
+    | { kind: "rect"; halfLength: number; halfWidth: number };
 
 // How an entity moves. speed in px/s, 0 = it stays where it is.
 export type Motion = { kind: "straight"; speed: number };
@@ -68,6 +71,8 @@ export interface EntityDef {
     ignoreOwner: boolean;
     onHit: Effect[];
     onExpire: Effect[];
+    // A wall: players are pushed out of it, moving entities die on it.
+    blocks?: boolean;
 }
 
 // An entity living in the arena.

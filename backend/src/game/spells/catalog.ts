@@ -89,6 +89,22 @@ const SLOW_FIELD: EntityDef = {
     onExpire: [],
 };
 
+// A wall laid across the aim: 160 px long, 20 px thick, for 4 s. Players go round it, projectiles break on it.
+const WALL: EntityDef = {
+    visual: "wall",
+    shape: { kind: "rect", halfLength: 80, halfWidth: 10 },
+    motion: { kind: "straight", speed: 0 },
+    maxDistance: null,
+    ttlTicks: 120,
+    hit: null,
+    armTicks: 0,
+    stopOnHit: false,
+    ignoreOwner: true,
+    onHit: [],
+    onExpire: [],
+    blocks: true,
+};
+
 export const SPELLS: Record<string, SpellDef> = {
     teleport: {
         id: "teleport",
@@ -125,6 +141,13 @@ export const SPELLS: Record<string, SpellDef> = {
         cancelCooldownTicks: 30,
         charge: { minRange: 0, maxRange: 0, fullTicks: 1, maxTicks: 90 },
         onRelease: [{ type: "status", status: { kind: "speed", factor: 1.4, durationTicks: 60 }, to: "caster" }],
+    },
+    wall: {
+        id: "wall",
+        cooldownTicks: 360,
+        cancelCooldownTicks: 30,
+        charge: { minRange: 80, maxRange: 360, fullTicks: 30, maxTicks: 90 },
+        onRelease: [{ type: "spawn", entity: WALL, at: "aimPoint" }],
     },
     slow_field: {
         id: "slow_field",

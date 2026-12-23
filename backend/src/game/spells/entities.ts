@@ -5,6 +5,7 @@ import { clampToArena } from "../arena.js";
 import type { ArenaEntity, SpawnRequest, TickOutput } from "./types.js";
 import { entityContext, hitFighters } from "./contacts.js";
 import { runEffects } from "./effects.js";
+import { hitsWall } from "./walls.js";
 
 // How many small steps a move of `travel` px is cut into: at least 1, each at most ENTITY_STEP.
 export function stepCount(travel: number): number {
@@ -70,6 +71,10 @@ export function moveEntity(e: ArenaEntity, match: MatchState, out: TickOutput): 
         if (e.x != c.x || e.y != c.y) {
             e.x = c.x;
             e.y = c.y;
+            killEntity(e, out);
+            return;
+        }
+        if (e.def.motion.speed > 0 && hitsWall(e, match)) {
             killEntity(e, out);
             return;
         }

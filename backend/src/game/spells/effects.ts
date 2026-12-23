@@ -2,6 +2,7 @@ import { PLAYER_HALF } from "../../shared/constants.js";
 import { clampToArena } from "../arena.js";
 import { applyDamages } from "../combat.js";
 import { spawnEntity } from "./entities.js";
+import { blockFighters } from "./walls.js";
 import { applyStatus } from "./status.js";
 import type { DamageEvent, MatchState, Vec2 } from "../types.js";
 import {Effect, EffectContext, StatusDef, TickOutput} from "./types.js";
@@ -90,5 +91,7 @@ export function applyOutput(match: MatchState, out: TickOutput): DamageEvent[] {
     for (const s of out.spawns) {
         spawnEntity(match, s);
     }
+    // A teleport may land in a wall, a new wall may appear on a player.
+    blockFighters(match);
     return hits;
 }

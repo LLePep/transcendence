@@ -37,6 +37,7 @@ import { DEFAULT_LOADOUT, getSpell } from "./spells/catalog.js";
 import { aimPoint, applyOutput, emptyOutput } from "./spells/effects.js";
 import { castContext, processSpellRequests, tickSpellTimers } from "./spells/channel.js";
 import { effectiveInput, tickStatuses } from "./spells/status.js";
+import { blockFighters } from "./spells/walls.js";
 import { stepEntities } from "./spells/entities.js";
 
 export function createMatch(id: string, seats: PlayerSeat[]): MatchState {
@@ -280,6 +281,7 @@ export function stepMatch(match: MatchState): TickEvents {
             else
                 f.facing = facingFromInput(f.input, f.facing);
         }
+        blockFighters(match);
         processSpellRequests(match, out);
         for (const d of meleeDamages(resolveAttacks(match.fighters, match.tick)))
             out.damages.push(d);
