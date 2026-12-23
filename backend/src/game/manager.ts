@@ -18,27 +18,38 @@ import { sanitizeAim, sanitizeInput, sanitizeLoadout, sanitizeSlot } from "./inp
 import { DEFAULT_LOADOUT } from "./spells/catalog.js";
 import { requestSpellCancel, requestSpellRelease, requestSpellStart } from "./spells/channel.js";
 import type { MatchResult, MatchState, PlayerSeat } from "./types.js";
+import { sanitizeBotDifficulty } from "../bot/bots.js";
+import type { BotClient } from "../bot/BotClient.js";
+import { spawnMatchBot } from "../bot/spawnBot.js";
 
 export class MatchManager {
     private queue: Socket[] = [];
+    private pendingBotSlots = new Map<string, { socket: Socket; timeout: NodeJS.Timeout; bot?: BotClient }>();
     private matches = new Map<string, MatchState>();   // matchId → partie
     private playerMatch = new Map<string, string>();   // playerId → matchId
     private players = new Map<string, string>();       // socket.id → playerId
     private grace = new Map<string, number>();         // playerId → ticks left
     private loadouts = new Map<string, string[]>();    // playerId (account id, or socket id for a guest) → chosen spells
+    private readonly botPort = Number(process.env.BACKEND_PORT || process.env.PORT) || 3000;
 
-    constructor(private io: Server, private onEnd: (result: MatchResult) => Promise<void> = onMatchEnd) {}
+    constructor(
+        private io: Server,
+        private onEnd: (result: MatchResult) => Promise<void> = onMatchEnd,
+        private onBotCancel?: (socket: Socket) => void
+    ) {}
 
     private endMatch(match: MatchState): void {
         const room = "match:" + match.id;
         this.io.in(room).socketsLeave(room);
-        for (const fighter of match.fighters.keys()) {
-            this.playerMatch.delete(fighter);
-            this.grace.delete(fighter);
-        }
         for (const [socketId, playerId] of this.players) {
-            if (match.fighters.has(playerId))
+            if (match.fighters.has(playerId) && this.playerMatch.get(playerId) === match.id)
                 this.players.delete(socketId);
+        }
+        for (const fighter of match.fighters.keys()) {
+            if (this.playerMatch.get(fighter) === match.id) {
+                this.playerMatch.delete(fighter);
+                this.grace.delete(fighter);
+            }
         }
         this.matches.delete(match.id);
     }
@@ -76,15 +87,36 @@ export class MatchManager {
     isBusy(userId: string): boolean {
         if (this.queue.some((s) => s.data.user?.userId === userId))
             return true;
+        for (const pending of this.pendingBotSlots.values()) {
+            if (pending.socket.data.user?.userId === userId)
+                return true;
+        }
         return this.playerMatch.has(userId);
+    }
+    isInQueue(socketId: string): boolean {
+        return this.queue.some((s) => s.id === socketId);
+    }
+    hasPendingBot(socketId: string): boolean {
+        for (const pending of this.pendingBotSlots.values()) {
+            if (pending.socket.id === socketId)
+                return true;
+        }
+        return false;
+    }
+    hasPendingBotToken(token: string): boolean {
+        return this.pendingBotSlots.has(token);
     }
     joinQueue(socket: Socket): void {
         if (this.queue.some((s) => s.id === socket.id))
             return;
         if (this.players.has(socket.id))
             return;
-        if (socket.data.user && this.isBusy(socket.data.user.userId))
+        if (this.hasPendingBot(socket.id))
             return;
+        if (socket.data.user && this.isBusy(socket.data.user.userId)) {
+            socket.emit("queue:error", { code: "already_in_game" });
+            return;
+        }
         this.queue.push(socket);
         socket.emit("queue:joined", { size: this.queue.length });
         if (this.queue.length < MATCH_MIN_PLAYERS)
@@ -98,17 +130,97 @@ export class MatchManager {
         this.queue = this.queue.filter((s) => s.id !== socketId);
         socket.emit("queue:left", { size: this.queue.length });
     }
+    private cancelPendingBot(botToken: string, reason: string): void {
+        const pending = this.pendingBotSlots.get(botToken);
+        if (!pending)
+            return;
+        clearTimeout(pending.timeout);
+        this.pendingBotSlots.delete(botToken);
+        pending.bot?.disconnect();
+        if (pending.socket.connected) {
+            pending.socket.emit("match:cancelled", { reason });
+            this.onBotCancel?.(pending.socket);
+        }
+    }
+    joinBotMatch(socket: Socket, data?: unknown): void {
+        if (this.queue.some((s) => s.id === socket.id))
+            return;
+        if (this.players.has(socket.id))
+            return;
+        if (socket.data.user && this.isBusy(socket.data.user.userId)) {
+            socket.emit("queue:error", { code: "already_in_game" });
+            return;
+        }
+        for (const pending of this.pendingBotSlots.values()) {
+            if (pending.socket.id === socket.id)
+                return;
+        }
+        const d = (typeof data === "object" && data !== null ? data : {}) as Record<string, unknown>;
+        const difficulty = sanitizeBotDifficulty(d.difficulty);
+        const botToken = randomUUID();
+        const timeout = setTimeout(() => {
+            this.cancelPendingBot(botToken, "bot_timeout");
+        }, 5000);
+        const entry: { socket: Socket; timeout: NodeJS.Timeout; bot?: BotClient } = { socket, timeout };
+        this.pendingBotSlots.set(botToken, entry);
+        socket.emit("queue:joined", { size: 1, mode: "ai", difficulty });
+        try {
+            entry.bot = spawnMatchBot(botToken, this.botPort, difficulty, () => {
+                this.cancelPendingBot(botToken, "bot_unavailable");
+            });
+        } catch (error) {
+            console.error("[MatchManager] Failed to spawn bot:", error);
+            this.cancelPendingBot(botToken, "bot_unavailable");
+        }
+    }
+    handleBotJoin(botSocket: Socket, data: unknown): void {
+        if (botSocket.data.isBot !== true || this.players.has(botSocket.id)) {
+            botSocket.disconnect();
+            return;
+        }
+        const d = (typeof data === "object" && data !== null ? data : {}) as Record<string, unknown>;
+        const token = typeof d.token === "string" ? d.token : null;
+        const authToken = typeof botSocket.handshake.auth?.botToken === "string" ? botSocket.handshake.auth.botToken : null;
+        if (!token || !authToken || authToken !== token) {
+            botSocket.disconnect();
+            return;
+        }
+        const pending = this.pendingBotSlots.get(token);
+        if (!pending) {
+            botSocket.disconnect();
+            return;
+        }
+        clearTimeout(pending.timeout);
+        this.pendingBotSlots.delete(token);
+
+        const humanSocket = pending.socket;
+        if (!humanSocket.connected || this.players.has(humanSocket.id)) {
+            botSocket.disconnect();
+            return;
+        }
+        if (humanSocket.data.user && this.isBusy(humanSocket.data.user.userId)) {
+            botSocket.disconnect();
+            if (humanSocket.connected) {
+                humanSocket.emit("queue:error", { code: "already_in_game" });
+                this.onBotCancel?.(humanSocket);
+            }
+            return;
+        }
+        this.startMatchFor([humanSocket, botSocket]);
+    }
     startMatchFor(sockets: Socket[]): string {
         const newId = randomUUID();
         const seats: PlayerSeat[] = [];
         for (const socket of sockets) {
             const user = socket.data.user;
-            const username = user?.username ?? "guest-" + socket.id.slice(0, 4); //WARNING Hardcoded word check for LUT later
+            const botName = typeof socket.handshake.auth?.botName === "string" ? socket.handshake.auth.botName : null;
+            const username = user?.username ?? botName ?? "guest-" + socket.id.slice(0, 4); //WARNING Hardcoded word check for LUT later
             seats.push({
                 id: user?.userId ?? socket.id,
                 userId: user?.userId ?? null,
                 username: username,
                 loadout: this.loadoutOf(user?.userId ?? socket.id),
+                isBot: Boolean(socket.data.isBot),
             });
         }
         const match = createMatch(newId, seats);
@@ -121,7 +233,7 @@ export class MatchManager {
             const socket = sockets[i];
             const playerId = seats[i].id;
             socket.join("match:" + newId); //WARNING Hardcoded word check for LUT later
-            socket.emit("match:start", { matchId: newId, you: playerId, players, countdownTicks: COUNTDOWN_TICKS, roundsToWin: match.roundsToWin, ...matchInfo(match, playerId) });
+            socket.emit("match:start", { matchId: newId, gameMode: match.gameMode, you: playerId, players, countdownTicks: COUNTDOWN_TICKS, roundsToWin: match.roundsToWin, ...matchInfo(match, playerId) });
             this.players.set(socket.id, playerId);
             this.playerMatch.set(playerId, newId);
         }
@@ -169,9 +281,15 @@ export class MatchManager {
             return;
         requestSpellCancel(match, this.players.get(socketId)!);
     }
-    handleDisconnect(socketId: string): void {
+    private leaveOrDisconnect(socketId: string, allowGrace: boolean): void {
         this.leaveQueue(socketId);
-        this.loadouts.delete(socketId);
+        for (const [token, pending] of this.pendingBotSlots) {
+            if (pending.socket.id === socketId) {
+                clearTimeout(pending.timeout);
+                this.pendingBotSlots.delete(token);
+                pending.bot?.disconnect();
+            }
+        }
         const match = this.matchOf(socketId);
         if (!match)
             return;
@@ -183,7 +301,9 @@ export class MatchManager {
             return;
         }
         this.players.delete(socketId);
-        if (match.fighters.get(playerId)?.userId) {
+        this.grace.delete(playerId);
+        this.io.in(socketId).socketsLeave(room);
+        if (allowGrace && match.gameMode !== "AI" && match.fighters.get(playerId)?.userId) {
             setInput(match, playerId, { moveX: 0, moveY: 0 });
             this.grace.set(playerId, RECONNECT_GRACE_TICKS);
             this.io.to(room).emit("player:disconnected", { playerId, graceTicks: RECONNECT_GRACE_TICKS });
@@ -194,6 +314,13 @@ export class MatchManager {
             this.io.to(room).emit("player:eliminated", event);
         }
         this.playerMatch.delete(playerId);
+    }
+    handleLeaveMatch(socketId: string): void {
+        this.leaveOrDisconnect(socketId, false);
+    }
+    handleDisconnect(socketId: string): void {
+        this.loadouts.delete(socketId);
+        this.leaveOrDisconnect(socketId, true);
     }
     handleReconnect(socket: Socket): boolean {
         const userId = socket.data.user?.userId;
@@ -210,7 +337,7 @@ export class MatchManager {
             players.push({ id: f.id, username: f.username, x: f.x, y: f.y });
         }
         const countdownTicks = match.phase === "countdown" ? match.countdownLeft : 0;
-        socket.emit("match:resume", { matchId: match.id, you: userId, players, countdownTicks, roundsToWin: match.roundsToWin, ...matchInfo(match, userId) });
+        socket.emit("match:resume", { matchId: match.id, gameMode: match.gameMode, you: userId, players, countdownTicks, roundsToWin: match.roundsToWin, ...matchInfo(match, userId) });
         return true;
     }
     tick(): void {

@@ -69,6 +69,7 @@ export function createMatch(id: string, seats: PlayerSeat[]): MatchState {
             eliminatedAtTick: null,
             placement: null,
             forfeited: false,
+            isBot: Boolean(seat.isBot),
             aim: null,
             loadout: seat.loadout ? [...seat.loadout] : [...DEFAULT_LOADOUT],
             cooldownLeft: seat.loadout ? seat.loadout.map(() => 0) : DEFAULT_LOADOUT.map(() => 0),
@@ -79,6 +80,7 @@ export function createMatch(id: string, seats: PlayerSeat[]): MatchState {
     }
     return {
         id: id,
+        gameMode: seats.some((s) => s.isBot) ? "AI" : "ARENA",
         phase: "waiting",
         tick: 0,
         countdownLeft: COUNTDOWN_TICKS,
