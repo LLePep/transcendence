@@ -1,5 +1,5 @@
 import type { EntityState, MoveInputLike} from "../shared/movement.js";
-import type { ArenaEntity, CancelEvent, CastEvent, ChannelState, DamageSource, Shape, SpellRequest } from "./spells/types.js";
+import type { ActiveStatus, ArenaEntity, CancelEvent, CastEvent, ChannelState, DamageSource, Shape, SpellRequest } from "./spells/types.js";
 export interface Vec2 { x:number, y:number }
 
 export interface Fighter extends EntityState {
@@ -23,6 +23,7 @@ export interface Fighter extends EntityState {
     cooldownLeft: number[];
     channel: ChannelState | null;
     spellRequest: SpellRequest;
+    statuses: ActiveStatus[];
 }
 
 export type MatchPhase = "waiting" | "countdown" | "playing" | "ended" | "round_end";
@@ -158,6 +159,8 @@ export interface PlayerSeat {
     id: string;
     userId: string | null;
     username: string;
+    // The spells chosen with loadout:set; DEFAULT_LOADOUT when missing.
+    loadout?: string[];
     isBot?: boolean;
 }
 
@@ -183,6 +186,14 @@ export interface StatePlayer {
     vx: number;
     vy: number;
     attackCooldown: number;
+    statuses: StateStatus[];
+}
+
+// A status as the screen sees it: its kind, the ticks it still lasts, and for "speed" its factor.
+export interface StateStatus {
+    kind: string;
+    left: number;
+    factor?: number;
 }
 
 // One entity as the screen sees it, in the "entities" event.

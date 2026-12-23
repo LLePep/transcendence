@@ -14,7 +14,8 @@ import {
     stepMatch,
 } from "./match.js";
 import { onMatchEnd } from "./onMatchEnd.js";
-import { sanitizeAim, sanitizeInput, sanitizeSlot } from "./input.js";
+import { sanitizeAim, sanitizeInput, sanitizeLoadout, sanitizeSlot } from "./input.js";
+import { DEFAULT_LOADOUT } from "./spells/catalog.js";
 import { requestSpellCancel, requestSpellRelease, requestSpellStart } from "./spells/channel.js";
 import type { MatchResult, MatchState, PlayerSeat } from "./types.js";
 import { sanitizeBotDifficulty } from "../bot/bots.js";
@@ -28,6 +29,7 @@ export class MatchManager {
     private playerMatch = new Map<string, string>();   // playerId → matchId
     private players = new Map<string, string>();       // socket.id → playerId
     private grace = new Map<string, number>();         // playerId → ticks left
+    private loadouts = new Map<string, string[]>();    // playerId (account id, or socket id for a guest) → chosen spells
     private readonly botPort = Number(process.env.BACKEND_PORT || process.env.PORT) || 3000;
 
     constructor(
@@ -52,6 +54,24 @@ export class MatchManager {
         this.matches.delete(match.id);
     }
 
+    // The loadout this player will get in his next match: a copy of the chosen one, or of DEFAULT_LOADOUT.
+    loadoutOf(playerId: string): string[] {
+        const ret = this.loadouts.get(playerId);
+        if (ret === undefined) {
+            return [...DEFAULT_LOADOUT];
+        }
+        return [...ret];
+    }
+    // loadout:set: keeps a valid loadout for the next match, then tells the socket which loadout is now in force.
+    handleLoadout(socket: Socket, data: unknown): void {
+        const user = socket.data.user;
+        const playerId = user?.userId ?? socket.id;
+        const loadout = sanitizeLoadout(data);
+        if (loadout !== null) {
+            this.loadouts.set(playerId, loadout);
+        }
+        socket.emit("loadout:current", { spells: this.loadoutOf(playerId) });
+    }
     queueSize(): number {
         return this.queue.length;
     }
@@ -199,6 +219,7 @@ export class MatchManager {
                 id: user?.userId ?? socket.id,
                 userId: user?.userId ?? null,
                 username: username,
+                loadout: this.loadoutOf(user?.userId ?? socket.id),
                 isBot: Boolean(socket.data.isBot),
             });
         }
@@ -298,6 +319,7 @@ export class MatchManager {
         this.leaveOrDisconnect(socketId, false);
     }
     handleDisconnect(socketId: string): void {
+        this.loadouts.delete(socketId);
         this.leaveOrDisconnect(socketId, true);
     }
     handleReconnect(socket: Socket): boolean {

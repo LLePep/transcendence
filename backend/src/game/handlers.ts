@@ -15,4 +15,5 @@ export function registerGameHandlers(socket: Socket, manager: MatchManager): voi
     socket.on("spell:release", () => manager.handleSpellRelease(socket.id));
     socket.on("spell:cancel", () => manager.handleSpellCancel(socket.id));
     socket.on("disconnect", () => manager.handleDisconnect(socket.id));
+    socket.on("loadout:set", (data: unknown) => manager.handleLoadout(socket, data));
 }
