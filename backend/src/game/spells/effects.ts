@@ -2,11 +2,13 @@ import { PLAYER_HALF } from "../../shared/constants.js";
 import { clampToArena } from "../arena.js";
 import { applyDamages } from "../combat.js";
 import { spawnEntity } from "./entities.js";
+import { blockFighters } from "./walls.js";
+import { applyStatus } from "./status.js";
 import type { DamageEvent, MatchState, Vec2 } from "../types.js";
-import type { Effect, EffectContext, TickOutput } from "./types.js";
+import {Effect, EffectContext, StatusDef, TickOutput} from "./types.js";
 
 export function emptyOutput(): TickOutput {
-    return { damages: [], teleports: [], spawns: [], casts: [], cancels: [] };
+    return { damages: [], teleports: [], spawns: [], casts: [], cancels: [], statuses: [] };
 }
 
 export function assertNever(value: never): never {
@@ -53,6 +55,18 @@ export function runEffects(effects: Effect[], ctx: EffectContext, out: TickOutpu
                 });
                 break;
             }
+            case "status": {
+                const targetId = e.to === "caster" ? ctx.ownerId : ctx.targetId;
+                if (targetId === null)
+                    break;
+                out.statuses.push({
+                    targetId: targetId,
+                    ownerId: ctx.ownerId,
+                    spellId: ctx.spellId,
+                    def: e.status,
+                });
+                break;
+            }
             default:
                 assertNever(e);
         }
@@ -62,6 +76,11 @@ export function runEffects(effects: Effect[], ctx: EffectContext, out: TickOutpu
 // Writes the tick: damages first, then teleports. Returns the damages actually dealt.
 export function applyOutput(match: MatchState, out: TickOutput): DamageEvent[] {
     const hits = applyDamages(match.fighters, out.damages);
+    for (const s of out.statuses) {
+        const fighter = match.fighters.get(s.targetId);
+        if (fighter)
+            applyStatus(fighter, s);
+    }
     for (const t of out.teleports) {
         const fighter = match.fighters.get(t.fighterId);
         if (fighter && fighter.alive) {
@@ -72,5 +91,7 @@ export function applyOutput(match: MatchState, out: TickOutput): DamageEvent[] {
     for (const s of out.spawns) {
         spawnEntity(match, s);
     }
+    // A teleport may land in a wall, a new wall may appear on a player.
+    blockFighters(match);
     return hits;
 }

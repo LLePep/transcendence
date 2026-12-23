@@ -1,4 +1,5 @@
 import * as Phaser from "phaser";
+import i18n from "../i18n";
 
 const TEXT_STYLE = { color: "#ffffff" };
 
@@ -8,9 +9,10 @@ export class Hud {
     private round: Phaser.GameObjects.Text;
 
     constructor(scene: Phaser.Scene) {
-        this.status = scene.add.text(10, 10, "Connecting...", TEXT_STYLE);
-        this.playerCount = scene.add.text(10, 30, "", TEXT_STYLE);
-        this.round = scene.add.text(scene.cameras.main.width - 10, 10, "", TEXT_STYLE).setOrigin(1, 0);
+        this.status = scene.add.text(10, 10, i18n.t("play.hud.connecting"), TEXT_STYLE).setDepth(20);
+        this.playerCount = scene.add.text(10, 30, "", TEXT_STYLE).setDepth(20);
+        this.round = scene.add.text(scene.cameras.main.width - 10, 10, "", TEXT_STYLE).setOrigin(1, 0).setDepth(20);
+        this.setPlayerCount(0);
     }
 
     setStatus(text: string) {
@@ -18,10 +20,10 @@ export class Hud {
     }
 
     setPlayerCount(count: number) {
-        this.playerCount.setText(`Number of players: ${count}`);
+        this.playerCount.setText(i18n.t("play.hud.playersCount", { count }));
     }
 
     setRound(round: number) {
-        this.round.setText(`Round ${round}`);
+        this.round.setText(i18n.t("play.hud.round", { round }));
     }
 }

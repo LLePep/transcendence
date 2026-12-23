@@ -1,5 +1,5 @@
 import type { EntityState, MoveInputLike} from "../shared/movement.js";
-import type { ArenaEntity, CancelEvent, CastEvent, ChannelState, DamageSource, Shape, SpellRequest } from "./spells/types.js";
+import type { ActiveStatus, ArenaEntity, CancelEvent, CastEvent, ChannelState, DamageSource, Shape, SpellRequest } from "./spells/types.js";
 export interface Vec2 { x:number, y:number }
 
 export interface Fighter extends EntityState {
@@ -17,17 +17,21 @@ export interface Fighter extends EntityState {
     eliminatedAtTick:number|null;
     placement:number | null;
     forfeited: boolean;
+    isBot: boolean;
     aim: Vec2 | null;
     loadout: string[];
     cooldownLeft: number[];
     channel: ChannelState | null;
     spellRequest: SpellRequest;
+    statuses: ActiveStatus[];
 }
 
 export type MatchPhase = "waiting" | "countdown" | "playing" | "ended" | "round_end";
+export type GameMode = "ARENA" | "AI";
 
 export interface MatchState {
     id: string;
+    gameMode: GameMode;
     phase: MatchPhase;
     tick: number;
     countdownLeft: number;
@@ -73,6 +77,7 @@ export interface ParticipantResult {
     playerId:string;
     userId:string | null;
     username:string;
+    isBot?:boolean;
     placement:number;
     result: "WIN" | "LOSS" | "DRAW";
     kills:number;
@@ -81,7 +86,7 @@ export interface ParticipantResult {
 
 export interface MatchResult {
     matchId: string;
-    gameMode: "ARENA";
+    gameMode: GameMode;
     endReason: EndReason;
     isDraw: boolean;
     winnerPlayerId: string | null;
@@ -154,6 +159,9 @@ export interface PlayerSeat {
     id: string;
     userId: string | null;
     username: string;
+    // The spells chosen with loadout:set; DEFAULT_LOADOUT when missing.
+    loadout?: string[];
+    isBot?: boolean;
 }
 
 export interface StateChannel {
@@ -178,6 +186,14 @@ export interface StatePlayer {
     vx: number;
     vy: number;
     attackCooldown: number;
+    statuses: StateStatus[];
+}
+
+// A status as the screen sees it: its kind, the ticks it still lasts, and for "speed" its factor.
+export interface StateStatus {
+    kind: string;
+    left: number;
+    factor?: number;
 }
 
 // One entity as the screen sees it, in the "entities" event.

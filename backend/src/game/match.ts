@@ -36,7 +36,8 @@ import type {
 import { DEFAULT_LOADOUT, getSpell } from "./spells/catalog.js";
 import { aimPoint, applyOutput, emptyOutput } from "./spells/effects.js";
 import { castContext, processSpellRequests, tickSpellTimers } from "./spells/channel.js";
-import { effectiveInput } from "./spells/status.js";
+import { effectiveInput, tickStatuses } from "./spells/status.js";
+import { blockFighters } from "./spells/walls.js";
 import { stepEntities } from "./spells/entities.js";
 
 export function createMatch(id: string, seats: PlayerSeat[]): MatchState {
@@ -68,15 +69,18 @@ export function createMatch(id: string, seats: PlayerSeat[]): MatchState {
             eliminatedAtTick: null,
             placement: null,
             forfeited: false,
+            isBot: Boolean(seat.isBot),
             aim: null,
-            loadout: [...DEFAULT_LOADOUT],
-            cooldownLeft: DEFAULT_LOADOUT.map(() => 0),
+            loadout: seat.loadout ? [...seat.loadout] : [...DEFAULT_LOADOUT],
+            cooldownLeft: seat.loadout ? seat.loadout.map(() => 0) : DEFAULT_LOADOUT.map(() => 0),
             channel: null,
             spellRequest: { startSlot: null, release: false, cancel: false },
+            statuses: [],
         });
     }
     return {
         id: id,
+        gameMode: seats.some((s) => s.isBot) ? "AI" : "ARENA",
         phase: "waiting",
         tick: 0,
         countdownLeft: COUNTDOWN_TICKS,
@@ -176,6 +180,7 @@ export function snapshotState(match: MatchState): Record<string, StatePlayer> {
             vx: f.vx,
             vy: f.vy,
             attackCooldown: attackCooldownLeft(f, match.tick),
+            statuses: f.statuses.map((st) => st.def.kind === "speed" ? { kind: st.def.kind, left: st.left, factor: st.def.factor } : { kind: st.def.kind, left: st.left }),
         };
     }
     return out;
@@ -278,6 +283,7 @@ export function stepMatch(match: MatchState): TickEvents {
             else
                 f.facing = facingFromInput(f.input, f.facing);
         }
+        blockFighters(match);
         processSpellRequests(match, out);
         for (const d of meleeDamages(resolveAttacks(match.fighters, match.tick)))
             out.damages.push(d);
@@ -287,6 +293,7 @@ export function stepMatch(match: MatchState): TickEvents {
                 events.attacks.push({ attackerId: f.id });
         }
         stepEntities(match, out);
+        tickStatuses(match, out);
         events.hits = applyOutput(match, out);
         events.casts = out.casts;
         events.cancels = out.cancels;
