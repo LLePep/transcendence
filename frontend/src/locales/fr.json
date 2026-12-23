@@ -556,5 +556,47 @@
       "alreadyBlocked": "Ce joueur est déjà bloqué.",
       "blockNotFound": "Joueur bloqué introuvable."
     }
+  },
+  "play": {
+    "me": "Moi",
+    "controls": {
+      "quit": "Quitter",
+      "changeLevel": "Changer de niveau",
+      "retry": "Réessayer",
+      "login": "Se connecter"
+    },
+    "hud": {
+      "connecting": "Connexion...",
+      "connected": "Connecté : {{id}}",
+      "waitingOpponent": "En attente d'un adversaire...",
+      "startingAi": "Lancement du match contre l'IA...",
+      "matchFound": "Match trouvé !",
+      "disconnected": "Déconnecté, reconnexion...",
+      "authRequired": "Connectez-vous pour jouer",
+      "serverError": "Impossible de joindre le serveur",
+      "botUnavailable": "Impossible de lancer le bot, réessayez.",
+      "matchCancelled": "Match annulé",
+      "alreadyInGame": "Une partie est déjà en cours sur un autre onglet.",
+      "playersCount": "Joueurs : {{count}}"
+    },
+    "aiDifficulty": {
+      "title": "Choisissez le niveau de l'IA",
+      "subtitle": "Sélectionnez la difficulté de votre adversaire avant d'entrer dans l'arène.",
+      "beginner": {
+        "label": "NOVA — Facile",
+        "description": "Déplacements lents avec de courtes pauses, idéal pour s'échauffer."
+      },
+      "intermediate": {
+        "label": "ORION — Intermédiaire",
+        "description": "Déplacements continus et réguliers dans l'arène."
+      },
+      "expert": {
+        "label": "ATLAS — Difficile",
+        "description": "Esquives et changements de direction rapides."
+      }
+    },
+    "custom": {
+      "description": "Les arènes privées avec code d'invitation sont en cours de développement. Revenez bientôt pour défier vos amis !"
+    }
   }
 }

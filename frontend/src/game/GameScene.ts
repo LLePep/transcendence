@@ -1,4 +1,5 @@
 import * as Phaser from "phaser";
+import i18n from "../i18n";
 import { createAnimations } from "./animations/stickman";
 import { preloadCountdown, showCountdown } from "./animations/countdown";
 import { socket } from "./network";
@@ -13,6 +14,8 @@ import type {HitMessage, State, MatchStartMessage, AttackMessage} from "./protoc
 export const ARENA_WIDTH = 800;
 export const ARENA_HEIGHT = 600;
 const TICK_RATE = 30;
+
+export type PlaySceneError = "auth" | "connection" | "cancelled" | null;
 
 export class GameScene extends Phaser.Scene {
   private playersById = new Map<string, Player>();
@@ -44,7 +47,19 @@ export class GameScene extends Phaser.Scene {
 
     this.listenToServer();
 
-    socket.connect();
+    if (!socket.connected) {
+      socket.connect();
+    }
+  }
+
+  private setSceneError(error: PlaySceneError) {
+    const onSceneError = this.registry.get("onSceneError") as ((err: PlaySceneError) => void) | undefined;
+    onSceneError?.(error);
+  }
+
+  private stopCountdown() {
+    this.cancelCountdown?.();
+    this.cancelCountdown = null;
   }
 
   /** Registers the reactions to the events sent by the server. */
@@ -60,7 +75,15 @@ export class GameScene extends Phaser.Scene {
     });
 
 
-    socket.on("match:start", (start: MatchStartMessage) => {
+    const syncMatchStart = (start: MatchStartMessage) => {
+      if (!isAlive()) return;
+      this.hasStartedMatch = true;
+      this.setSceneError(null);
+      if (start.gameMode === "ARENA" || start.gameMode === "AI") {
+        activeMode = start.gameMode === "AI" ? "ai" : "online";
+        const onModeSync = this.registry.get("onModeSync") as ((syncedMode: "online" | "ai") => void) | undefined;
+        onModeSync?.(activeMode);
+      }
       this.myPlayerId = start.you;
       this.lastAim = { x: -1, y: -1 };
       showCountdown(this, Math.round(start.countdownTicks / TICK_RATE));
@@ -93,8 +116,10 @@ export class GameScene extends Phaser.Scene {
     for (const [id, {x, y, hp, facingX, facingY}] of Object.entries(state)) {
       let player = this.playersById.get(id);
       if (!player) {
-        const color = id === this.myPlayerId ? 0x4ade80 : 0xf87171;
-        player = new Player(this, x, y, color);
+        const isSelf = id === this.myPlayerId;
+        const color = isSelf ? 0x4ade80 : 0xf87171;
+        const label = isSelf ? i18n.t("play.me") : (this.namesById.get(id) ?? id);
+        player = new Player(this, x, y, color, label, isSelf);
         this.playersById.set(id, player);
       }
       player.update(x, y, hp, facingX, facingY);
@@ -107,12 +132,13 @@ export class GameScene extends Phaser.Scene {
     this.playersById.get(hit.targetId)?.playHit();
   }
 
-  /** Removes every player from the screen (on disconnect). */
+  /** Removes every player from the screen (on disconnect or teardown). */
   private clearArena() {
     for (const player of this.playersById.values()) {
       player.destroy();
     }
     this.playersById.clear();
+    this.namesById.clear();
     this.updatePlayerCount();
   }
 
@@ -122,6 +148,7 @@ export class GameScene extends Phaser.Scene {
 
   /** Called every frame: sends the attack, and the movement only when it changes. */
   update() {
+    if (this.isTornDown) return;
     if (this.controls.attackPressed()) {
       socket.emit("attack");
       if (this.myPlayerId)

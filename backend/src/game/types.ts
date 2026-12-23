@@ -17,6 +17,7 @@ export interface Fighter extends EntityState {
     eliminatedAtTick:number|null;
     placement:number | null;
     forfeited: boolean;
+    isBot: boolean;
     aim: Vec2 | null;
     loadout: string[];
     cooldownLeft: number[];
@@ -25,9 +26,11 @@ export interface Fighter extends EntityState {
 }
 
 export type MatchPhase = "waiting" | "countdown" | "playing" | "ended" | "round_end";
+export type GameMode = "ARENA" | "AI";
 
 export interface MatchState {
     id: string;
+    gameMode: GameMode;
     phase: MatchPhase;
     tick: number;
     countdownLeft: number;
@@ -73,6 +76,7 @@ export interface ParticipantResult {
     playerId:string;
     userId:string | null;
     username:string;
+    isBot?:boolean;
     placement:number;
     result: "WIN" | "LOSS" | "DRAW";
     kills:number;
@@ -81,7 +85,7 @@ export interface ParticipantResult {
 
 export interface MatchResult {
     matchId: string;
-    gameMode: "ARENA";
+    gameMode: GameMode;
     endReason: EndReason;
     isDraw: boolean;
     winnerPlayerId: string | null;
@@ -154,6 +158,7 @@ export interface PlayerSeat {
     id: string;
     userId: string | null;
     username: string;
+    isBot?: boolean;
 }
 
 export interface StateChannel {

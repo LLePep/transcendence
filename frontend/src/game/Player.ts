@@ -68,9 +68,16 @@ export class Player {
         slash.once("animationcomplete", () => slash.destroy());
     }
 
-    playHit() {
-        this.sprite.play("hit");
+    const halfTagW = this.nameTag.width / 2;
+    const clampedX = Phaser.Math.Clamp(x, halfTagW + 4, this.arenaWidth - halfTagW - 4);
+    if (placeBelow) {
+      this.nameTag.setOrigin(0.5, 0);
+      this.nameTag.setPosition(clampedX, y + NAME_OFFSET_BELOW);
+    } else {
+      this.nameTag.setOrigin(0.5, 1);
+      this.nameTag.setPosition(clampedX, y - NAME_OFFSET_ABOVE_HEAD);
     }
+  }
 
     destroy() {
         this.weapon.scene.tweens.killTweensOf(this);
