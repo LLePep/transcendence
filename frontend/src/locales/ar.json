@@ -577,7 +577,8 @@
       "botUnavailable": "تعذر تشغيل البوت، حاول مرة أخرى.",
       "matchCancelled": "تم إلغاء المباراة",
       "alreadyInGame": "هناك مباراة جارية بالفعل في علامة تبويب أخرى.",
-      "playersCount": "اللاعبون: {{count}}"
+      "playersCount": "اللاعبون: {{count}}",
+      "round": "الجولة {{round}}"
     },
     "aiDifficulty": {
       "title": "اختر مستوى الذكاء الاصطناعي",

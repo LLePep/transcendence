@@ -6,7 +6,8 @@ import { socket } from "./network";
 import { LifeBar } from "./LifeBar";
 import { Player } from "./Player";
 import { Controls } from "./Controls";
-import type { HitMessage, State, MatchStartMessage } from "./protocol";
+import { Hud } from "./Hud";
+import type { AttackMessage, HitMessage, MatchStartMessage, RoundStartMessage, State } from "./protocol";
 
 // Must match backend/src/shared/constants.ts
 // TODO: move shared/ to the repo root so front and back import the same constants
@@ -19,11 +20,11 @@ export type PlaySceneError = "auth" | "connection" | "cancelled" | null;
 export class GameScene extends Phaser.Scene {
   private playersById = new Map<string, Player>();
   private namesById = new Map<string, string>();
-  private status!: Phaser.GameObjects.Text;
-  private playerCountText!: Phaser.GameObjects.Text;
   private controls!: Controls;
+  private hud!: Hud;
   private myPlayerId: string | null = null;
   private lastInput = { moveX: 0, moveY: 0 };
+  private lastAim = { x: -1, y: -1 };
   private cleanupSocket: (() => void) | null = null;
   private cancelCountdown: (() => void) | null = null;
   private isTornDown = false;
@@ -53,15 +54,11 @@ export class GameScene extends Phaser.Scene {
     this.myPlayerId = null;
     this.lastInput = { moveX: 0, moveY: 0 };
 
-    this.status = this.add.text(10, 10, i18n.t("play.hud.connecting"), { color: "#ffffff" }).setDepth(20);
-
     createAnimations(this);
 
     this.controls = new Controls(this);
 
-    this.playerCountText = this.add
-      .text(10, 30, i18n.t("play.hud.playersCount", { count: 0 }), { color: "#ffffff" })
-      .setDepth(20);
+    this.hud = new Hud(this);
 
     this.registry.set("teardownScene", () => this.teardown());
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.teardown());
@@ -98,7 +95,7 @@ export class GameScene extends Phaser.Scene {
     const onConnect = () => {
       if (!isAlive()) return;
       this.setSceneError(null);
-      this.status.setText(i18n.t("play.hud.connected", { id: socket.id }));
+      this.hud.setStatus(i18n.t("play.hud.connected", { id: socket.id }));
       if (activeMode === "ai") {
         socket.emit("queue:join_bot", { difficulty });
       } else {
@@ -108,7 +105,7 @@ export class GameScene extends Phaser.Scene {
 
     const onQueueJoined = () => {
       if (!isAlive()) return;
-      this.status.setText(
+      this.hud.setStatus(
         i18n.t(activeMode === "ai" ? "play.hud.startingAi" : "play.hud.waitingOpponent")
       );
     };
@@ -123,15 +120,29 @@ export class GameScene extends Phaser.Scene {
         onModeSync?.(activeMode);
       }
       this.myPlayerId = start.you;
+      this.lastAim = { x: -1, y: -1 };
       this.namesById.clear();
       for (const p of start.players ?? []) {
         this.namesById.set(p.id, p.username);
       }
-      this.status.setText(i18n.t("play.hud.matchFound"));
+      this.hud.setStatus(i18n.t("play.hud.matchFound"));
       this.stopCountdown();
       if (start.countdownTicks > 0) {
         this.cancelCountdown = showCountdown(this, Math.round(start.countdownTicks / TICK_RATE));
       }
+    };
+
+    const onMatchStart = (start: MatchStartMessage) => {
+      if (!isAlive()) return;
+      syncMatchStart(start);
+      this.hud.setRound(1);
+    };
+
+    const onRoundStart = (start: RoundStartMessage) => {
+      if (!isAlive()) return;
+      this.hud.setRound(start.round);
+      this.stopCountdown();
+      this.cancelCountdown = showCountdown(this, Math.round(start.countdownTicks / TICK_RATE));
     };
 
     const onDisconnect = () => {
@@ -141,11 +152,11 @@ export class GameScene extends Phaser.Scene {
       if (activeMode === "ai" && this.hasStartedMatch) {
         // AI matches have no server-side reconnect grace; stop auto-reconnect from starting a new match.
         socket.disconnect();
-        this.status.setText(i18n.t("play.hud.matchCancelled"));
+        this.hud.setStatus(i18n.t("play.hud.matchCancelled"));
         this.setSceneError("cancelled");
         return;
       }
-      this.status.setText(i18n.t("play.hud.disconnected"));
+      this.hud.setStatus(i18n.t("play.hud.disconnected"));
     };
 
     const onMatchCancelled = (payload?: { reason?: string }) => {
@@ -154,9 +165,9 @@ export class GameScene extends Phaser.Scene {
       this.clearArena();
       this.setSceneError("cancelled");
       if (payload?.reason === "bot_timeout" || payload?.reason === "bot_unavailable") {
-        this.status.setText(i18n.t("play.hud.botUnavailable"));
+        this.hud.setStatus(i18n.t("play.hud.botUnavailable"));
       } else {
-        this.status.setText(i18n.t("play.hud.matchCancelled"));
+        this.hud.setStatus(i18n.t("play.hud.matchCancelled"));
       }
     };
 
@@ -166,9 +177,9 @@ export class GameScene extends Phaser.Scene {
       this.clearArena();
       this.setSceneError("cancelled");
       if (payload?.code === "already_in_game") {
-        this.status.setText(i18n.t("play.hud.alreadyInGame"));
+        this.hud.setStatus(i18n.t("play.hud.alreadyInGame"));
       } else {
-        this.status.setText(i18n.t("play.hud.serverError"));
+        this.hud.setStatus(i18n.t("play.hud.serverError"));
       }
     };
 
@@ -178,16 +189,23 @@ export class GameScene extends Phaser.Scene {
       if (err?.message?.startsWith("AUTH_")) {
         socket.disconnect();
         this.setSceneError("auth");
-        this.status.setText(i18n.t("play.hud.authRequired"));
+        this.hud.setStatus(i18n.t("play.hud.authRequired"));
       } else {
         this.setSceneError("connection");
-        this.status.setText(i18n.t("play.hud.serverError"));
+        this.hud.setStatus(i18n.t("play.hud.serverError"));
       }
     };
 
     const onState = (state: State) => {
       if (!isAlive()) return;
       this.applyState(state);
+    };
+
+    const onAttack = (attack: AttackMessage) => {
+      if (!isAlive()) return;
+      // Our own attack was already played locally.
+      if (attack.attackerId !== this.myPlayerId)
+        this.playersById.get(attack.attackerId)?.playAttack();
     };
 
     const onHit = (hit: HitMessage) => {
@@ -197,7 +215,9 @@ export class GameScene extends Phaser.Scene {
 
     socket.on("connect", onConnect);
     socket.on("queue:joined", onQueueJoined);
-    socket.on("match:start", syncMatchStart);
+    socket.on("match:start", onMatchStart);
+    socket.on("round:start", onRoundStart);
+    socket.on("player:attack", onAttack);
     socket.on("match:resume", syncMatchStart);
     socket.on("disconnect", onDisconnect);
     socket.on("match:cancelled", onMatchCancelled);
@@ -209,7 +229,9 @@ export class GameScene extends Phaser.Scene {
     this.cleanupSocket = () => {
       socket.off("connect", onConnect);
       socket.off("queue:joined", onQueueJoined);
-      socket.off("match:start", syncMatchStart);
+      socket.off("match:start", onMatchStart);
+      socket.off("round:start", onRoundStart);
+      socket.off("player:attack", onAttack);
       socket.off("match:resume", syncMatchStart);
       socket.off("disconnect", onDisconnect);
       socket.off("match:cancelled", onMatchCancelled);
@@ -246,7 +268,7 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
-    for (const [id, { x, y, hp }] of Object.entries(state)) {
+    for (const [id, { x, y, hp, facingX, facingY }] of Object.entries(state)) {
       let player = this.playersById.get(id);
       if (!player) {
         const isSelf = id === this.myPlayerId;
@@ -255,16 +277,13 @@ export class GameScene extends Phaser.Scene {
         player = new Player(this, x, y, color, label, isSelf);
         this.playersById.set(id, player);
       }
-      player.update(x, y, hp);
+      player.update(x, y, hp, facingX, facingY);
     }
     this.updatePlayerCount();
   }
 
-  /** A hit landed. Our own attack was already played locally, so it is not replayed. */
+  /** A hit landed: the swing itself comes from "player:attack". */
   private onHit(hit: HitMessage) {
-    if (hit.attackerId !== this.myPlayerId) {
-      this.playersById.get(hit.attackerId)?.playAttack();
-    }
     this.playersById.get(hit.targetId)?.playHit();
   }
 
@@ -279,8 +298,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   private updatePlayerCount() {
-    if (this.isTornDown || !this.playerCountText?.scene) return;
-    this.playerCountText.setText(i18n.t("play.hud.playersCount", { count: this.playersById.size }));
+    if (this.isTornDown || !this.hud) return;
+    this.hud.setPlayerCount(this.playersById.size);
   }
 
   /** Called every frame: sends the attack, and the movement only when it changes. */
@@ -295,6 +314,11 @@ export class GameScene extends Phaser.Scene {
     if (input.moveX !== this.lastInput.moveX || input.moveY !== this.lastInput.moveY) {
       this.lastInput = input;
       socket.emit("input", input);
+    }
+    const aim = this.controls.readAim();
+    if (aim.x !== this.lastAim.x || aim.y !== this.lastAim.y) {
+      this.lastAim = aim;
+      socket.emit("aim", aim);
     }
   }
 }

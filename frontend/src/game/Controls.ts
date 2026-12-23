@@ -14,6 +14,7 @@ const KEY_BINDINGS: Record<Direction, string[]> = {
 export class Controls {
     private movementKeys: Record<Direction, Phaser.Input.Keyboard.Key[]>;
     private attackKey: Phaser.Input.Keyboard.Key;
+    private pointer: Phaser.Input.Pointer;
 
     constructor(scene: Phaser.Scene) {
         const keyboard = scene.input.keyboard!;
@@ -25,6 +26,11 @@ export class Controls {
             right: bind(KEY_BINDINGS.right)
         };
         this.attackKey = keyboard.addKey(ATTACK_KEY);
+        this.pointer = scene.input.activePointer;
+    }
+
+    readAim() {
+        return { x: Math.round(this.pointer.worldX), y: Math.round(this.pointer.worldY) };
     }
 
     readMovement() {
