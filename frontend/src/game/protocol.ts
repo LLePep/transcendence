@@ -12,3 +12,6 @@ export type MatchStartMessage = {you: string; countdownTicks: number};
 
 /** Event "player:attack":  sent whether it hits or not.*/
 export type AttackMessage = {attackerId: string};
+
+/**Event "round:start": for all other round start like the second and next one */
+export type RoundStartMessage = { round: number; countdownTicks: number };

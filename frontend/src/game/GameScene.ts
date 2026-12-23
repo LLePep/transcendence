@@ -6,7 +6,7 @@ import { LifeBar } from "./LifeBar";
 import { Player } from "./Player";
 import { Controls } from "./Controls";
 import { Hud } from "./Hud";
-import type {HitMessage, State, MatchStartMessage, AttackMessage} from "./protocol";
+import type {HitMessage, State, MatchStartMessage, AttackMessage, RoundStartMessage} from "./protocol";
 
 // Must match backend/src/shared/constants.ts
 // TODO: move shared/ to the repo root so front and back import the same constants
@@ -65,12 +65,18 @@ export class GameScene extends Phaser.Scene {
       this.lastAim = { x: -1, y: -1 };
       showCountdown(this, Math.round(start.countdownTicks / TICK_RATE));
       this.hud.setStatus("Match found!");
+      this.hud.setRound(1);
     });
 
     socket.on("disconnect", () => {
       this.hud.setStatus("Disconnect, reconnection in progress...");
       this.clearArena();
     });
+
+    socket.on("round:start", (start: RoundStartMessage) => {
+      this.hud.setRound(start.round);
+      showCountdown(this, Math.round(start.countdownTicks / TICK_RATE));
+    })
 
     socket.on("queue:joined", () => this.hud.setStatus("Waiting for an opponent..."));
     socket.on("connect_error", () => this.hud.setStatus("Unable to reach the server"));
