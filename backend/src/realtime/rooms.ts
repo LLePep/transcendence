@@ -5,23 +5,37 @@ import { recordMatchResult } from '../services/matchStats.service.js';
 import { broadcastPresenceToFriends, emitToUser } from '../services/presence.service.js';
 
 const savedMatchIds = new Set<string>();
+const statusQueues = new Map<string, Promise<void>>();
 
 /**
  * Updates a connected player's status (IN_LOBBY / IN_GAME / ONLINE) without overriding OFFLINE,
+ * serialized per userId to prevent concurrent updates from applying out of order,
  * and broadcasts the live update to friends via /presence.
  */
-export async function updatePlayerStatus(userId: string, status: UserStatus): Promise<void> {
-  try {
-    const updated = await prisma.user.updateMany({
-      where: { id: userId, status: { notIn: ['OFFLINE', status] } },
-      data: { status },
+export function updatePlayerStatus(userId: string, status: UserStatus): Promise<void> {
+  const previous = statusQueues.get(userId) ?? Promise.resolve();
+  const next = previous
+    .catch(() => undefined)
+    .then(async () => {
+      try {
+        const updated = await prisma.user.updateMany({
+          where: { id: userId, status: { notIn: ['OFFLINE', status] } },
+          data: { status },
+        });
+        if (updated.count > 0) {
+          await broadcastPresenceToFriends(userId, status);
+        }
+      } catch (error) {
+        console.error(`[Rooms] Failed to update status for ${userId}:`, error);
+      } finally {
+        if (statusQueues.get(userId) === next) {
+          statusQueues.delete(userId);
+        }
+      }
     });
-    if (updated.count > 0) {
-      await broadcastPresenceToFriends(userId, status);
-    }
-  } catch (error) {
-    console.error(`[Rooms] Failed to update status for ${userId}:`, error);
-  }
+
+  statusQueues.set(userId, next);
+  return next;
 }
 
 /**
@@ -36,10 +50,12 @@ export async function finishMatchRoom(
   savedMatchIds.add(result.matchId);
 
   try {
-    const { unlockedAchievements } = await recordMatchResult(result);
-    for (const [userId, codes] of Object.entries(unlockedAchievements)) {
-      if (codes.length > 0) {
-        emitToUser(userId, 'achievements:unlocked', codes);
+    if (result.gameMode !== 'AI' && !result.participants.some((p) => p.isBot)) {
+      const { unlockedAchievements } = await recordMatchResult(result);
+      for (const [userId, codes] of Object.entries(unlockedAchievements)) {
+        if (codes.length > 0) {
+          emitToUser(userId, 'achievements:unlocked', codes);
+        }
       }
     }
   } catch (error) {
