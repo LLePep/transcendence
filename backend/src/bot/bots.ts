@@ -1,3 +1,4 @@
+import type { Shape } from "../game/spells/types.js";
 import type { SpellInfo, StateEntity } from "../game/types.js";
 import type { BotWorldState, ObservedPlayer } from "./WorldState.js";
 
@@ -96,18 +97,30 @@ function isSpellReady(self: ObservedPlayer, spell: SpellInfo | undefined): spell
   return Boolean(spell && (self.cooldowns[spell.slot] ?? 1) === 0);
 }
 
-function isNearFireZone(x: number, y: number, entities: StateEntity[]): boolean {
+function getCircleRadius(shape: Shape, fallback: number): number {
+  return shape.kind === "circle" ? shape.radius : fallback;
+}
+
+function isHazardEntity(e: StateEntity, selfId: string): boolean {
+  return (
+    e.visual === "fire_zone" ||
+    e.visual === "poison_zone" ||
+    (e.visual === "slow_field" && e.ownerId !== selfId)
+  );
+}
+
+function isNearHazardZone(x: number, y: number, selfId: string, entities: StateEntity[]): boolean {
   for (const e of entities) {
-    if (e.visual !== "fire_zone") continue;
-    const dangerRadius = (e.shape.radius || 40) + 26;
+    if (!isHazardEntity(e, selfId)) continue;
+    const dangerRadius = getCircleRadius(e.shape, 45) + 26;
     if (Math.hypot(x - e.x, y - e.y) < dangerRadius) return true;
   }
   return false;
 }
 
 /**
- * Computes a steering vector pushing the bot away from fire zones, incoming enemy
- * projectiles, and arena walls.
+ * Computes a steering vector pushing the bot away from hazard zones (fire, poison, slow),
+ * incoming enemy projectiles, and arena walls.
  */
 function computeDodgeVector(
   self: ObservedPlayer,
@@ -122,8 +135,8 @@ function computeDodgeVector(
     const relY = self.y - e.y;
     const dist = Math.hypot(relX, relY);
 
-    if (e.visual === "fire_zone") {
-      const safeRadius = (e.shape.radius || 40) + world.rules.playerHalf + 24;
+    if (isHazardEntity(e, self.id)) {
+      const safeRadius = getCircleRadius(e.shape, 45) + world.rules.playerHalf + 24;
       if (dist < safeRadius) {
         inImmediateDanger = true;
         const nx = dist > 0.01 ? relX / dist : 1;
@@ -135,14 +148,20 @@ function computeDodgeVector(
       continue;
     }
 
-    if (e.ownerId === self.id || (e.dirX === 0 && e.dirY === 0)) continue;
+    if (
+      (e.visual !== "arrow" && e.visual !== "fireball") ||
+      e.ownerId === self.id ||
+      (e.dirX === 0 && e.dirY === 0)
+    ) {
+      continue;
+    }
 
     // Project bot position onto projectile forward ray
     const along = relX * e.dirX + relY * e.dirY;
     if (along < -12 || along > 260) continue;
 
     const perp = relX * -e.dirY + relY * e.dirX;
-    const dangerWidth = (e.shape.radius || 8) + world.rules.playerHalf + 28;
+    const dangerWidth = getCircleRadius(e.shape, 8) + world.rules.playerHalf + 28;
     if (Math.abs(perp) < dangerWidth) {
       inImmediateDanger = true;
       const side = perp >= 0 ? 1 : -1;
@@ -338,7 +357,7 @@ class ArenaBot implements BotBrain {
           );
           if (
             Math.hypot(escapeX - self.x, escapeY - self.y) >= teleportSpell.minRange &&
-            !isNearFireZone(escapeX, escapeY, world.entities)
+            !isNearHazardZone(escapeX, escapeY, self.id, world.entities)
           ) {
             chosenSpell = teleportSpell;
             chosenAim = { x: escapeX, y: escapeY };
@@ -347,7 +366,7 @@ class ArenaBot implements BotBrain {
         } else if (distance > 230 && enemy.hp <= 30 && self.hp >= 60) {
           const gapX = clamp(enemy.x - dirX * 36, 48, world.arena.width - 48);
           const gapY = clamp(enemy.y - dirY * 36, 48, world.arena.height - 48);
-          if (!isNearFireZone(gapX, gapY, world.entities)) {
+          if (!isNearHazardZone(gapX, gapY, self.id, world.entities)) {
             chosenSpell = teleportSpell;
             chosenAim = { x: gapX, y: gapY };
             this.teleportTarget = chosenAim;
