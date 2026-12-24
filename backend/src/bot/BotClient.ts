@@ -18,6 +18,7 @@ export interface BotClientOptions {
   serverUrl: string;
   botToken: string;
   botName?: string;
+  loadout?: string[];
   brain?: BotBrain;
   logIntervalMs?: number;
   onFail?: () => void;
@@ -61,6 +62,9 @@ export class BotClient {
   private registerListeners(): void {
     this.socket.on("connect", () => {
       this.log(`Connected (${this.socket.id}), joining match...`);
+      if (this.options.loadout) {
+        this.socket.emit("loadout:set", { spells: this.options.loadout });
+      }
       this.socket.emit("bot:join", { token: this.options.botToken });
     });
 

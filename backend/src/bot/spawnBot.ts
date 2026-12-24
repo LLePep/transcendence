@@ -8,11 +8,12 @@ export function spawnMatchBot(
   onFail?: () => void
 ): BotClient {
   const serverUrl = `http://127.0.0.1:${port}`;
-  const { brain, botName } = createBotBrain(difficulty);
+  const { brain, botName, loadout } = createBotBrain(difficulty);
   return new BotClient({
     serverUrl,
     botToken,
     botName,
+    loadout,
     brain,
     onFail,
   });

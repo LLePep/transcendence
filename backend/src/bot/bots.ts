@@ -32,6 +32,7 @@ export function sanitizeBotDifficulty(value: unknown): BotDifficulty {
 }
 
 interface BotConfig {
+  loadout: string[];
   reactionMs: number;
   attackDelayMs: number;
   leadFactor: number;
@@ -41,10 +42,15 @@ interface BotConfig {
   arrowChance: number;
   useFireball: boolean;
   useTeleport: boolean;
+  usePoisonFlask: boolean;
+  useSlowField: boolean;
+  useHaste: boolean;
+  useWall: boolean;
 }
 
 const DIFFICULTY_CONFIG: Record<BotDifficulty, BotConfig> = {
   beginner: {
+    loadout: ["haste_potion", "arrow", "slow_field"],
     reactionMs: 380,
     attackDelayMs: 1450,
     leadFactor: 0,
@@ -54,8 +60,13 @@ const DIFFICULTY_CONFIG: Record<BotDifficulty, BotConfig> = {
     arrowChance: 0,
     useFireball: false,
     useTeleport: false,
+    usePoisonFlask: false,
+    useSlowField: false,
+    useHaste: true,
+    useWall: false,
   },
   intermediate: {
+    loadout: ["arrow", "poison_flask", "slow_field"],
     reactionMs: 140,
     attackDelayMs: 750,
     leadFactor: 0.45,
@@ -65,8 +76,13 @@ const DIFFICULTY_CONFIG: Record<BotDifficulty, BotConfig> = {
     arrowChance: 0.75,
     useFireball: true,
     useTeleport: false,
+    usePoisonFlask: true,
+    useSlowField: true,
+    useHaste: false,
+    useWall: false,
   },
   expert: {
+    loadout: ["fireball", "wall", "teleport"],
     reactionMs: 0,
     attackDelayMs: 0,
     leadFactor: 0.9,
@@ -76,6 +92,10 @@ const DIFFICULTY_CONFIG: Record<BotDifficulty, BotConfig> = {
     arrowChance: 1.0,
     useFireball: true,
     useTeleport: true,
+    usePoisonFlask: true,
+    useSlowField: true,
+    useHaste: true,
+    useWall: true,
   },
 };
 
@@ -257,24 +277,35 @@ class ArenaBot implements BotBrain {
     // 1. Handle active spell channel (aim + release/cancel before overcharge)
     if (self.channel) {
       this.pendingCastUntilMs = 0;
-      const spell = findSpell(world, self.channel.spellId);
-      const isTeleport = self.channel.spellId === "teleport";
-      const speed = self.channel.spellId === "fireball" ? 500 : 900;
+      const spellId = self.channel.spellId;
+      const spell = findSpell(world, spellId);
+      const isTeleport = spellId === "teleport";
+      const isInstant = spellId === "haste_potion";
+      const isWall = spellId === "wall";
+      const speed =
+        spellId === "fireball" ? 500 : spellId === "poison_flask" ? 600 : 900;
       const aim = isTeleport
         ? (this.teleportTarget ?? { x: enemy.x, y: enemy.y })
-        : computePredictedAim(self, enemy, speed, this.config.leadFactor, world);
+        : isWall || isInstant
+          ? { x: enemy.x, y: enemy.y }
+          : computePredictedAim(self, enemy, speed, this.config.leadFactor, world);
 
-      const desiredRange = isTeleport
-        ? Math.hypot(aim.x - self.x, aim.y - self.y)
-        : clamp(distance + 18, spell?.minRange ?? 100, spell?.maxRange ?? 450);
+      const desiredRange = isInstant
+        ? 0
+        : isTeleport
+          ? Math.hypot(aim.x - self.x, aim.y - self.y)
+          : isWall
+            ? clamp(distance * 0.45, spell?.minRange ?? 80, 140)
+            : clamp(distance + 12, spell?.minRange ?? 100, spell?.maxRange ?? 450);
 
       let spellAction: BotSpellAction | null = null;
       const maxSafeTicks = (spell?.maxTicks ?? self.channel.maxTicks) - 4;
       const fullTicks = spell?.fullTicks ?? 30;
 
-      if (!isTeleport && distance <= meleeReach && self.channel.ticks < 8) {
+      if (!isTeleport && !isInstant && !isWall && distance <= meleeReach && self.channel.ticks < 8) {
         spellAction = { type: "cancel" };
       } else if (
+        isInstant ||
         self.channel.ticks >= maxSafeTicks ||
         self.channel.ticks >= fullTicks ||
         (self.channel.ticks >= 2 && self.channel.range >= desiredRange)
@@ -296,10 +327,15 @@ class ArenaBot implements BotBrain {
     const arrowSpell = findSpell(world, "arrow");
     const fireballSpell = findSpell(world, "fireball");
     const teleportSpell = findSpell(world, "teleport");
+    const poisonSpell = findSpell(world, "poison_flask");
+    const slowSpell = findSpell(world, "slow_field");
+    const hasteSpell = findSpell(world, "haste_potion");
+    const wallSpell = findSpell(world, "wall");
 
     const hasRangedReady =
       (this.config.arrowChance > 0 && isSpellReady(self, arrowSpell)) ||
-      (this.config.useFireball && isSpellReady(self, fireballSpell));
+      (this.config.useFireball && isSpellReady(self, fireballSpell)) ||
+      (this.config.usePoisonFlask && isSpellReady(self, poisonSpell));
     const targetDist =
       !hasRangedReady || enemy.hp <= world.rules.attackDamage
         ? meleeReach - 10
@@ -376,6 +412,47 @@ class ArenaBot implements BotBrain {
 
       if (
         !chosenSpell &&
+        this.config.useWall &&
+        isSpellReady(self, wallSpell) &&
+        (dodge.inImmediateDanger || (self.hp <= 50 && distance < 170))
+      ) {
+        chosenSpell = wallSpell;
+        chosenAim = { x: enemy.x, y: enemy.y };
+      }
+
+      if (
+        !chosenSpell &&
+        this.config.useHaste &&
+        isSpellReady(self, hasteSpell) &&
+        (distance > 180 || dodge.inImmediateDanger)
+      ) {
+        chosenSpell = hasteSpell;
+      }
+
+      if (
+        !chosenSpell &&
+        this.config.useSlowField &&
+        isSpellReady(self, slowSpell) &&
+        distance >= 90 &&
+        distance <= slowSpell.maxRange - 20
+      ) {
+        chosenSpell = slowSpell;
+        chosenAim = computePredictedAim(self, enemy, 700, this.config.leadFactor, world);
+      }
+
+      if (
+        !chosenSpell &&
+        this.config.usePoisonFlask &&
+        isSpellReady(self, poisonSpell) &&
+        distance >= 105 &&
+        distance <= poisonSpell.maxRange - 20
+      ) {
+        chosenSpell = poisonSpell;
+        chosenAim = computePredictedAim(self, enemy, 600, this.config.leadFactor, world);
+      }
+
+      if (
+        !chosenSpell &&
         this.config.useFireball &&
         isSpellReady(self, fireballSpell) &&
         distance >= 95 &&
@@ -441,14 +518,30 @@ const BOT_LABELS: Record<BotDifficulty, string> = {
   expert: "Atlas",
 };
 
-export function createBotBrain(difficulty: BotDifficulty): { brain: BotBrain; botName: string } {
+export function createBotBrain(difficulty: BotDifficulty): {
+  brain: BotBrain;
+  botName: string;
+  loadout: string[];
+} {
   switch (difficulty) {
     case "intermediate":
-      return { brain: new IntermediateBot(), botName: BOT_LABELS.intermediate };
+      return {
+        brain: new IntermediateBot(),
+        botName: BOT_LABELS.intermediate,
+        loadout: DIFFICULTY_CONFIG.intermediate.loadout,
+      };
     case "expert":
-      return { brain: new ExpertBot(), botName: BOT_LABELS.expert };
+      return {
+        brain: new ExpertBot(),
+        botName: BOT_LABELS.expert,
+        loadout: DIFFICULTY_CONFIG.expert.loadout,
+      };
     case "beginner":
     default:
-      return { brain: new BeginnerBot(), botName: BOT_LABELS.beginner };
+      return {
+        brain: new BeginnerBot(),
+        botName: BOT_LABELS.beginner,
+        loadout: DIFFICULTY_CONFIG.beginner.loadout,
+      };
   }
 }
