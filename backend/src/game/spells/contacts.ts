@@ -3,6 +3,7 @@ import { circleTouchesSquare } from "../hit.js";
 import type { Fighter, MatchState } from "../types.js";
 import { assertNever, runEffects } from "./effects.js";
 import { killEntity } from "./entities.js";
+import { circleTouchesRect } from "./walls.js";
 import type { ArenaEntity, EffectContext, TickOutput } from "./types.js";
 
 // True if the entity's hitbox touches the fighter's square. One case per shape.
@@ -11,8 +12,10 @@ export function entityTouches(e: ArenaEntity, f: Fighter): boolean {
     switch (shape.kind) {
         case "circle":
             return circleTouchesSquare(e, shape.radius, f, PLAYER_HALF);
+        case "rect":
+            return circleTouchesRect(e, f.x, f.y, PLAYER_HALF);
         default:
-            return assertNever(shape.kind);
+            return assertNever(shape);
     }
 }
 

@@ -577,7 +577,8 @@
       "botUnavailable": "Unable to start the bot, please try again.",
       "matchCancelled": "Match cancelled",
       "alreadyInGame": "A match is already running in another tab.",
-      "playersCount": "Players: {{count}}"
+      "playersCount": "Players: {{count}}",
+      "round": "Round {{round}}"
     },
     "aiDifficulty": {
       "title": "Choose AI Difficulty",

@@ -577,7 +577,8 @@
       "botUnavailable": "Impossible de lancer le bot, réessayez.",
       "matchCancelled": "Match annulé",
       "alreadyInGame": "Une partie est déjà en cours sur un autre onglet.",
-      "playersCount": "Joueurs : {{count}}"
+      "playersCount": "Joueurs : {{count}}",
+      "round": "Manche {{round}}"
     },
     "aiDifficulty": {
       "title": "Choisissez le niveau de l'IA",
