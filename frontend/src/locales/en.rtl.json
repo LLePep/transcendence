@@ -578,7 +578,13 @@
       "matchCancelled": "Match cancelled",
       "alreadyInGame": "A match is already running in another tab.",
       "playersCount": "Players: {{count}}",
-      "round": "Round {{round}}"
+      "round": "Round {{round}}",
+      "roundWon": "You win the round",
+      "roundWonBy": "{{name}} win the round",
+      "roundDraw": "Round {{round}} : égality",
+      "matchWon": "You win the game !",
+      "matchLost": "You lost the game",
+      "matchDraw": "Égality !"
     },
     "aiDifficulty": {
       "title": "Choose AI Difficulty",

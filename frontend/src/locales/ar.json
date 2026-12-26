@@ -578,7 +578,13 @@
       "matchCancelled": "تم إلغاء المباراة",
       "alreadyInGame": "هناك مباراة جارية بالفعل في علامة تبويب أخرى.",
       "playersCount": "اللاعبون: {{count}}",
-      "round": "الجولة {{round}}"
+      "round": "الجولة {{round}}",
+      "roundWon": "أنت تفوز بالجولة",
+      "roundWonBy": "{{name}} الفوز بالجولة",
+      "roundDraw": "دائري {{round}} : المساواة",
+      "matchWon": "لقد فزت باللعبة!",
+      "matchLost": "لقد خسرت اللعبة",
+      "matchDraw": "المساواة!"
     },
     "aiDifficulty": {
       "title": "اختر مستوى الذكاء الاصطناعي",

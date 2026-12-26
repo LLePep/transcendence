@@ -7,7 +7,7 @@ import { LifeBar } from "./LifeBar";
 import { Player } from "./Player";
 import { Controls } from "./Controls";
 import { Hud } from "./Hud";
-import type { AttackMessage, HitMessage, MatchStartMessage, RoundStartMessage, State } from "./protocol";
+import type { AttackMessage, HitMessage, MatchStartMessage, RoundStartMessage, State, RoundEndMessage, MatchEndMessage } from "./protocol";
 
 // Must match backend/src/shared/constants.ts
 // TODO: move shared/ to the repo root so front and back import the same constants
@@ -135,6 +135,7 @@ export class GameScene extends Phaser.Scene {
     const onMatchStart = (start: MatchStartMessage) => {
       if (!isAlive()) return;
       syncMatchStart(start);
+      this.hud.setScore("");
       this.hud.setRound(1);
     };
 
@@ -213,6 +214,30 @@ export class GameScene extends Phaser.Scene {
       this.onHit(hit);
     };
 
+    const onRoundEnd = (end: RoundEndMessage) => {
+      if (!isAlive()) return;
+      const scoreText = [...this.namesById].map(([id, name]) => `${id === this.myPlayerId ? i18n.t("play.me") : name} ${end.roundWins[id] ?? 0}`).join("  —  ");
+      if (end.winnerId === null)
+        this.hud.showBanner(i18n.t("play.hud.roundDraw", { round: end.round }));
+      else if (end.winnerId === this.myPlayerId)
+        this.hud.showBanner(i18n.t("play.hud.roundWon"));
+      else
+        this.hud.showBanner(i18n.t("play.hud.roundWonBy", { name: this.namesById.get(end.winnerId) ?? "?" }));
+      this.hud.setScore(scoreText);
+    };
+
+    const onMatchEnd = ({ result }: MatchEndMessage) => {
+      if (!isAlive()) return;
+      this.stopCountdown();
+      if (result.isDraw)
+        this.hud.showBanner(i18n.t("play.hud.matchDraw"), true);
+      else if (result.winnerPlayerId === this.myPlayerId)
+        this.hud.showBanner(i18n.t("play.hud.matchWon"), true);
+      else
+        this.hud.showBanner(i18n.t("play.hud.matchLost"), true);
+    };
+
+    socket.on("match:end", onMatchEnd);
     socket.on("connect", onConnect);
     socket.on("queue:joined", onQueueJoined);
     socket.on("match:start", onMatchStart);
@@ -225,8 +250,10 @@ export class GameScene extends Phaser.Scene {
     socket.on("connect_error", onConnectError);
     socket.on("state", onState);
     socket.on("player:hit", onHit);
+    socket.on("round:end", onRoundEnd); 
 
     this.cleanupSocket = () => {
+      socket.off("match:end", onMatchEnd)
       socket.off("connect", onConnect);
       socket.off("queue:joined", onQueueJoined);
       socket.off("match:start", onMatchStart);
@@ -239,6 +266,7 @@ export class GameScene extends Phaser.Scene {
       socket.off("connect_error", onConnectError);
       socket.off("state", onState);
       socket.off("player:hit", onHit);
+      socket.off("round:end", onRoundEnd);
     };
 
     if (socket.connected) {

@@ -23,3 +23,9 @@ export type AttackMessage = {attackerId: string};
 
 /** Event "round:start": a new round begins (from the second one on). */
 export type RoundStartMessage = {round: number; countdownTicks: number};
+
+/** Event "round:end": winnerId is null on a draw; roundWins counts rounds won, by player id. */
+export type RoundEndMessage = { round: number; winnerId: string | null; roundWins: Record<string, number> };
+
+/** Event "match:end": the match is over. */
+export type MatchEndMessage = { result: { winnerPlayerId: string | null; isDraw: boolean } };

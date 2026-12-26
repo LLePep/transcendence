@@ -7,12 +7,20 @@ export class Hud {
     private status: Phaser.GameObjects.Text;
     private playerCount: Phaser.GameObjects.Text;
     private round: Phaser.GameObjects.Text;
+    private banner: Phaser.GameObjects.Text;
+    private score: Phaser.GameObjects.Text;
 
     constructor(scene: Phaser.Scene) {
+        const { centerX, centerY } = scene.cameras.main;
+        this.banner = scene.add.text(centerX, centerY - 80, "", { color: "#ffffff", fontSize: "32px" })
+            .setOrigin(0.5)
+            .setDepth(20)
+            .setAlpha(0);
         this.status = scene.add.text(10, 10, i18n.t("play.hud.connecting"), TEXT_STYLE).setDepth(20);
         this.playerCount = scene.add.text(10, 30, "", TEXT_STYLE).setDepth(20);
         this.round = scene.add.text(scene.cameras.main.width - 10, 10, "", TEXT_STYLE).setOrigin(1, 0).setDepth(20);
         this.setPlayerCount(0);
+        this.score = scene.add.text(scene.cameras.main.centerX, 10, "", { color: "#ffffff", fontSize: "20px" }).setOrigin(0.5, 0).setDepth(20);
     }
 
     setStatus(text: string) {
@@ -25,5 +33,17 @@ export class Hud {
 
     setRound(round: number) {
         this.round.setText(i18n.t("play.hud.round", { round }));
+    }
+
+    setScore(text: string) {
+        this.score.setText(text);
+    }
+
+    showBanner(text: string, stay = false) {
+        const tweens = this.banner.scene.tweens;
+        tweens.killTweensOf(this.banner);
+        this.banner.setText(text).setAlpha(1);
+        if (!stay)
+            tweens.add({ targets: this.banner, alpha: 0, delay: 1500, duration: 500 });
     }
 }

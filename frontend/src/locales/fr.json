@@ -578,7 +578,13 @@
       "matchCancelled": "Match annulé",
       "alreadyInGame": "Une partie est déjà en cours sur un autre onglet.",
       "playersCount": "Joueurs : {{count}}",
-      "round": "Manche {{round}}"
+      "round": "Manche {{round}}",
+      "roundWon": "Vous remportez la manche !",
+      "roundWonBy": "{{name}} remporte la manche",
+      "roundDraw": "Manche {{round}} : égalité",
+      "matchWon": "Vous avez gagné la partie !",
+      "matchLost": "Vous avez perdu la partie",
+      "matchDraw": "Égalité !"
     },
     "aiDifficulty": {
       "title": "Choisissez le niveau de l'IA",
