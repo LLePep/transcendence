@@ -580,6 +580,15 @@
       "playersCount": "Joueurs : {{count}}",
       "round": "Manche {{round}}"
     },
+    "victory": {
+      "win": "Victoire !",
+      "loss": "Défaite",
+      "draw": "Égalité",
+      "duration": "Durée du match :",
+      "score": "Score",
+      "kills": "Éliminations",
+      "replay": "Rejouer"
+    },
     "aiDifficulty": {
       "title": "Choisissez le niveau de l'IA",
       "subtitle": "Sélectionnez la difficulté de votre adversaire avant d'entrer dans l'arène.",

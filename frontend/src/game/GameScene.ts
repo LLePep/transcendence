@@ -7,7 +7,7 @@ import { LifeBar } from "./LifeBar";
 import { Player } from "./Player";
 import { Controls } from "./Controls";
 import { Hud } from "./Hud";
-import type { AttackMessage, HitMessage, MatchStartMessage, RoundStartMessage, State } from "./protocol";
+import type { AttackMessage, HitMessage, MatchEndMessage, MatchResult, MatchStartMessage, RoundStartMessage, State } from "./protocol";
 
 // Must match backend/src/shared/constants.ts
 // TODO: move shared/ to the repo root so front and back import the same constants
@@ -29,6 +29,7 @@ export class GameScene extends Phaser.Scene {
   private cancelCountdown: (() => void) | null = null;
   private isTornDown = false;
   private hasStartedMatch = false;
+  private isMatchOver = false;
 
   constructor() {
     super("game");
@@ -51,6 +52,7 @@ export class GameScene extends Phaser.Scene {
 
     this.isTornDown = false;
     this.hasStartedMatch = false;
+    this.isMatchOver = false;
     this.myPlayerId = null;
     this.lastInput = { moveX: 0, moveY: 0 };
 
@@ -76,6 +78,12 @@ export class GameScene extends Phaser.Scene {
     onSceneError?.(error);
   }
 
+  /** Hands the final result to the React page, which shows the victory screen. */
+  private showResult(result: MatchResult) {
+    const onMatchEnd = this.registry.get("onMatchEnd") as ((result: MatchResult, myId: string) => void) | undefined;
+    if (this.myPlayerId) onMatchEnd?.(result, this.myPlayerId);
+  }
+
   private stopCountdown() {
     this.cancelCountdown?.();
     this.cancelCountdown = null;
@@ -94,6 +102,8 @@ export class GameScene extends Phaser.Scene {
 
     const onConnect = () => {
       if (!isAlive()) return;
+      if (this.isMatchOver)
+        return;
       this.setSceneError(null);
       this.hud.setStatus(i18n.t("play.hud.connected", { id: socket.id }));
       if (activeMode === "ai") {
@@ -147,6 +157,8 @@ export class GameScene extends Phaser.Scene {
 
     const onDisconnect = () => {
       if (!isAlive()) return;
+      if (this.isMatchOver)
+        return;
       this.stopCountdown();
       this.clearArena();
       if (activeMode === "ai" && this.hasStartedMatch) {
@@ -157,6 +169,14 @@ export class GameScene extends Phaser.Scene {
         return;
       }
       this.hud.setStatus(i18n.t("play.hud.disconnected"));
+    };
+
+    const onMatchEnd = (end: MatchEndMessage) => {
+      if (!isAlive())
+        return;
+      this.isMatchOver = true;
+      this.stopCountdown();
+      this.showResult(end.result);
     };
 
     const onMatchCancelled = (payload?: { reason?: string }) => {
@@ -225,6 +245,7 @@ export class GameScene extends Phaser.Scene {
     socket.on("connect_error", onConnectError);
     socket.on("state", onState);
     socket.on("player:hit", onHit);
+    socket.on("match:end", onMatchEnd);
 
     this.cleanupSocket = () => {
       socket.off("connect", onConnect);
@@ -239,10 +260,12 @@ export class GameScene extends Phaser.Scene {
       socket.off("connect_error", onConnectError);
       socket.off("state", onState);
       socket.off("player:hit", onHit);
+      socket.off("match:end", onMatchEnd);
     };
 
+    // Already connected (replay, retry): join once the scene runs, isAlive() is false until then.
     if (socket.connected) {
-      onConnect();
+      this.events.once(Phaser.Scenes.Events.CREATE, onConnect);
     }
   }
 

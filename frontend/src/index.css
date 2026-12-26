@@ -69,7 +69,41 @@
   animation: dropdownEnter 120ms ease-out forwards;
 }
 
+/* Victory screen: the arena's stickman sheet (4 x 4 frames of 42 px) shown 3 times bigger, colored through a mask */
+.victory-stickman {
+  mask: url('/assets/stickman/stickman-white.png') 0 0 / 504px 504px no-repeat;
+  image-rendering: pixelated;
+  animation: victoryIdle 1s steps(4) infinite;
+}
+
+.victory-stickman-down {
+  animation: none;
+  mask-position: 0 -378px;
+  transform: translateY(33px) rotate(90deg);
+}
+
+.victory-screen {
+  animation: victoryEnter 350ms ease-out;
+}
+
+@keyframes victoryIdle {
+  to {
+    mask-position: -504px 0;
+  }
+}
+
+@keyframes victoryEnter {
+  from {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .victory-stickman,
+  .victory-screen {
+    animation: none;
+  }
+
   html {
     scroll-behavior: auto;
   }

@@ -6,6 +6,9 @@ import { ArrowLeft, Bot, Construction, LogIn, RotateCcw, SlidersHorizontal, User
 import * as Phaser from 'phaser';
 import { GameScene, ARENA_WIDTH, ARENA_HEIGHT, type PlaySceneError } from '../game/GameScene';
 import { socket } from '../game/network';
+import { buildVictoryView, type VictoryView } from '../game/matchOutcome';
+import type { MatchResult } from '../game/protocol';
+import { VictoryScreen } from '../components/game/VictoryScreen';
 
 type BotDifficulty = 'beginner' | 'intermediate' | 'expert';
 
@@ -53,6 +56,11 @@ export const Play: FC = () => {
     key: string;
     mode: 'online' | 'ai';
   } | null>(null);
+  const [victoryState, setVictoryState] = useState<{
+    key: string;
+    view: VictoryView | null;
+  } | null>(null);
+  const victory = victoryState?.key === gameKey ? victoryState.view : null;
   const activeMode = syncedModeState?.key === gameKey ? syncedModeState.mode : mode;
 
   useEffect(() => {
@@ -78,6 +86,10 @@ export const Play: FC = () => {
           bootedGame.registry.set('onModeSync', (syncedMode: 'online' | 'ai') => {
             if (disposed) return;
             setSyncedModeState({ key: gameKey, mode: syncedMode });
+          });
+          bootedGame.registry.set('onMatchEnd', (result: MatchResult, myId: string) => {
+            if (disposed) return;
+            setVictoryState({ key: gameKey, view: buildVictoryView(result, myId) });
           });
           bootedGame.registry.set('onSceneError', (err: PlaySceneError) => {
             if (disposed) return;
@@ -185,13 +197,22 @@ export const Play: FC = () => {
 
   return (
     <div className="flex-1 flex flex-col items-center justify-center py-8 gap-4 text-center">
-      <div
-        ref={containerRef}
-        style={{ width: ARENA_WIDTH, height: ARENA_HEIGHT }}
-        className="border-2 border-cyan-500"
-      />
+      <div className="relative">
+        <div
+          ref={containerRef}
+          style={{ width: ARENA_WIDTH, height: ARENA_HEIGHT }}
+          className="border-2 border-cyan-500"
+        />
+        {victory && (
+          <VictoryScreen
+            view={victory}
+            onReplay={() => setRetryCount((c) => c + 1)}
+            onChangeLevel={activeMode === 'ai' ? () => setSearchParams({ mode: 'ai' }) : undefined}
+          />
+        )}
+      </div>
 
-      <div className="flex flex-wrap items-center justify-center gap-3">
+      <div className={`flex flex-wrap items-center justify-center gap-3 ${victory ? 'invisible' : ''}`}>
         <Link
           to="/"
           className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-900/70 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white text-sm font-medium transition-colors"

@@ -580,6 +580,15 @@
       "playersCount": "Players: {{count}}",
       "round": "Round {{round}}"
     },
+    "victory": {
+      "win": "Victory!",
+      "loss": "Defeat",
+      "draw": "Draw",
+      "duration": "Match length:",
+      "score": "Score",
+      "kills": "Eliminations",
+      "replay": "Play again"
+    },
     "aiDifficulty": {
       "title": "Choose AI Difficulty",
       "subtitle": "Select your opponent's level before entering the arena.",

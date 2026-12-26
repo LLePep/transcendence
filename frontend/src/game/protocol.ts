@@ -23,3 +23,22 @@ export type AttackMessage = {attackerId: string};
 
 /** Event "round:start": a new round begins (from the second one on). */
 export type RoundStartMessage = {round: number; countdownTicks: number};
+
+/** One player's line in the final result. */
+export type ParticipantResult = {
+  playerId: string;
+  username: string;
+  placement: number;
+  result: "WIN" | "LOSS" | "DRAW";
+  kills: number;
+  score: number;
+};
+
+/** The final result of a match, best player first. */
+export type MatchResult = {
+  durationSeconds: number;
+  participants: ParticipantResult[];
+};
+
+/** Event "match:end": the whole match is over. */
+export type MatchEndMessage = {result: MatchResult};
