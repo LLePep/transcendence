@@ -584,7 +584,8 @@
       "roundDraw": "Round {{round}} : égality",
       "matchWon": "You win the game !",
       "matchLost": "You lost the game",
-      "matchDraw": "Égality !"
+      "matchDraw": "Égality !",
+      "playAgain": "Again"
     },
     "aiDifficulty": {
       "title": "Choose AI Difficulty",

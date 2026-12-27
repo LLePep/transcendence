@@ -7,6 +7,7 @@ import { LifeBar } from "./LifeBar";
 import { Player } from "./Player";
 import { Controls } from "./Controls";
 import { Hud } from "./Hud";
+import { matchEndText, roundEndText, scoreText } from "./matchTexts";
 import type { AttackMessage, HitMessage, MatchStartMessage, RoundStartMessage, State, RoundEndMessage, MatchEndMessage } from "./protocol";
 
 // Must match backend/src/shared/constants.ts
@@ -81,6 +82,12 @@ export class GameScene extends Phaser.Scene {
     this.cancelCountdown = null;
   }
 
+  private startCountdown(ticks: number) {
+    this.stopCountdown();
+    if (ticks > 0)
+      this.cancelCountdown = showCountdown(this, Math.round(ticks / TICK_RATE));
+  }
+
   /** Registers the reactions to the events sent by the server. */
   private listenToServer() {
     this.cleanupSocket?.();
@@ -96,11 +103,7 @@ export class GameScene extends Phaser.Scene {
       if (!isAlive()) return;
       this.setSceneError(null);
       this.hud.setStatus(i18n.t("play.hud.connected", { id: socket.id }));
-      if (activeMode === "ai") {
-        socket.emit("queue:join_bot", { difficulty });
-      } else {
-        socket.emit("queue:join");
-      }
+      joinQueue();
     };
 
     const onQueueJoined = () => {
@@ -126,10 +129,7 @@ export class GameScene extends Phaser.Scene {
         this.namesById.set(p.id, p.username);
       }
       this.hud.setStatus(i18n.t("play.hud.matchFound"));
-      this.stopCountdown();
-      if (start.countdownTicks > 0) {
-        this.cancelCountdown = showCountdown(this, Math.round(start.countdownTicks / TICK_RATE));
-      }
+      this.startCountdown(start.countdownTicks);
     };
 
     const onMatchStart = (start: MatchStartMessage) => {
@@ -142,8 +142,7 @@ export class GameScene extends Phaser.Scene {
     const onRoundStart = (start: RoundStartMessage) => {
       if (!isAlive()) return;
       this.hud.setRound(start.round);
-      this.stopCountdown();
-      this.cancelCountdown = showCountdown(this, Math.round(start.countdownTicks / TICK_RATE));
+      this.startCountdown(start.countdownTicks);
     };
 
     const onDisconnect = () => {
@@ -162,38 +161,29 @@ export class GameScene extends Phaser.Scene {
 
     const onMatchCancelled = (payload?: { reason?: string }) => {
       if (!isAlive()) return;
-      this.stopCountdown();
-      this.clearArena();
-      this.setSceneError("cancelled");
-      if (payload?.reason === "bot_timeout" || payload?.reason === "bot_unavailable") {
-        this.hud.setStatus(i18n.t("play.hud.botUnavailable"));
-      } else {
-        this.hud.setStatus(i18n.t("play.hud.matchCancelled"));
-      }
+      const isBotProblem = payload?.reason === "bot_timeout" || payload?.reason === "bot_unavailable";
+      this.stopWithError("cancelled", isBotProblem ? "play.hud.botUnavailable" : "play.hud.matchCancelled");
     };
 
     const onQueueError = (payload?: { code?: string }) => {
       if (!isAlive()) return;
-      this.stopCountdown();
-      this.clearArena();
-      this.setSceneError("cancelled");
-      if (payload?.code === "already_in_game") {
-        this.hud.setStatus(i18n.t("play.hud.alreadyInGame"));
-      } else {
-        this.hud.setStatus(i18n.t("play.hud.serverError"));
-      }
+      this.stopWithError("cancelled", payload?.code === "already_in_game" ? "play.hud.alreadyInGame" : "play.hud.serverError");
+    };
+
+    const joinQueue = () => {
+      if (activeMode === "ai")
+        socket.emit("queue:join_bot", { difficulty });
+      else
+        socket.emit("queue:join");
     };
 
     const onConnectError = (err: Error) => {
       if (!isAlive()) return;
-      this.stopCountdown();
       if (err?.message?.startsWith("AUTH_")) {
         socket.disconnect();
-        this.setSceneError("auth");
-        this.hud.setStatus(i18n.t("play.hud.authRequired"));
+        this.stopWithError("auth", "play.hud.authRequired");
       } else {
-        this.setSceneError("connection");
-        this.hud.setStatus(i18n.t("play.hud.serverError"));
+        this.stopWithError("connection", "play.hud.serverError");
       }
     };
 
@@ -216,57 +206,44 @@ export class GameScene extends Phaser.Scene {
 
     const onRoundEnd = (end: RoundEndMessage) => {
       if (!isAlive()) return;
-      const scoreText = [...this.namesById].map(([id, name]) => `${id === this.myPlayerId ? i18n.t("play.me") : name} ${end.roundWins[id] ?? 0}`).join("  —  ");
-      if (end.winnerId === null)
-        this.hud.showBanner(i18n.t("play.hud.roundDraw", { round: end.round }));
-      else if (end.winnerId === this.myPlayerId)
-        this.hud.showBanner(i18n.t("play.hud.roundWon"));
-      else
-        this.hud.showBanner(i18n.t("play.hud.roundWonBy", { name: this.namesById.get(end.winnerId) ?? "?" }));
-      this.hud.setScore(scoreText);
+      this.hud.showBanner(roundEndText(end, this.myPlayerId, this.namesById));
+      this.hud.setScore(scoreText(end.roundWins, this.myPlayerId, this.namesById));
     };
 
     const onMatchEnd = ({ result }: MatchEndMessage) => {
       if (!isAlive()) return;
       this.stopCountdown();
-      if (result.isDraw)
-        this.hud.showBanner(i18n.t("play.hud.matchDraw"), true);
-      else if (result.winnerPlayerId === this.myPlayerId)
-        this.hud.showBanner(i18n.t("play.hud.matchWon"), true);
-      else
-        this.hud.showBanner(i18n.t("play.hud.matchLost"), true);
+      this.hud.showBanner(matchEndText(result, this.myPlayerId), true);
+      this.hud.showReplayButton(() => {
+        this.hud.resetForNewMatch();
+        this.clearArena();
+        joinQueue();
+      });
     };
 
-    socket.on("match:end", onMatchEnd);
-    socket.on("connect", onConnect);
-    socket.on("queue:joined", onQueueJoined);
-    socket.on("match:start", onMatchStart);
-    socket.on("round:start", onRoundStart);
-    socket.on("player:attack", onAttack);
-    socket.on("match:resume", syncMatchStart);
-    socket.on("disconnect", onDisconnect);
-    socket.on("match:cancelled", onMatchCancelled);
-    socket.on("queue:error", onQueueError);
-    socket.on("connect_error", onConnectError);
-    socket.on("state", onState);
-    socket.on("player:hit", onHit);
-    socket.on("round:end", onRoundEnd); 
+    const handlersByEvent = {
+      "connect": onConnect,
+      "connect_error": onConnectError,
+      "disconnect": onDisconnect,
+      "queue:joined": onQueueJoined,
+      "queue:error": onQueueError,
+      "match:start": onMatchStart,
+      "match:resume": syncMatchStart,
+      "match:cancelled": onMatchCancelled,
+      "match:end": onMatchEnd,
+      "round:start": onRoundStart,
+      "round:end": onRoundEnd,
+      "state": onState,
+      "player:attack": onAttack,
+      "player:hit": onHit,
+    };
+
+    for (const [event, handler] of Object.entries(handlersByEvent))
+      socket.on(event, handler);
 
     this.cleanupSocket = () => {
-      socket.off("match:end", onMatchEnd)
-      socket.off("connect", onConnect);
-      socket.off("queue:joined", onQueueJoined);
-      socket.off("match:start", onMatchStart);
-      socket.off("round:start", onRoundStart);
-      socket.off("player:attack", onAttack);
-      socket.off("match:resume", syncMatchStart);
-      socket.off("disconnect", onDisconnect);
-      socket.off("match:cancelled", onMatchCancelled);
-      socket.off("queue:error", onQueueError);
-      socket.off("connect_error", onConnectError);
-      socket.off("state", onState);
-      socket.off("player:hit", onHit);
-      socket.off("round:end", onRoundEnd);
+      for (const [event, handler] of Object.entries(handlersByEvent))
+        socket.off(event, handler);
     };
 
     if (socket.connected) {
@@ -328,6 +305,14 @@ export class GameScene extends Phaser.Scene {
   private updatePlayerCount() {
     if (this.isTornDown || !this.hud) return;
     this.hud.setPlayerCount(this.playersById.size);
+  }
+
+  /** Stops the match on screen and shows why. */
+  private stopWithError(error: PlaySceneError, statusKey: string) {
+    this.stopCountdown();
+    this.clearArena();
+    this.setSceneError(error);
+    this.hud.setStatus(i18n.t(statusKey));
   }
 
   /** Called every frame: sends the attack, and the movement only when it changes. */

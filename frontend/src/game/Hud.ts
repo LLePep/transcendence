@@ -9,6 +9,7 @@ export class Hud {
     private round: Phaser.GameObjects.Text;
     private banner: Phaser.GameObjects.Text;
     private score: Phaser.GameObjects.Text;
+    private replayButton: Phaser.GameObjects.Text;
 
     constructor(scene: Phaser.Scene) {
         const { centerX, centerY } = scene.cameras.main;
@@ -16,6 +17,9 @@ export class Hud {
             .setOrigin(0.5)
             .setDepth(20)
             .setAlpha(0);
+        this.replayButton = scene.add.text(centerX, centerY - 20, i18n.t("play.hud.playAgain"), {
+            color: "#000000", backgroundColor: "#4ade80", fontSize: "20px", padding: { x: 16, y: 8 },
+        }).setOrigin(0.5).setDepth(20).setVisible(false).setInteractive({ useHandCursor: true });
         this.status = scene.add.text(10, 10, i18n.t("play.hud.connecting"), TEXT_STYLE).setDepth(20);
         this.playerCount = scene.add.text(10, 30, "", TEXT_STYLE).setDepth(20);
         this.round = scene.add.text(scene.cameras.main.width - 10, 10, "", TEXT_STYLE).setOrigin(1, 0).setDepth(20);
@@ -45,5 +49,17 @@ export class Hud {
         this.banner.setText(text).setAlpha(1);
         if (!stay)
             tweens.add({ targets: this.banner, alpha: 0, delay: 1500, duration: 500 });
+    }
+
+    showReplayButton(onClick: () => void) {
+        this.replayButton.setVisible(true);
+        this.replayButton.once("pointerdown", () => onClick());
+    }
+
+    resetForNewMatch() {
+        this.replayButton.setVisible(false).removeAllListeners("pointerdown");
+        this.banner.scene.tweens.killTweensOf(this.banner);
+        this.banner.setAlpha(0);
+        this.setScore("");
     }
 }

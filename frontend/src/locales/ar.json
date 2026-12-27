@@ -584,7 +584,8 @@
       "roundDraw": "دائري {{round}} : المساواة",
       "matchWon": "لقد فزت باللعبة!",
       "matchLost": "لقد خسرت اللعبة",
-      "matchDraw": "المساواة!"
+      "matchDraw": "المساواة!",
+      "playAgain": "إعادة اللعب"
     },
     "aiDifficulty": {
       "title": "اختر مستوى الذكاء الاصطناعي",

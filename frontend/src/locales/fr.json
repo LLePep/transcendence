@@ -584,7 +584,8 @@
       "roundDraw": "Manche {{round}} : égalité",
       "matchWon": "Vous avez gagné la partie !",
       "matchLost": "Vous avez perdu la partie",
-      "matchDraw": "Égalité !"
+      "matchDraw": "Égalité !",
+      "playAgain": "Rejouer"
     },
     "aiDifficulty": {
       "title": "Choisissez le niveau de l'IA",
