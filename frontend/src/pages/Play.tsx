@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Bot, Construction, LogIn, RotateCcw, SlidersHorizontal, Users } from 'lucide-react';
 import * as Phaser from 'phaser';
+import { SpellSelectScene } from '../game/SpellSelectScene';
 import { GameScene, ARENA_WIDTH, ARENA_HEIGHT, type PlaySceneError } from '../game/GameScene';
 import { socket } from '../game/network';
 
@@ -69,7 +70,7 @@ export const Play: FC = () => {
       height: ARENA_HEIGHT,
       pixelArt: true,
       backgroundColor: '#00000000',
-      scene: [GameScene],
+      scene: [SpellSelectScene, GameScene],
       callbacks: {
         preBoot: (bootedGame: Phaser.Game) => {
           bootedGame.registry.set('mode', mode);

@@ -16,6 +16,7 @@ export type MatchStartMessage = {
   countdownTicks: number;
   players: MatchStartPlayer[];
   gameMode?: "ARENA" | "AI";
+  rules: { roundDurationTicks: number };
 };
 
 /** Event "player:attack": sent whether it hits or not. */
@@ -29,3 +30,6 @@ export type RoundEndMessage = { round: number; winnerId: string | null; roundWin
 
 /** Event "match:end": the match is over. */
 export type MatchEndMessage = { result: { winnerPlayerId: string | null; isDraw: boolean } };
+
+/** Event "match:clock": sent every tick. `tick` restarts at 0 when each round starts playing. */
+export type ClockMessage = { phase: "waiting" | "countdown" | "playing" | "round_end" | "ended"; round: number; tick: number };

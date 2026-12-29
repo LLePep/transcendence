@@ -10,6 +10,7 @@ export class Hud {
     private banner: Phaser.GameObjects.Text;
     private score: Phaser.GameObjects.Text;
     private replayButton: Phaser.GameObjects.Text;
+     private clock: Phaser.GameObjects.Text;
 
     constructor(scene: Phaser.Scene) {
         const { centerX, centerY } = scene.cameras.main;
@@ -25,6 +26,9 @@ export class Hud {
         this.round = scene.add.text(scene.cameras.main.width - 10, 10, "", TEXT_STYLE).setOrigin(1, 0).setDepth(20);
         this.setPlayerCount(0);
         this.score = scene.add.text(scene.cameras.main.centerX, 10, "", { color: "#ffffff", fontSize: "20px" }).setOrigin(0.5, 0).setDepth(20);
+        this.clock = scene.add.text(scene.cameras.main.centerX, 36, "", { color: "#ffffff", fontSize: "18px" })
+            .setOrigin(0.5, 0)
+            .setDepth(20);
     }
 
     setStatus(text: string) {
@@ -41,6 +45,14 @@ export class Hud {
 
     setScore(text: string) {
         this.score.setText(text);
+    }
+
+    setClock(secondsLeft: number) {
+        const minutes = Math.floor(secondsLeft / 60);
+        const seconds = String(secondsLeft % 60).padStart(2, "0");
+        const text = `${minutes}:${seconds}`;
+        if (this.clock.text !== text)
+            this.clock.setText(text);
     }
 
     showBanner(text: string, stay = false) {

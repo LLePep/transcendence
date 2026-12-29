@@ -8,7 +8,7 @@ import { Player } from "./Player";
 import { Controls } from "./Controls";
 import { Hud } from "./Hud";
 import { matchEndText, roundEndText, scoreText } from "./matchTexts";
-import type { AttackMessage, HitMessage, MatchStartMessage, RoundStartMessage, State, RoundEndMessage, MatchEndMessage } from "./protocol";
+import type { AttackMessage, HitMessage, MatchStartMessage, RoundStartMessage, State, RoundEndMessage, MatchEndMessage, ClockMessage } from "./protocol";
 
 // Must match backend/src/shared/constants.ts
 // TODO: move shared/ to the repo root so front and back import the same constants
@@ -30,6 +30,7 @@ export class GameScene extends Phaser.Scene {
   private cancelCountdown: (() => void) | null = null;
   private isTornDown = false;
   private hasStartedMatch = false;
+  private roundDurationTicks = 0;
 
   constructor() {
     super("game");
@@ -130,6 +131,7 @@ export class GameScene extends Phaser.Scene {
       }
       this.hud.setStatus(i18n.t("play.hud.matchFound"));
       this.startCountdown(start.countdownTicks);
+      this.roundDurationTicks = start.rules.roundDurationTicks;
     };
 
     const onMatchStart = (start: MatchStartMessage) => {
@@ -170,7 +172,14 @@ export class GameScene extends Phaser.Scene {
       this.stopWithError("cancelled", payload?.code === "already_in_game" ? "play.hud.alreadyInGame" : "play.hud.serverError");
     };
 
+    const onClock = (clock: ClockMessage) => {
+      if (!isAlive()) return;
+      const ticksLeft = clock.phase === "playing" ? this.roundDurationTicks - clock.tick : this.roundDurationTicks;
+      this.hud.setClock(Math.max(0, Math.ceil(ticksLeft / TICK_RATE)));
+    };
+
     const joinQueue = () => {
+        socket.emit("loadout:set", {spells: this.registry.get("loadout") });
       if (activeMode === "ai")
         socket.emit("queue:join_bot", { difficulty });
       else
@@ -233,9 +242,11 @@ export class GameScene extends Phaser.Scene {
       "match:end": onMatchEnd,
       "round:start": onRoundStart,
       "round:end": onRoundEnd,
+      "match:clock": onClock,
       "state": onState,
       "player:attack": onAttack,
       "player:hit": onHit,
+      "loadout:current": (data: unknown) => console.log("loadout", data),
     };
 
     for (const [event, handler] of Object.entries(handlersByEvent))
