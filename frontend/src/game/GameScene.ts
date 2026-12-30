@@ -6,11 +6,13 @@ import { socket } from "./network";
 import { LifeBar } from "./LifeBar";
 import { Player } from "./Player";
 import { Controls } from "./Controls";
+import { AimLayer } from "./AimLayer";
+import { EffectLayer } from "./EffectLayer";
 import { EntityLayer } from "./EntityLayer";
 import { Hud } from "./Hud";
 import { SpellBar } from "./SpellBar";
 import { matchEndText, roundEndText, scoreText } from "./matchTexts";
-import type { AttackMessage, HitMessage, MatchStartMessage, RoundStartMessage, State, RoundEndMessage, MatchEndMessage, ClockMessage, EntitiesMessage } from "./protocol";
+import type { AttackMessage, HitMessage, MatchStartMessage, RoundStartMessage, State, RoundEndMessage, MatchEndMessage, ClockMessage, EntitiesMessage, CastMessage } from "./protocol";
 
 // Must match backend/src/shared/constants.ts
 // TODO: move shared/ to the repo root so front and back import the same constants
@@ -22,6 +24,8 @@ export type PlaySceneError = "auth" | "connection" | "cancelled" | null;
 
 export class GameScene extends Phaser.Scene {
   private entityLayer!: EntityLayer;
+  private aimLayer!: AimLayer;
+  private effectLayer!: EffectLayer;
   private playersById = new Map<string, Player>();
   private namesById = new Map<string, string>();
   private hud!: Hud;
@@ -47,6 +51,8 @@ export class GameScene extends Phaser.Scene {
     Player.preload(this);
     LifeBar.preload(this);
     preloadCountdown(this);
+    EntityLayer.preload(this);
+    EffectLayer.preload(this);
   }
 
   /** Builds the HUD, the controls and the server listeners, then connects. */
@@ -70,6 +76,10 @@ export class GameScene extends Phaser.Scene {
     this.controls = new Controls(this);
 
     this.entityLayer = new EntityLayer(this);
+
+    this.aimLayer = new AimLayer(this);
+
+    this.effectLayer = new EffectLayer(this);
 
     this.spellBar = new SpellBar(this);
 
@@ -230,6 +240,11 @@ export class GameScene extends Phaser.Scene {
       this.onHit(hit);
     };
 
+    const onCast = (cast: CastMessage) => {
+      if (!isAlive()) return;
+      this.effectLayer.onCast(cast);
+    };
+
     const onRoundEnd = (end: RoundEndMessage) => {
       if (!isAlive()) return;
       this.hud.showBanner(roundEndText(end, this.myPlayerId, this.namesById));
@@ -239,6 +254,8 @@ export class GameScene extends Phaser.Scene {
     const onMatchEnd = ({ result }: MatchEndMessage) => {
       if (!isAlive()) return;
       this.isMatchOver = true;
+      this.aimLayer.clear();
+      this.effectLayer.clear();
       this.hud.showBanner(matchEndText(result, this.myPlayerId), true);
       this.hud.showReplayButton(() => {
         this.hud.resetForNewMatch();
@@ -266,7 +283,8 @@ export class GameScene extends Phaser.Scene {
       "state": onState,
       "player:attack": onAttack,
       "player:hit": onHit,
-      "entities": ({ list }: EntitiesMessage) => { if (isAlive()) this.entityLayer.draw(list); },
+      "spell:cast": onCast,
+      "entities": ({ list }: EntitiesMessage) => { if (isAlive()) this.entityLayer.sync(list); },
     };
 
     for (const [event, handler] of Object.entries(handlersByEvent))
@@ -324,6 +342,8 @@ export class GameScene extends Phaser.Scene {
       }
       player.update(x, y, hp, facingX, facingY);
     }
+    this.aimLayer.update(state, this.myPlayerId);
+    this.effectLayer.sync(state);
     this.updatePlayerCount();
   }
 
@@ -340,7 +360,9 @@ export class GameScene extends Phaser.Scene {
     this.playersById.clear();
     this.namesById.clear();
     this.updatePlayerCount();
-    this.entityLayer.draw([]);
+    this.entityLayer.clear();
+    this.aimLayer.clear();
+    this.effectLayer.clear();
   }
 
   private updatePlayerCount() {
