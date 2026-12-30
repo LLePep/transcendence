@@ -565,6 +565,17 @@
       "retry": "إعادة المحاولة",
       "login": "تسجيل الدخول"
     },
+    "spells": {
+      "title": "اختر تعاويذك",
+      "play": "العب",
+      "teleport": "انتقال آني",
+      "arrow": "سهم",
+      "fireball": "كرة نارية",
+      "poison_flask": "قارورة سم",
+      "haste_potion": "جرعة سرعة",
+      "wall": "جدار",
+      "slow_field": "حقل إبطاء"
+    },
     "hud": {
       "connecting": "جاري الاتصال...",
       "connected": "متصل: {{id}}",
@@ -580,11 +591,11 @@
       "playersCount": "اللاعبون: {{count}}",
       "round": "الجولة {{round}}",
       "roundWon": "أنت تفوز بالجولة",
-      "roundWonBy": "{{name}} الفوز بالجولة",
-      "roundDraw": "دائري {{round}} : المساواة",
+      "roundWonBy": "{{name}} يفوز بالجولة",
+      "roundDraw": "الجولة {{round}}: تعادل",
       "matchWon": "لقد فزت باللعبة!",
       "matchLost": "لقد خسرت اللعبة",
-      "matchDraw": "المساواة!",
+      "matchDraw": "تعادل!",
       "playAgain": "إعادة اللعب"
     },
     "aiDifficulty": {

@@ -565,6 +565,17 @@
       "retry": "Retry",
       "login": "Log in"
     },
+    "spells": {
+      "title": "Choose your spells",
+      "play": "PLAY",
+      "teleport": "Teleport",
+      "arrow": "Arrow",
+      "fireball": "Fireball",
+      "poison_flask": "Poison flask",
+      "haste_potion": "Haste potion",
+      "wall": "Wall",
+      "slow_field": "Slow field"
+    },
     "hud": {
       "connecting": "Connecting...",
       "connected": "Connected: {{id}}",
@@ -580,11 +591,11 @@
       "playersCount": "Players: {{count}}",
       "round": "Round {{round}}",
       "roundWon": "You win the round",
-      "roundWonBy": "{{name}} win the round",
-      "roundDraw": "Round {{round}} : égality",
-      "matchWon": "You win the game !",
+      "roundWonBy": "{{name}} wins the round",
+      "roundDraw": "Round {{round}}: draw",
+      "matchWon": "You win the game!",
       "matchLost": "You lost the game",
-      "matchDraw": "Égality !",
+      "matchDraw": "Draw!",
       "playAgain": "Again"
     },
     "aiDifficulty": {

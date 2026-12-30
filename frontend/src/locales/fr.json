@@ -565,6 +565,17 @@
       "retry": "Réessayer",
       "login": "Se connecter"
     },
+    "spells": {
+      "title": "Choisissez vos sorts",
+      "play": "JOUER",
+      "teleport": "Téléportation",
+      "arrow": "Flèche",
+      "fireball": "Boule de feu",
+      "poison_flask": "Fiole de poison",
+      "haste_potion": "Potion de vitesse",
+      "wall": "Mur",
+      "slow_field": "Champ de ralentissement"
+    },
     "hud": {
       "connecting": "Connexion...",
       "connected": "Connecté : {{id}}",

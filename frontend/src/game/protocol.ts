@@ -27,6 +27,8 @@ export type MatchStartMessage = {
   gameMode?: "ARENA" | "AI";
   rules: { roundDurationTicks: number };
   spells: SpellInfo[];
+  /** Only in "match:resume": the rounds already won, by player id. */
+  roundWins?: Record<string, number>;
 };
 
 /** Event "spell:cast": a spell left (x, y) towards (aimX, aimY). */
@@ -45,7 +47,7 @@ export type RoundEndMessage = { round: number; winnerId: string | null; roundWin
 export type MatchEndMessage = { result: { winnerPlayerId: string | null; isDraw: boolean } };
 
 /** Event "match:clock": sent every tick. `tick` restarts at 0 when each round starts playing. */
-export type ClockMessage = { phase: "waiting" | "countdown" | "playing" | "round_end" | "ended"; round: number; tick: number };
+export type ClockMessage = { phase: "waiting" | "countdown" | "playing" | "round_end" | "ended"; round: number; countdownLeft: number; tick: number };
 
 export type Entity = {
   id: number;

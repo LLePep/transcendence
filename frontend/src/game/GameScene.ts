@@ -1,7 +1,7 @@
 import * as Phaser from "phaser";
 import i18n from "../i18n";
 import { createAnimations } from "./animations/stickman";
-import { preloadCountdown, showCountdown } from "./animations/countdown";
+import { Countdown, preloadCountdown } from "./animations/countdown";
 import { socket } from "./network";
 import { LifeBar } from "./LifeBar";
 import { Player } from "./Player";
@@ -35,9 +35,10 @@ export class GameScene extends Phaser.Scene {
   private lastInput = { moveX: 0, moveY: 0 };
   private lastAim = { x: -1, y: -1 };
   private cleanupSocket: (() => void) | null = null;
-  private cancelCountdown: (() => void) | null = null;
+  private countdown!: Countdown;
   private isTornDown = false;
   private hasStartedMatch = false;
+  private isMatchOver = false;
   private chargingSlot = -1;
   private roundDurationTicks = 0;
 
@@ -64,10 +65,13 @@ export class GameScene extends Phaser.Scene {
 
     this.isTornDown = false;
     this.hasStartedMatch = false;
+    this.isMatchOver = false;
     this.myPlayerId = null;
     this.lastInput = { moveX: 0, moveY: 0 };
 
     createAnimations(this);
+
+    this.countdown = new Countdown(this);
 
     this.controls = new Controls(this);
 
@@ -97,17 +101,6 @@ export class GameScene extends Phaser.Scene {
     onSceneError?.(error);
   }
 
-  private stopCountdown() {
-    this.cancelCountdown?.();
-    this.cancelCountdown = null;
-  }
-
-  private startCountdown(ticks: number) {
-    this.stopCountdown();
-    if (ticks > 0)
-      this.cancelCountdown = showCountdown(this, Math.round(ticks / TICK_RATE));
-  }
-
   /** Registers the reactions to the events sent by the server. */
   private listenToServer() {
     this.cleanupSocket?.();
@@ -123,7 +116,9 @@ export class GameScene extends Phaser.Scene {
       if (!isAlive()) return;
       this.setSceneError(null);
       this.hud.setStatus(i18n.t("play.hud.connected", { id: socket.id }));
-      joinQueue();
+      // On the end screen, only the replay button starts a new match.
+      if (!this.isMatchOver)
+        joinQueue();
     };
 
     const onQueueJoined = () => {
@@ -136,6 +131,7 @@ export class GameScene extends Phaser.Scene {
     const syncMatchStart = (start: MatchStartMessage) => {
       if (!isAlive()) return;
       this.hasStartedMatch = true;
+      this.isMatchOver = false;
       this.setSceneError(null);
       if (start.gameMode === "ARENA" || start.gameMode === "AI") {
         activeMode = start.gameMode === "AI" ? "ai" : "online";
@@ -149,7 +145,6 @@ export class GameScene extends Phaser.Scene {
         this.namesById.set(p.id, p.username);
       }
       this.hud.setStatus(i18n.t("play.hud.matchFound"));
-      this.startCountdown(start.countdownTicks);
       this.roundDurationTicks = start.rules.roundDurationTicks;
       this.spellBar.setSpells(start.spells);
     };
@@ -161,15 +156,25 @@ export class GameScene extends Phaser.Scene {
       this.hud.setRound(1);
     };
 
+    const onMatchResume = (resume: MatchStartMessage) => {
+      if (!isAlive()) return;
+      syncMatchStart(resume);
+      if (resume.roundWins)
+        this.hud.setScore(scoreText(resume.roundWins, this.myPlayerId, this.namesById));
+    };
+
     const onRoundStart = (start: RoundStartMessage) => {
       if (!isAlive()) return;
       this.hud.setRound(start.round);
-      this.startCountdown(start.countdownTicks);
     };
 
     const onDisconnect = () => {
       if (!isAlive()) return;
-      this.stopCountdown();
+      this.countdown.clear();
+      if (this.isMatchOver) {
+        this.hud.setStatus(i18n.t("play.hud.disconnected"));
+        return;
+      }
       this.clearArena();
       if (activeMode === "ai" && this.hasStartedMatch) {
         // AI matches have no server-side reconnect grace; stop auto-reconnect from starting a new match.
@@ -194,12 +199,16 @@ export class GameScene extends Phaser.Scene {
 
     const onClock = (clock: ClockMessage) => {
       if (!isAlive()) return;
+      this.countdown.update(clock);
+      this.hud.setRound(clock.round);
+      // Between two rounds and after the match, the clock keeps its last value.
+      if (clock.phase === "round_end" || clock.phase === "ended") return;
       const ticksLeft = clock.phase === "playing" ? this.roundDurationTicks - clock.tick : this.roundDurationTicks;
       this.hud.setClock(Math.max(0, Math.ceil(ticksLeft / TICK_RATE)));
     };
 
     const joinQueue = () => {
-        socket.emit("loadout:set", {spells: this.registry.get("loadout") });
+      socket.emit("loadout:set", {spells: this.registry.get("loadout") });
       if (activeMode === "ai")
         socket.emit("queue:join_bot", { difficulty });
       else
@@ -223,9 +232,7 @@ export class GameScene extends Phaser.Scene {
 
     const onAttack = (attack: AttackMessage) => {
       if (!isAlive()) return;
-      // Our own attack was already played locally.
-      if (attack.attackerId !== this.myPlayerId)
-        this.playersById.get(attack.attackerId)?.playAttack();
+      this.playersById.get(attack.attackerId)?.playAttack();
     };
 
     const onHit = (hit: HitMessage) => {
@@ -246,14 +253,17 @@ export class GameScene extends Phaser.Scene {
 
     const onMatchEnd = ({ result }: MatchEndMessage) => {
       if (!isAlive()) return;
+      this.isMatchOver = true;
       this.aimLayer.clear();
       this.effectLayer.clear();
-      this.stopCountdown();
       this.hud.showBanner(matchEndText(result, this.myPlayerId), true);
       this.hud.showReplayButton(() => {
         this.hud.resetForNewMatch();
         this.clearArena();
-        joinQueue();
+        this.isMatchOver = false;
+        // Offline, onConnect joins the queue when the connection is back.
+        if (socket.connected)
+          joinQueue();
       });
     };
 
@@ -264,7 +274,7 @@ export class GameScene extends Phaser.Scene {
       "queue:joined": onQueueJoined,
       "queue:error": onQueueError,
       "match:start": onMatchStart,
-      "match:resume": syncMatchStart,
+      "match:resume": onMatchResume,
       "match:cancelled": onMatchCancelled,
       "match:end": onMatchEnd,
       "round:start": onRoundStart,
@@ -285,9 +295,15 @@ export class GameScene extends Phaser.Scene {
         socket.off(event, handler);
     };
 
-    if (socket.connected) {
-      onConnect();
-    }
+    // The handlers ignore everything until the scene is active, which is only true after create().
+    this.events.once(Phaser.Scenes.Events.CREATE, () => {
+      const resume = this.registry.get("resume") as MatchStartMessage | undefined;
+      this.registry.remove("resume");
+      if (resume)
+        onMatchResume(resume);
+      else if (socket.connected)
+        onConnect();
+    });
   }
 
   /** Removes all Socket.IO listeners, countdown timers, and arena objects on shutdown/destroy. */
@@ -295,7 +311,7 @@ export class GameScene extends Phaser.Scene {
     if (this.isTornDown) return;
     this.isTornDown = true;
     this.hasStartedMatch = false;
-    this.stopCountdown();
+    this.countdown.clear();
     this.cleanupSocket?.();
     this.cleanupSocket = null;
     this.clearArena();
@@ -310,9 +326,10 @@ export class GameScene extends Phaser.Scene {
         player.destroy();
         this.playersById.delete(id);
       }
-      if (this.myPlayerId && state[this.myPlayerId])
-        this.spellBar.update(state[this.myPlayerId].cooldowns);
     }
+    if (this.myPlayerId && state[this.myPlayerId])
+      this.spellBar.update(state[this.myPlayerId].cooldowns);
+    this.spellBar.fadeOver(Object.values(state));
 
     for (const [id, { x, y, hp, facingX, facingY }] of Object.entries(state)) {
       let player = this.playersById.get(id);
@@ -355,7 +372,7 @@ export class GameScene extends Phaser.Scene {
 
   /** Stops the match on screen and shows why. */
   private stopWithError(error: PlaySceneError, statusKey: string) {
-    this.stopCountdown();
+    this.countdown.clear();
     this.clearArena();
     this.setSceneError(error);
     this.hud.setStatus(i18n.t(statusKey));
@@ -364,11 +381,9 @@ export class GameScene extends Phaser.Scene {
   /** Called every frame: sends the attack, and the movement only when it changes. */
   update() {
     if (this.isTornDown) return;
-    if (this.controls.attackPressed()) {
+    // The swing itself is played by "player:attack", once the server has accepted it.
+    if (this.controls.attackPressed())
       socket.emit("attack");
-      if (this.myPlayerId)
-        this.playersById.get(this.myPlayerId)?.playAttack();
-    }
     const input = this.controls.readMovement();
     if (input.moveX !== this.lastInput.moveX || input.moveY !== this.lastInput.moveY) {
       this.lastInput = input;
