@@ -1,8 +1,14 @@
 // Formats of the events sent by the server.
 // Must match backend/src/game/types.ts
 
-/** Event "state": position and health of each player, by id. */
-export type State = Record<string, {x: number, y: number, hp: number, facingX: number, facingY: number, cooldowns: number[]}>;
+/** The spell a player is charging. (aimX, aimY) is where it would land if released now. */
+export type Channel = { spellId: string; aimX: number; aimY: number; ticks: number; maxTicks: number };
+
+/** One player inside "state". channel is null when they are not charging. */
+export type PlayerState = {x: number, y: number, hp: number, facingX: number, facingY: number, cooldowns: number[], channel: Channel | null};
+
+/** Event "state": every player, by id. */
+export type State = Record<string, PlayerState>;
 
 /** Event "player:hit": a hit landed. */
 export type HitMessage = {attackerId: string; targetId: string; damage: number; hp: number};

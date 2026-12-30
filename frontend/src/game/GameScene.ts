@@ -6,6 +6,7 @@ import { socket } from "./network";
 import { LifeBar } from "./LifeBar";
 import { Player } from "./Player";
 import { Controls } from "./Controls";
+import { AimLayer } from "./AimLayer";
 import { EntityLayer } from "./EntityLayer";
 import { Hud } from "./Hud";
 import { SpellBar } from "./SpellBar";
@@ -22,6 +23,7 @@ export type PlaySceneError = "auth" | "connection" | "cancelled" | null;
 
 export class GameScene extends Phaser.Scene {
   private entityLayer!: EntityLayer;
+  private aimLayer!: AimLayer;
   private playersById = new Map<string, Player>();
   private namesById = new Map<string, string>();
   private hud!: Hud;
@@ -67,6 +69,8 @@ export class GameScene extends Phaser.Scene {
     this.controls = new Controls(this);
 
     this.entityLayer = new EntityLayer(this);
+
+    this.aimLayer = new AimLayer(this);
 
     this.spellBar = new SpellBar(this);
 
@@ -232,6 +236,7 @@ export class GameScene extends Phaser.Scene {
 
     const onMatchEnd = ({ result }: MatchEndMessage) => {
       if (!isAlive()) return;
+      this.aimLayer.clear();
       this.stopCountdown();
       this.hud.showBanner(matchEndText(result, this.myPlayerId), true);
       this.hud.showReplayButton(() => {
@@ -308,6 +313,7 @@ export class GameScene extends Phaser.Scene {
       }
       player.update(x, y, hp, facingX, facingY);
     }
+    this.aimLayer.update(state, this.myPlayerId);
     this.updatePlayerCount();
   }
 
@@ -325,6 +331,7 @@ export class GameScene extends Phaser.Scene {
     this.namesById.clear();
     this.updatePlayerCount();
     this.entityLayer.clear();
+    this.aimLayer.clear();
   }
 
   private updatePlayerCount() {
