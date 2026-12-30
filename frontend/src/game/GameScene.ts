@@ -46,6 +46,7 @@ export class GameScene extends Phaser.Scene {
     Player.preload(this);
     LifeBar.preload(this);
     preloadCountdown(this);
+    EntityLayer.preload(this);
   }
 
   /** Builds the HUD, the controls and the server listeners, then connects. */
@@ -256,7 +257,7 @@ export class GameScene extends Phaser.Scene {
       "state": onState,
       "player:attack": onAttack,
       "player:hit": onHit,
-      "entities": ({ list }: EntitiesMessage) => { if (isAlive()) this.entityLayer.draw(list); },
+      "entities": ({ list }: EntitiesMessage) => { if (isAlive()) this.entityLayer.sync(list); },
     };
 
     for (const [event, handler] of Object.entries(handlersByEvent))
@@ -323,7 +324,7 @@ export class GameScene extends Phaser.Scene {
     this.playersById.clear();
     this.namesById.clear();
     this.updatePlayerCount();
-    this.entityLayer.draw([]);
+    this.entityLayer.clear();
   }
 
   private updatePlayerCount() {
