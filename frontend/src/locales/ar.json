@@ -565,6 +565,17 @@
       "retry": "إعادة المحاولة",
       "login": "تسجيل الدخول"
     },
+    "spells": {
+      "title": "اختر تعاويذك",
+      "play": "العب",
+      "teleport": "انتقال آني",
+      "arrow": "سهم",
+      "fireball": "كرة نارية",
+      "poison_flask": "قارورة سم",
+      "haste_potion": "جرعة سرعة",
+      "wall": "جدار",
+      "slow_field": "حقل إبطاء"
+    },
     "hud": {
       "connecting": "جاري الاتصال...",
       "connected": "متصل: {{id}}",
@@ -578,7 +589,14 @@
       "matchCancelled": "تم إلغاء المباراة",
       "alreadyInGame": "هناك مباراة جارية بالفعل في علامة تبويب أخرى.",
       "playersCount": "اللاعبون: {{count}}",
-      "round": "الجولة {{round}}"
+      "round": "الجولة {{round}}",
+      "roundWon": "أنت تفوز بالجولة",
+      "roundWonBy": "{{name}} يفوز بالجولة",
+      "roundDraw": "الجولة {{round}}: تعادل",
+      "matchWon": "لقد فزت باللعبة!",
+      "matchLost": "لقد خسرت اللعبة",
+      "matchDraw": "تعادل!",
+      "playAgain": "إعادة اللعب"
     },
     "aiDifficulty": {
       "title": "اختر مستوى الذكاء الاصطناعي",

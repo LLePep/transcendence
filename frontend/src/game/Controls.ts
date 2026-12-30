@@ -27,10 +27,17 @@ export class Controls {
         };
         this.attackKey = keyboard.addKey(ATTACK_KEY);
         this.pointer = scene.input.activePointer;
+        scene.input.mouse?.disableContextMenu();
     }
 
     readAim() {
         return { x: Math.round(this.pointer.worldX), y: Math.round(this.pointer.worldY) };
+    }
+
+    isSpellButtonDown(slot: number): boolean {
+        if (slot === 0) return this.pointer.leftButtonDown();
+        if (slot === 1) return this.pointer.middleButtonDown();
+        return this.pointer.rightButtonDown();
     }
 
     readMovement() {
@@ -38,6 +45,10 @@ export class Controls {
             moveX: axis(anyDown(this.movementKeys.left), anyDown(this.movementKeys.right)),
             moveY: axis(anyDown(this.movementKeys.up), anyDown(this.movementKeys.down)),
         };
+    }
+
+    heldSpellSlot(): number {
+        return [0, 1, 2].findIndex((slot) => this.isSpellButtonDown(slot));
     }
 
     attackPressed(): boolean {
