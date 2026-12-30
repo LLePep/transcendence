@@ -6,9 +6,11 @@ import { socket } from "./network";
 import { LifeBar } from "./LifeBar";
 import { Player } from "./Player";
 import { Controls } from "./Controls";
+import { EntityLayer } from "./EntityLayer";
 import { Hud } from "./Hud";
+import { SpellBar } from "./SpellBar";
 import { matchEndText, roundEndText, scoreText } from "./matchTexts";
-import type { AttackMessage, HitMessage, MatchStartMessage, RoundStartMessage, State, RoundEndMessage, MatchEndMessage, ClockMessage } from "./protocol";
+import type { AttackMessage, HitMessage, MatchStartMessage, RoundStartMessage, State, RoundEndMessage, MatchEndMessage, ClockMessage, EntitiesMessage } from "./protocol";
 
 // Must match backend/src/shared/constants.ts
 // TODO: move shared/ to the repo root so front and back import the same constants
@@ -19,10 +21,12 @@ const TICK_RATE = 30;
 export type PlaySceneError = "auth" | "connection" | "cancelled" | null;
 
 export class GameScene extends Phaser.Scene {
+  private entityLayer!: EntityLayer;
   private playersById = new Map<string, Player>();
   private namesById = new Map<string, string>();
-  private controls!: Controls;
   private hud!: Hud;
+  private controls!: Controls;
+  private spellBar!: SpellBar;
   private myPlayerId: string | null = null;
   private lastInput = { moveX: 0, moveY: 0 };
   private lastAim = { x: -1, y: -1 };
@@ -30,6 +34,7 @@ export class GameScene extends Phaser.Scene {
   private cancelCountdown: (() => void) | null = null;
   private isTornDown = false;
   private hasStartedMatch = false;
+  private chargingSlot = -1;
   private roundDurationTicks = 0;
 
   constructor() {
@@ -59,6 +64,10 @@ export class GameScene extends Phaser.Scene {
     createAnimations(this);
 
     this.controls = new Controls(this);
+
+    this.entityLayer = new EntityLayer(this);
+
+    this.spellBar = new SpellBar(this);
 
     this.hud = new Hud(this);
 
@@ -132,6 +141,7 @@ export class GameScene extends Phaser.Scene {
       this.hud.setStatus(i18n.t("play.hud.matchFound"));
       this.startCountdown(start.countdownTicks);
       this.roundDurationTicks = start.rules.roundDurationTicks;
+      this.spellBar.setSpells(start.spells);
     };
 
     const onMatchStart = (start: MatchStartMessage) => {
@@ -246,7 +256,7 @@ export class GameScene extends Phaser.Scene {
       "state": onState,
       "player:attack": onAttack,
       "player:hit": onHit,
-      "loadout:current": (data: unknown) => console.log("loadout", data),
+      "entities": ({ list }: EntitiesMessage) => { if (isAlive()) this.entityLayer.draw(list); },
     };
 
     for (const [event, handler] of Object.entries(handlersByEvent))
@@ -282,6 +292,8 @@ export class GameScene extends Phaser.Scene {
         player.destroy();
         this.playersById.delete(id);
       }
+      if (this.myPlayerId && state[this.myPlayerId])
+        this.spellBar.update(state[this.myPlayerId].cooldowns);
     }
 
     for (const [id, { x, y, hp, facingX, facingY }] of Object.entries(state)) {
@@ -311,6 +323,7 @@ export class GameScene extends Phaser.Scene {
     this.playersById.clear();
     this.namesById.clear();
     this.updatePlayerCount();
+    this.entityLayer.draw([]);
   }
 
   private updatePlayerCount() {
@@ -343,6 +356,18 @@ export class GameScene extends Phaser.Scene {
     if (aim.x !== this.lastAim.x || aim.y !== this.lastAim.y) {
       this.lastAim = aim;
       socket.emit("aim", aim);
+    }
+
+    if (this.chargingSlot === -1) {
+      const heldSlot = this.controls.heldSpellSlot();
+      if (heldSlot !== -1) {
+        this.chargingSlot = heldSlot;
+        socket.emit("spell:start", { slot: heldSlot });
+      }
+    }
+    else if (!this.controls.isSpellButtonDown(this.chargingSlot)) {
+      this.chargingSlot = -1;
+      socket.emit("spell:release");
     }
   }
 }
