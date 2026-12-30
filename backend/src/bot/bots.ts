@@ -35,6 +35,8 @@ interface BotConfig {
   loadout: string[];
   reactionMs: number;
   attackDelayMs: number;
+  spellPauseMs: number;
+  aimJitterPx: number;
   leadFactor: number;
   dodgeWeight: number;
   strafeWeight: number;
@@ -53,6 +55,8 @@ const DIFFICULTY_CONFIG: Record<BotDifficulty, BotConfig> = {
     loadout: ["haste_potion", "arrow", "slow_field"],
     reactionMs: 380,
     attackDelayMs: 1450,
+    spellPauseMs: 1400,
+    aimJitterPx: 26,
     leadFactor: 0,
     dodgeWeight: 0.15,
     strafeWeight: 0.15,
@@ -67,10 +71,12 @@ const DIFFICULTY_CONFIG: Record<BotDifficulty, BotConfig> = {
   },
   intermediate: {
     loadout: ["arrow", "poison_flask", "slow_field"],
-    reactionMs: 140,
+    reactionMs: 170,
     attackDelayMs: 750,
-    leadFactor: 0.45,
-    dodgeWeight: 0.75,
+    spellPauseMs: 900,
+    aimJitterPx: 18,
+    leadFactor: 0.4,
+    dodgeWeight: 0.7,
     strafeWeight: 0.55,
     preferredRange: 175,
     arrowChance: 0.75,
@@ -83,11 +89,13 @@ const DIFFICULTY_CONFIG: Record<BotDifficulty, BotConfig> = {
   },
   expert: {
     loadout: ["fireball", "wall", "teleport"],
-    reactionMs: 0,
-    attackDelayMs: 0,
-    leadFactor: 0.9,
-    dodgeWeight: 1.15,
-    strafeWeight: 0.85,
+    reactionMs: 95,
+    attackDelayMs: 220,
+    spellPauseMs: 650,
+    aimJitterPx: 12,
+    leadFactor: 0.8,
+    dodgeWeight: 0.9,
+    strafeWeight: 0.8,
     preferredRange: 195,
     arrowChance: 1.0,
     useFireball: true,
@@ -224,13 +232,24 @@ function computePredictedAim(
 class ArenaBot implements BotBrain {
   private lastDecisionMs = 0;
   private lastAttackMs = 0;
+  private nextSpellAllowedMs = 0;
   private cachedDecision: BotDecision = { moveX: 0, moveY: 0, aim: null };
   private strafeSign: 1 | -1 = 1;
   private lastStrafeFlipMs = 0;
+  private aimOffset = { x: 0, y: 0 };
+  private lastAimOffsetMs = 0;
   private pendingCastUntilMs = 0;
   private teleportTarget: { x: number; y: number } | null = null;
 
   constructor(private readonly config: BotConfig) {}
+
+  private withAimJitter(point: { x: number; y: number }, world: BotWorldState): { x: number; y: number } {
+    if (this.config.aimJitterPx <= 0) return point;
+    return {
+      x: clamp(point.x + this.aimOffset.x, 24, world.arena.width - 24),
+      y: clamp(point.y + this.aimOffset.y, 24, world.arena.height - 24),
+    };
+  }
 
   decide(world: BotWorldState, nowMs: number): BotDecision {
     const self = world.getSelf();
@@ -239,6 +258,7 @@ class ArenaBot implements BotBrain {
     if (!self || !self.alive || world.phase !== "playing") {
       this.lastDecisionMs = 0;
       this.lastAttackMs = 0;
+      this.nextSpellAllowedMs = 0;
       this.pendingCastUntilMs = 0;
       this.teleportTarget = null;
       this.cachedDecision = {
@@ -247,6 +267,14 @@ class ArenaBot implements BotBrain {
         aim: nearest ? { x: nearest.enemy.x, y: nearest.enemy.y } : null,
       };
       return this.cachedDecision;
+    }
+
+    // Periodically refresh subtle human-like aim inaccuracy instead of pixel-perfect tracking
+    if (this.config.aimJitterPx > 0 && nowMs - this.lastAimOffsetMs >= 480) {
+      this.lastAimOffsetMs = nowMs;
+      const angle = Math.random() * Math.PI * 2;
+      const radius = Math.random() * this.config.aimJitterPx;
+      this.aimOffset = { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius };
     }
 
     // While actively channeling a spell, always evaluate release/cancel at full tick precision
@@ -288,7 +316,10 @@ class ArenaBot implements BotBrain {
         ? (this.teleportTarget ?? { x: enemy.x, y: enemy.y })
         : isWall || isInstant
           ? { x: enemy.x, y: enemy.y }
-          : computePredictedAim(self, enemy, speed, this.config.leadFactor, world);
+          : this.withAimJitter(
+              computePredictedAim(self, enemy, speed, this.config.leadFactor, world),
+              world
+            );
 
       const desiredRange = isInstant
         ? 0
@@ -304,6 +335,7 @@ class ArenaBot implements BotBrain {
 
       if (!isTeleport && !isInstant && !isWall && distance <= meleeReach && self.channel.ticks < 8) {
         spellAction = { type: "cancel" };
+        this.nextSpellAllowedMs = nowMs + this.config.spellPauseMs;
       } else if (
         isInstant ||
         self.channel.ticks >= maxSafeTicks ||
@@ -311,6 +343,7 @@ class ArenaBot implements BotBrain {
         (self.channel.ticks >= 2 && self.channel.range >= desiredRange)
       ) {
         spellAction = { type: "release" };
+        this.nextSpellAllowedMs = nowMs + this.config.spellPauseMs;
         if (isTeleport) this.teleportTarget = null;
       }
 
@@ -361,7 +394,10 @@ class ArenaBot implements BotBrain {
     const moveY = toAxis(totalY);
 
     // 3. Decide melee attack or spell cast
-    const aim = computePredictedAim(self, enemy, 900, this.config.leadFactor, world);
+    const aim = this.withAimJitter(
+      computePredictedAim(self, enemy, 900, this.config.leadFactor, world),
+      world
+    );
 
     if (
       distance <= meleeReach &&
@@ -373,8 +409,8 @@ class ArenaBot implements BotBrain {
       return this.cachedDecision;
     }
 
-    // Avoid spamming spell:start while waiting for server state confirmation
-    if (nowMs >= this.pendingCastUntilMs) {
+    // Avoid spamming spell:start while waiting for server state or human spell pause
+    if (nowMs >= this.pendingCastUntilMs && nowMs >= this.nextSpellAllowedMs) {
       let chosenSpell: SpellInfo | null = null;
       let chosenAim = aim;
 
