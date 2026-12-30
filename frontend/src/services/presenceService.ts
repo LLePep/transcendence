@@ -1,6 +1,7 @@
 import { io, type Socket } from 'socket.io-client';
 import type { UserStatus } from '../types/auth';
 import type { FriendRequestItem } from '../types/friends';
+import type { ChatUser } from '../types/chat';
 
 export interface PresenceUpdateEvent {
   userId: string;
@@ -10,6 +11,7 @@ export interface PresenceUpdateEvent {
 type PresenceListener = (event: PresenceUpdateEvent) => void;
 type FriendRequestListener = (request: FriendRequestItem) => void;
 type NotificationsRefreshListener = () => void;
+type ChatInviteListener = (from: ChatUser) => void;
 
 class PresenceService {
   private socket: Socket | null = null;
@@ -17,6 +19,7 @@ class PresenceService {
   private listeners = new Set<PresenceListener>();
   private friendRequestListeners = new Set<FriendRequestListener>();
   private refreshListeners = new Set<NotificationsRefreshListener>();
+  private chatInviteListeners = new Set<ChatInviteListener>();
   private windowListenersBound = false;
 
   private handlePageClose = (): void => {
@@ -86,6 +89,13 @@ class PresenceService {
       }
     });
 
+    socket.on('chat:invite', (payload: { from: ChatUser }) => {
+      if (!payload?.from) return;
+      for (const listener of this.chatInviteListeners) {
+        listener(payload.from);
+      }
+    });
+
     socket.on('notifications:refresh', () => {
       for (const listener of this.refreshListeners) {
         listener();
@@ -144,6 +154,13 @@ class PresenceService {
     this.friendRequestListeners.add(listener);
     return () => {
       this.friendRequestListeners.delete(listener);
+    };
+  }
+
+  onChatInvite(listener: ChatInviteListener): () => void {
+    this.chatInviteListeners.add(listener);
+    return () => {
+      this.chatInviteListeners.delete(listener);
     };
   }
 

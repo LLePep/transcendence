@@ -68,6 +68,8 @@ model User {
   matchParticipations MatchParticipant[]
   wonMatches          Match[]            @relation("WonMatches")
   achievements        UserAchievement[]
+  sentMessages        ChatMessage[]      @relation("SentMessages")
+  receivedMessages    ChatMessage[]      @relation("ReceivedMessages")
 }
 
 // Social relationship between two users
@@ -144,4 +146,19 @@ model UserAchievement {
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, code])
+}
+
+// Chat message: recipientId = null means the global channel, otherwise it is a private message
+model ChatMessage {
+  id          String   @id @default(uuid())
+  senderId    String
+  recipientId String?
+  content     String
+  createdAt   DateTime @default(now())
+
+  sender      User     @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  recipient   User?    @relation("ReceivedMessages", fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@index([recipientId, createdAt])
+  @@index([senderId, recipientId, createdAt])
 }
