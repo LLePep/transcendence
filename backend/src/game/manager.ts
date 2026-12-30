@@ -337,7 +337,7 @@ export class MatchManager {
             players.push({ id: f.id, username: f.username, x: f.x, y: f.y });
         }
         const countdownTicks = match.phase === "countdown" ? match.countdownLeft : 0;
-        socket.emit("match:resume", { matchId: match.id, gameMode: match.gameMode, you: userId, players, countdownTicks, roundsToWin: match.roundsToWin, ...matchInfo(match, userId) });
+        socket.emit("match:resume", { matchId: match.id, gameMode: match.gameMode, you: userId, players, countdownTicks, roundsToWin: match.roundsToWin, roundWins: match.roundWins, ...matchInfo(match, userId) });
         return true;
     }
     tick(): void {
