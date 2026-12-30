@@ -40,6 +40,7 @@ export function buildMatchResult(match: MatchState, reason: EndReason): MatchRes
             playerId: f.id,
             userId: f.userId,
             username: f.username,
+            isBot: f.isBot,
             placement: f.placement ?? 0,
             result: "LOSS",
             kills: f.kills,
@@ -66,7 +67,7 @@ export function buildMatchResult(match: MatchState, reason: EndReason): MatchRes
     }
     return {
         matchId: match.id,
-        gameMode: "ARENA",
+        gameMode: match.gameMode,
         endReason: reason,
         isDraw: isDraw,
         winnerPlayerId: winP,

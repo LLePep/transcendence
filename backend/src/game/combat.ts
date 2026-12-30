@@ -1,6 +1,7 @@
 import { ATTACK_COOLDOWN_TICKS, ATTACK_DAMAGE } from "./constants.js";
 import { findTargets } from "./hit.js";
 import type { DamageEvent, EliminationEvent, Fighter, HitEvent } from "./types.js";
+import type { PendingDamage } from "./spells/types.js";
 
 export function canAttack(fighter: Fighter, tick: number): boolean {
     if (!fighter.alive)
@@ -32,19 +33,35 @@ export function resolveAttacks(fighters: Map<string, Fighter>, tick: number): Hi
     return hits;
 }
 
-export function applyHits(fighters: Map<string, Fighter>, hits: HitEvent[]): DamageEvent[] {
-    const damageE: DamageEvent[] = [];
+// Turns the sword hits of the tick into pending damages.
+export function meleeDamages(hits: HitEvent[]): PendingDamage[] {
+    const damages: PendingDamage[] = [];
     for (const hit of hits) {
-        const attacker = fighters.get(hit.attackerId);
-        const target = fighters.get(hit.targetId);
-        if (!attacker || !target)
-            continue;
-        const damage = Math.min(ATTACK_DAMAGE, target.hp);
-        target.hp -= damage;
-        attacker.score += damage;
-        damageE.push({ attackerId: attacker.id, damage: damage, hp: target.hp, targetId: target.id });
+        damages.push({ attackerId: hit.attackerId, targetId: hit.targetId, amount: ATTACK_DAMAGE, source: "melee" });
     }
-    return damageE;
+    return damages;
+}
+
+// The only place where hp goes down: sword, spells and (later) poison all come through here.
+export function applyDamages(fighters: Map<string, Fighter>, damages: PendingDamage[]): DamageEvent[] {
+    const events: DamageEvent[] = [];
+    for (const d of damages) {
+        const target = fighters.get(d.targetId);
+        // Unknown, already eliminated, or already at 0 hp earlier in this tick: nothing to hit.
+        if (!target || !target.alive || target.hp <= 0)
+            continue;
+        const damage = Math.min(d.amount, target.hp);
+        target.hp -= damage;
+        // Hurting yourself never scores. A dead or departed attacker keeps the credit.
+        const attacker = fighters.get(d.attackerId);
+        if (attacker && d.attackerId !== d.targetId)
+            attacker.score += damage;
+        const event: DamageEvent = { attackerId: d.attackerId, targetId: target.id, damage: damage, hp: target.hp, source: d.source };
+        if (d.spellId !== undefined)
+            event.spellId = d.spellId;
+        events.push(event);
+    }
+    return events;
 }
 
 export function collectEliminations(fighters: Map<string, Fighter>, damages: DamageEvent[], tick: number): EliminationEvent[] {
@@ -63,7 +80,8 @@ export function collectEliminations(fighters: Map<string, Fighter>, damages: Dam
     for (const v of victims) {
         const by: string[] = [];
         for (const d of damages) {
-            if (d.targetId === v.id && !by.includes(d.attackerId))
+            // Nobody is ever their own killer: dying in your own fire gives by = [].
+            if (d.targetId === v.id && d.attackerId !== v.id && !by.includes(d.attackerId))
                 by.push(d.attackerId);
         }
         for (const b of by) {

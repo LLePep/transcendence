@@ -7,6 +7,7 @@ export interface ParticipantResultInput {
   playerId: string;
   userId: string | null;
   username: string;
+  isBot?: boolean;
   placement: number;
   result: 'WIN' | 'LOSS' | 'DRAW';
   kills: number;
@@ -164,6 +165,14 @@ function resolveParticipantDeaths(
  * Matches the MatchResult interface produced by the authoritative game engine.
  */
 export async function recordMatchResult(input: MatchResultInput) {
+  // AI practice matches never grant ranked ELO, XP, stats, or achievements
+  if (input.gameMode === 'AI' || input.participants.some((p) => p.isBot)) {
+    return {
+      match: null,
+      unlockedAchievements: {} as Record<string, string[]>,
+    };
+  }
+
   const registeredParticipants = input.participants.filter(
     (p): p is ParticipantResultInput & { userId: string } => Boolean(p.userId)
   );
@@ -210,8 +219,8 @@ export async function recordMatchResult(input: MatchResultInput) {
         isDraw: input.isDraw,
         durationSeconds: Math.max(0, Math.round(input.durationSeconds)),
         participants: {
-          create: validParticipants.map((p) => ({
-            userId: p.userId,
+          create: input.participants.map((p) => ({
+            userId: p.userId && userMap.has(p.userId) ? p.userId : null,
             username: p.username,
             placement: p.placement,
             result: p.result as PrismaMatchResult,

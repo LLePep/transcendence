@@ -26,9 +26,11 @@ export function startNextRound(match: MatchState): void {
         f.facing = facingTowards(point, center);
         f.cooldownLeft = f.loadout.map(() => 0);
         f.channel = null;
+        f.statuses = [];
         f.spellRequest = { startSlot: null, release: false, cancel: false };
         i++;
     }
+    match.entities = [];
 }
 
 export function endRound(match: MatchState): RoundEndEvent {

@@ -556,5 +556,48 @@
       "alreadyBlocked": "This player is already blocked.",
       "blockNotFound": "Blocked player not found."
     }
+  },
+  "play": {
+    "me": "Me",
+    "controls": {
+      "quit": "Leave",
+      "changeLevel": "Change difficulty",
+      "retry": "Retry",
+      "login": "Log in"
+    },
+    "hud": {
+      "connecting": "Connecting...",
+      "connected": "Connected: {{id}}",
+      "waitingOpponent": "Waiting for an opponent...",
+      "startingAi": "Starting match against AI...",
+      "matchFound": "Match found!",
+      "disconnected": "Disconnected, reconnecting...",
+      "authRequired": "Log in to play",
+      "serverError": "Unable to reach the server",
+      "botUnavailable": "Unable to start the bot, please try again.",
+      "matchCancelled": "Match cancelled",
+      "alreadyInGame": "A match is already running in another tab.",
+      "playersCount": "Players: {{count}}",
+      "round": "Round {{round}}"
+    },
+    "aiDifficulty": {
+      "title": "Choose AI Difficulty",
+      "subtitle": "Select your opponent's level before entering the arena.",
+      "beginner": {
+        "label": "NOVA — Easy",
+        "description": "Slow patrol with short pauses, ideal for warming up."
+      },
+      "intermediate": {
+        "label": "ORION — Medium",
+        "description": "Steady and continuous movement across the arena."
+      },
+      "expert": {
+        "label": "ATLAS — Hard",
+        "description": "Fast strafing and quick direction changes."
+      }
+    },
+    "custom": {
+      "description": "Private arenas with invite codes are currently under development. Check back soon to challenge your friends!"
+    }
   }
 }
